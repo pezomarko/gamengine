@@ -24,6 +24,7 @@ mod piece;
 mod posed;
 mod propsmap;
 mod replay;
+mod samples;
 mod scene_pack;
 mod scenery;
 mod scenes;
@@ -115,6 +116,12 @@ enum Cmd {
     Music {
         #[command(subcommand)]
         cmd: music::MusicCmd,
+    },
+    /// Recorded sounds (docs/SOUND.md 2.3): the bank of the abilities' sounds built from its
+    /// table and the recordings, and checked against the two.
+    Samples {
+        #[command(subcommand)]
+        cmd: samples::SamplesCmd,
     },
     /// World art (docs/CONTENT.md 14): the scenery models, their table, pictures of them.
     Art {
@@ -462,6 +469,7 @@ fn main() -> Result<()> {
         Cmd::Fixtures { cmd } => fixtures::run(cmd),
         Cmd::Gen3d { cmd } => gen3d::run(cmd),
         Cmd::Music { cmd } => music::run(cmd),
+        Cmd::Samples { cmd } => samples::run(cmd),
         Cmd::Words { cmd } => words::run(cmd),
         Cmd::Web { words, ui, out } => web::run(&words, &ui, &out),
         Cmd::Wad {

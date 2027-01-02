@@ -29,6 +29,11 @@
 #          other line: 256 and 2,048)
 #   kind   the kind of blow it is for: slash pierce blunt bolt element heavy (none: every blow)
 #   vary_by  "count" (whose it is and how many have started) or "body" (whose it is alone)
+#   sample   the recorded sound it plays (samples.toml), at a pitch and gain of its own, in place
+#          of its patch and layer: { name = "fire_hit", gain = 0.4, pitch = 1.0 }. The patch
+#          stands in until the bank of them has come (docs/SOUND.md 2.3). Where one line of a
+#          beat has a sample, the beat's lines without one are its patches' and are not heard
+#          beside it.
 # A beat a set has no line for is silent.
 
 [[set]]
@@ -76,24 +81,24 @@ hit = { patch = "hit", vary = 0.08 }
 [[set]]
 key = "firebolt"
 # the CAST's first tick (own: the press, P6); stopped at the release, or cut with its snuff.
-cast = { patch = "fire_charge", pitch = "charge", gain = 0.70, at = "head", stop = ["release", "cut"] }
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.70, at = "head", stop = ["release", "cut"], sample = { name = "fire_cast", gain = 0.30 } }
 cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
 # the release tick: the own predicted Fire; another's bolt's first sample, at its owner.
 release = { patch = "fire_release", pitch = 1.15, gain = 0.80, at = "spawn" }
 # the drawn impact on a body: it is the hit's sound, so the set has no `hit` (the word adds none).
-impact_body = { patch = "fire_impact", pitch = 1.10, gain = 0.85, at = "impact" }
-impact = { patch = "fire_impact", pitch = 1.25, gain = 0.55, at = "impact" }
+impact_body = { patch = "fire_impact", pitch = 1.10, gain = 0.85, at = "impact", sample = { name = "fire_hit", gain = 0.40 } }
+impact = { patch = "fire_impact", pitch = 1.25, gain = 0.55, at = "impact", sample = { name = "fire_hit", gain = 0.25 } }
 
 # ---- Flame Burst (1.2) ----
 [[set]]
 key = "flame_burst"
 # its loudest moment (290 ms into the patch) falls on the release, which cuts its last 32 ms.
-cast = { patch = "fire_charge", pitch = 1.45, gain = 0.65, at = "head", stop = ["release", "cut"] }
+cast = { patch = "fire_charge", pitch = 1.45, gain = 0.65, at = "head", stop = ["release", "cut"], sample = { name = "fire_cast", gain = 0.35 } }
 cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
 # the release tick (another's: the area's tick); the cone's rush under it.
-release = { patch = "fire_release", pitch = 0.90, gain = 1.00, at = "feet", layer = { patch = "dash", pitch = 0.80, gain = 0.45 } }
+release = { patch = "fire_release", pitch = 0.90, gain = 1.00, at = "feet", layer = { patch = "dash", pitch = 0.80, gain = 0.45 }, sample = { name = "fire_burst", gain = 0.55 } }
 # each hit's word, shown at its tick; the nearest three.
-caught = { patch = "fire_impact", pitch = 1.20, vary = 0.05, gain = 0.60, at = "hit", most = 3 }
+caught = { patch = "fire_impact", pitch = 1.20, vary = 0.05, gain = 0.60, at = "hit", most = 3, sample = { name = "fire_hit", gain = 0.25 } }
 
 # ---- Parry (1.3) ----
 [[set]]
@@ -126,7 +131,7 @@ ends = { patch = "boon_end", pitch = 1.20, gain = 0.50, at = "body", most = 2 }
 # ---- Fireball (1.5) ----
 [[set]]
 key = "fireball"
-cast = { patch = "fire_charge", pitch = "charge", gain = 0.90, at = "head", stop = ["release", "cut"] }
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.90, at = "head", stop = ["release", "cut"], sample = { name = "fire_cast", gain = 0.40 } }
 cut = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "head" }
 # the release, with a crackle over it.
 release = { patch = "fire_release", pitch = 0.75, gain = 1.00, at = "spawn", layer = { patch = "fire_impact", pitch = 1.60, gain = 0.30 } }
@@ -135,8 +140,8 @@ release = { patch = "fire_release", pitch = 0.75, gain = 1.00, at = "spawn", lay
 travel = { patch = "fire_charge", pitch = 0.55, gain = 0.45, at = "spawn", stop = ["impact", "impact_body"] }
 # the burst (own: the drawn bolt's end; another's: the area's tick), with today's low thump
 # under it; on a body the same burst (the area lands where the bolt met it).
-impact = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 } }
-impact_body = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 } }
+impact = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 }, sample = { name = "fire_hit", gain = 0.65, pitch = 0.85 } }
+impact_body = { patch = "fire_impact", pitch = 0.80, gain = 1.00, at = "impact", layer = { patch = "burst", pitch = 1.00, gain = 0.60 }, sample = { name = "fire_hit", gain = 0.65, pitch = 0.85 } }
 # each hit's word; the nearest three.
 caught = { patch = "fire_impact", pitch = 1.25, vary = 0.05, gain = 0.50, at = "hit", most = 3 }
 
@@ -162,11 +167,11 @@ refused = { patch = "fire_out", pitch = 1.30, gain = 0.50, at = "listener" }
 # ---- Ember Flick (1.7) ----
 [[set]]
 key = "fire_blow"
-cast = { patch = "fire_charge", pitch = "charge", gain = 0.35, at = "palm_r", stop = ["release", "cut"] }
+cast = { patch = "fire_charge", pitch = "charge", gain = 0.35, at = "palm_r", stop = ["release", "cut"], sample = { name = "fire_cast", gain = 0.20 } }
 cut = { patch = "fire_out", pitch = 1.30, gain = 0.40, at = "palm_r" }
 release = { patch = "fire_release", pitch = 1.50, gain = 0.45, at = "palm_r" }
-impact_body = { patch = "fire_impact", pitch = 1.60, gain = 0.45, at = "impact" }
-impact = { patch = "fire_impact", pitch = 1.75, gain = 0.30, at = "impact" }
+impact_body = { patch = "fire_impact", pitch = 1.60, gain = 0.45, at = "impact", sample = { name = "fire_hit", gain = 0.28, pitch = 1.15 } }
+impact = { patch = "fire_impact", pitch = 1.75, gain = 0.30, at = "impact", sample = { name = "fire_hit", gain = 0.18, pitch = 1.15 } }
 
 # ---- The staff's plain blow (1.8) ----
 [[set]]
@@ -206,22 +211,22 @@ hit = { patch = "blunt_hit", pitch = 0.95, gain = 0.85, at = "hit" }
 [[set]]
 key = "sword"
 # the strike tick (own: the predicted active_from; another's: the swing sample).
-strike = { patch = "slash_swing", pitch = 1.00, vary = 0.03, vary_by = "body", gain = 0.75, at = "palm_r" }
+strike = { patch = "slash_swing", pitch = 1.00, vary = 0.03, vary_by = "body", gain = 0.75, at = "palm_r", sample = { name = "sword_swing", gain = 0.35 } }
 # every word of the hit, on the drawn blow: a blade's bite.
-hit = { patch = "slash_hit", pitch = 1.00, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit" }
+hit = { patch = "slash_hit", pitch = 1.00, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit", sample = { name = "sword_hit", gain = 0.40 } }
 
 # ---- Backcut (1.2): a whole tone over the Sword ----
 [[set]]
 key = "sword_2"
-strike = { patch = "slash_swing", pitch = 1.12, vary = 0.03, vary_by = "body", gain = 0.70, at = "palm_r" }
-hit = { patch = "slash_hit", pitch = 1.06, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit" }
+strike = { patch = "slash_swing", pitch = 1.12, vary = 0.03, vary_by = "body", gain = 0.70, at = "palm_r", sample = { name = "sword_swing", gain = 0.33, pitch = 1.10 } }
+hit = { patch = "slash_hit", pitch = 1.06, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit", sample = { name = "sword_hit", gain = 0.40, pitch = 1.06 } }
 
 # ---- Downcut (1.3): heavy; the heave from the wind-up's first tick ----
 [[set]]
 key = "sword_3"
 windup = { patch = "dash", pitch = 0.62, gain = 0.25, at = "feet", stop = ["strike", "cut"] }
-strike = { patch = "slash_swing", pitch = 0.70, vary = 0.03, vary_by = "body", gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.80, gain = 0.45 } }
-hit = { patch = "slash_hit", pitch = 0.62, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.70, gain = 0.70 } }
+strike = { patch = "slash_swing", pitch = 0.70, vary = 0.03, vary_by = "body", gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.80, gain = 0.45 }, sample = { name = "sword_swing_heavy", gain = 0.40 } }
+hit = { patch = "slash_hit", pitch = 0.62, vary = 0.03, vary_by = "body", gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.70, gain = 0.70 }, sample = { name = "sword_hit_armor", gain = 0.48, pitch = 0.90 } }
 
 # ---- Thrust (1.4) ----
 [[set]]
@@ -233,7 +238,7 @@ hit = { patch = "pierce_hit", pitch = 1.00, vary = 0.08, gain = 0.90, at = "hit"
 [[set]]
 key = "shield_bash"
 strike = { patch = "blunt_swing", pitch = 0.85, vary = 0.08, gain = 0.65, at = "palm_l" }
-hit = { patch = "blunt_hit", pitch = 0.85, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "shield_wood", pitch = 1.00, gain = 0.70 } }
+hit = { patch = "blunt_hit", pitch = 0.85, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "shield_wood", pitch = 1.00, gain = 0.70 }, sample = { name = "blunt_hit_heavy", gain = 0.42 } }
 
 # ---- Shield Wall (1.6, 2.6): raised; a blow blocked by its kind; broken ----
 [[set]]
@@ -261,7 +266,7 @@ strike = [
   { patch = "slash_swing", pitch = 0.62, vary = 0.08, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.70, gain = 0.55 } },
   { patch = "land", pitch = 0.75, gain = 0.50, at = "aim", after_ms = 100 },
 ]
-hit = { patch = "slash_hit", pitch = 0.55, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.60, gain = 0.85 } }
+hit = { patch = "slash_hit", pitch = 0.55, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "blunt_hit", pitch = 0.60, gain = 0.85 }, sample = { name = "sword_hit_armor", gain = 0.50, pitch = 0.85 } }
 
 # ---- Illusion Slash (1.8): the whistle from the cast's first tick, the wave through bodies ----
 [[set]]
@@ -274,8 +279,8 @@ impact = { patch = "slash_hit", pitch = 1.60, vary = 0.08, gain = 0.40, at = "im
 # ---- Break Armor (1.9): the bite and the armour cracking (Exposed's sound) ----
 [[set]]
 key = "break_armor"
-strike = { patch = "slash_swing", pitch = 0.85, vary = 0.08, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.90, gain = 0.35 } }
-hit = { patch = "slash_hit", pitch = 0.80, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "crack", pitch = 1.00, gain = 0.75 } }
+strike = { patch = "slash_swing", pitch = 0.85, vary = 0.08, gain = 0.80, at = "palm_r", layer = { patch = "blunt_swing", pitch = 0.90, gain = 0.35 }, sample = { name = "sword_swing_heavy", gain = 0.38, pitch = 1.06 } }
+hit = { patch = "slash_hit", pitch = 0.80, vary = 0.08, gain = 0.90, at = "hit", layer = { patch = "crack", pitch = 1.00, gain = 0.75 }, sample = { name = "sword_hit_armor", gain = 0.45, pitch = 0.95 } }
 
 # ---- Fists and Hook (1.10) ----
 [[set]]
@@ -292,22 +297,22 @@ hit = { patch = "blunt_hit", pitch = 1.15, vary = 0.08, gain = 0.80, at = "hit" 
 [[set]]
 key = "knife"
 strike = { patch = "slash_swing", pitch = 1.40, vary = 0.08, gain = 0.40, at = "palm_r" }
-hit = { patch = "slash_hit", pitch = 1.30, vary = 0.08, gain = 0.70, at = "hit" }
+hit = { patch = "slash_hit", pitch = 1.30, vary = 0.08, gain = 0.70, at = "hit", sample = { name = "blade_hit_body", gain = 0.30, pitch = 1.15 } }
 
 # ---- The musket (1.13): its shot heard far, its reload's five sounds heard near ----
 [[set]]
 key = "musket"
 # a gun has no charge: no cast line. The shot is its release (own: the predicted Fire;
 # another's: the one-tick CAST), heard to 4,096 units.
-release = { patch = "gunshot", pitch = 1.00, vary = 0.03, gain = 1.00, at = "spawn", reach = { half = 768, far = 4096 } }
+release = { patch = "gunshot", pitch = 1.00, vary = 0.03, gain = 1.00, at = "spawn", reach = { half = 768, far = 4096 }, sample = { name = "musket_shot", gain = 0.50 } }
 hit = { patch = "pierce_hit", pitch = 0.85, vary = 0.08, gain = 0.90, at = "hit" }
-impact = { patch = "pierce_hit", pitch = 1.40, vary = 0.08, gain = 0.35, at = "impact" }
+impact = { patch = "pierce_hit", pitch = 1.40, vary = 0.08, gain = 0.35, at = "impact", sample = { name = "bullet_hit_ground", gain = 0.45 } }
 # an empty press (no cue makes it yet: SOUND.md 3's refusal is a Silenced cast's).
 refused = { patch = "click", pitch = 0.70, gain = 0.40, at = "listener" }
 # from the RELOAD stance's first tick: the pan, a cartridge torn, three strokes of the
 # ramrod, the lock cocked (click and clack); heard to 400 units.
 reload = [
-  { patch = "click", pitch = 0.80, gain = 0.40, at = "spawn", after_ms = 50, reach = { half = 128, far = 400 } },
+  { patch = "click", pitch = 0.80, gain = 0.40, at = "spawn", after_ms = 50, reach = { half = 128, far = 400 }, sample = { name = "musket_reload", gain = 0.30 } },
   { patch = "dash", pitch = 2.20, gain = 0.15, at = "spawn", after_ms = 450, reach = { half = 128, far = 400 } },
   { patch = "ram", pitch = 1.00, gain = 0.45, at = "spawn", after_ms = 950, reach = { half = 128, far = 400 } },
   { patch = "ram", pitch = 1.00, gain = 0.45, at = "spawn", after_ms = 1350, reach = { half = 128, far = 400 } },
@@ -320,6 +325,7 @@ reload = [
 [[set]]
 key = "carbine"
 release = { patch = "gunshot", pitch = 1.60, vary = 0.03, gain = 0.55, at = "spawn", stop = ["release"], reach = { half = 768, far = 4096 } }
+impact = { patch = "pierce_hit", pitch = 1.60, vary = 0.08, gain = 0.25, at = "impact", sample = { name = "bullet_hit_ground", gain = 0.30, pitch = 1.10 } }
 hit = { patch = "pierce_hit", pitch = 1.10, vary = 0.08, gain = 0.70, at = "hit" }
 # the magazine out, in (with its click), the bolt drawn and let go; heard to 400 units.
 reload = [
@@ -345,3 +351,284 @@ key = "status/knockdown"
 # the fall's thud when its hips reach the floor, 0.26 s after the bit; the getting up as it goes.
 mark = { patch = "land", pitch = 0.70, gain = 0.60, at = "body", after_ms = 260, layer = { patch = "blunt_hit", pitch = 0.55, gain = 0.40 } }
 ends = { patch = "dash", pitch = 1.60, gain = 0.30, at = "body" }
+
+# ---------- The recorded sounds (2027-01-02, docs/SOUND.md 2.3): the rows below had no set of
+# their own. Each names the recordings made for it and, where none is made yet, the patch its
+# verb's set has: what it sounded like before. The gains keep a blow, a shot and a spell about as
+# loud as the patch in the same place (the recordings are levelled by family: a blade's swing at
+# -19 LUFS, a hit at -16, fire -16, ice and hammers -17, bows -18, healing -20, at gain 1).
+
+# ---- Blades ----
+[[set]]
+key = "greatsword"
+strike = { patch = "swing", vary = 0.08, sample = { name = "sword_swing_heavy", gain = 0.45, pitch = 0.90 } }
+hit = { patch = "hit", vary = 0.08, sample = { name = "sword_hit_armor", gain = 0.50, pitch = 0.85 } }
+
+[[set]]
+key = "claymore"
+strike = { patch = "swing", vary = 0.08, sample = { name = "sword_swing_heavy", gain = 0.42, pitch = 0.95 } }
+hit = { patch = "hit", vary = 0.08, sample = { name = "sword_hit_armor", gain = 0.48, pitch = 0.92 } }
+
+[[set]]
+key = "katana"
+strike = { patch = "swing", vary = 0.08, sample = { name = "sword_swing_heavy", gain = 0.36, pitch = 1.15 } }
+hit = { patch = "hit", vary = 0.08, sample = { name = "sword_hit", gain = 0.40, pitch = 1.05 } }
+
+[[set]]
+key = "axe"
+strike = { patch = "swing", vary = 0.08 }
+hit = { patch = "hit", vary = 0.08, sample = { name = "sword_hit", gain = 0.45, pitch = 0.90 } }
+
+[[set]]
+key = "greataxe"
+strike = { patch = "swing", vary = 0.08 }
+hit = { patch = "hit", vary = 0.08, sample = { name = "sword_hit_armor", gain = 0.50, pitch = 0.80 } }
+
+[[set]]
+key = "dagger"
+strike = { patch = "swing", vary = 0.08 }
+hit = { patch = "hit", vary = 0.08, sample = { name = "blade_hit_body", gain = 0.34, pitch = 1.10 } }
+
+[[set]]
+key = "dagger_2"
+strike = { patch = "swing", vary = 0.08 }
+hit = { patch = "hit", vary = 0.08, sample = { name = "blade_hit_body", gain = 0.34, pitch = 1.18 } }
+
+[[set]]
+key = "knife_hands"
+strike = { patch = "swing", vary = 0.08 }
+hit = { patch = "hit", vary = 0.08, sample = { name = "blade_hit_body", gain = 0.32, pitch = 1.12 } }
+
+# ---- Hammers ----
+# A blow that meets nobody meets the ground (its `miss`).
+[[set]]
+key = "hammer"
+strike = { patch = "swing", vary = 0.08, sample = { name = "hammer_swing", gain = 0.38 } }
+hit = { patch = "hit", vary = 0.08, sample = { name = "blunt_hit_heavy", gain = 0.45 } }
+miss = { patch = "land", pitch = 0.80, gain = 0.40, sample = { name = "hammer_slam", gain = 0.38 } }
+
+[[set]]
+key = "warhammer"
+strike = { patch = "swing", vary = 0.08, sample = { name = "hammer_swing", gain = 0.42, pitch = 0.90 } }
+hit = { patch = "hit", vary = 0.08, sample = { name = "blunt_hit_heavy", gain = 0.50, pitch = 0.90 } }
+miss = { patch = "land", pitch = 0.80, gain = 0.40, sample = { name = "hammer_slam", gain = 0.45, pitch = 0.92 } }
+
+[[set]]
+key = "hammer_sweep"
+strike = { patch = "swing", vary = 0.08, sample = { name = "hammer_swing", gain = 0.40, pitch = 0.95 } }
+hit = { patch = "hit", vary = 0.08, sample = { name = "blunt_hit_heavy", gain = 0.45 } }
+
+[[set]]
+key = "maul"
+strike = { patch = "swing", vary = 0.08, sample = { name = "hammer_swing", gain = 0.48, pitch = 0.80 } }
+hit = { patch = "hit", vary = 0.08, sample = { name = "blunt_hit_heavy", gain = 0.55, pitch = 0.80 } }
+
+# The swing falls with the cast's last 200 ms, and its slam is the release.
+[[set]]
+key = "slam"
+cast = { patch = "cast", gain = 0.80, stop = ["cut"], after_ms = 200, sample = { name = "hammer_swing", gain = 0.40 } }
+release = { patch = "burst", gain = 0.70, sample = { name = "hammer_slam", gain = 0.60 } }
+caught = { patch = "hit", vary = 0.08, most = 3, sample = { name = "blunt_hit_heavy", gain = 0.40 } }
+
+# ---- Bows and what flies from them ----
+[[set]]
+key = "bow"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "bow_draw", gain = 0.30 } }
+release = { patch = "launch", sample = { name = "bow_release", gain = 0.50 } }
+travel = { patch = "dash", pitch = 1.80, gain = 0.15, stop = ["impact", "impact_body"], sample = { name = "arrow_flight", gain = 0.30 } }
+impact = { patch = "impact", sample = { name = "arrow_hit_wood", gain = 0.50 } }
+impact_body = { patch = "impact", sample = { name = "arrow_hit_body", gain = 0.55 } }
+
+[[set]]
+key = "volley"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "bow_draw", gain = 0.30 } }
+release = { patch = "launch" }
+travel = { patch = "dash", pitch = 1.80, gain = 0.15, stop = ["impact", "impact_body"], most = 2, sample = { name = "arrow_flight", gain = 0.30 } }
+impact = { patch = "impact", most = 3, sample = { name = "arrow_hit_wood", gain = 0.50 } }
+impact_body = { patch = "impact", most = 3, sample = { name = "arrow_hit_body", gain = 0.55 } }
+
+# Its arrows come down from a second on, a fall a second: its bodies are its `hit`s.
+[[set]]
+key = "arrow_rain"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "bow_draw", gain = 0.30 } }
+release = { patch = "burst", gain = 0.70 }
+hit = { patch = "hit", vary = 0.08, most = 3, sample = { name = "arrow_hit_body", gain = 0.45 } }
+
+[[set]]
+key = "crossbow"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "launch" }
+travel = { patch = "dash", pitch = 1.80, gain = 0.15, stop = ["impact", "impact_body"], sample = { name = "arrow_flight", gain = 0.30 } }
+impact = { patch = "impact", sample = { name = "arrow_hit_wood", gain = 0.50 } }
+impact_body = { patch = "impact", sample = { name = "arrow_hit_body", gain = 0.55 } }
+
+[[set]]
+key = "deadeye"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "launch" }
+travel = { patch = "dash", pitch = 1.80, gain = 0.15, stop = ["impact", "impact_body"], sample = { name = "arrow_flight", gain = 0.30 } }
+impact = { patch = "impact", sample = { name = "arrow_hit_wood", gain = 0.50 } }
+impact_body = { patch = "impact", sample = { name = "arrow_hit_body", gain = 0.55 } }
+
+[[set]]
+key = "venom_bolt"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "launch" }
+travel = { patch = "dash", pitch = 1.80, gain = 0.15, stop = ["impact", "impact_body"], sample = { name = "arrow_flight", gain = 0.30 } }
+impact = { patch = "impact", sample = { name = "arrow_hit_wood", gain = 0.50 } }
+impact_body = { patch = "impact", sample = { name = "arrow_hit_body", gain = 0.55 } }
+
+[[set]]
+key = "throwing_knife"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "launch" }
+impact = { patch = "impact", sample = { name = "arrow_hit_wood", gain = 0.40 } }
+impact_body = { patch = "impact", sample = { name = "arrow_hit_body", gain = 0.45 } }
+
+# ---- The pistol: a gun has no charge, its shot is its release ----
+[[set]]
+key = "pistol"
+release = { patch = "gunshot", pitch = 1.35, vary = 0.03, gain = 0.65, reach = { half = 768, far = 4096 } }
+hit = { patch = "pierce_hit", vary = 0.08, gain = 0.80 }
+impact = { patch = "pierce_hit", pitch = 1.50, vary = 0.08, gain = 0.30, sample = { name = "bullet_hit_ground", gain = 0.38, pitch = 1.05 } }
+
+# ---- Ice ----
+# The frost settles on the body it took health of, just after the shard breaks.
+[[set]]
+key = "ice_shard"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "ice_cast", gain = 0.30 } }
+release = { patch = "launch", sample = { name = "ice_shard_release", gain = 0.40 } }
+impact_body = { patch = "impact", sample = { name = "ice_impact", gain = 0.45 } }
+impact = { patch = "impact", sample = { name = "ice_impact", gain = 0.30 } }
+hit = { patch = "hit", vary = 0.08, after_ms = 120, sample = { name = "frost_settle", gain = 0.35 } }
+
+[[set]]
+key = "frost_nova"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "ice_cast", gain = 0.35 } }
+release = { patch = "burst", gain = 0.70 }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "frost_settle", gain = 0.45 } }
+
+[[set]]
+key = "chill_wave"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "ice_cast", gain = 0.35 } }
+release = { patch = "burst", gain = 0.70, sample = { name = "ice_breath", gain = 0.50 } }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "frost_settle", gain = 0.45 } }
+
+[[set]]
+key = "water_blow"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "ice_cast", gain = 0.20 } }
+release = { patch = "launch", sample = { name = "ice_shard_release", gain = 0.28, pitch = 1.15 } }
+impact_body = { patch = "impact", sample = { name = "ice_impact", gain = 0.30, pitch = 1.15 } }
+impact = { patch = "impact", sample = { name = "ice_impact", gain = 0.20, pitch = 1.15 } }
+
+# ---- Lightning ----
+[[set]]
+key = "spark"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "lightning_cast", gain = 0.30 } }
+release = { patch = "launch" }
+impact_body = { patch = "impact", sample = { name = "lightning_hit", gain = 0.40 } }
+impact = { patch = "impact", sample = { name = "lightning_hit", gain = 0.22 } }
+
+[[set]]
+key = "electric_blow"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "lightning_cast", gain = 0.20 } }
+release = { patch = "launch" }
+impact_body = { patch = "impact", sample = { name = "lightning_hit", gain = 0.28 } }
+impact = { patch = "impact", sample = { name = "lightning_hit", gain = 0.16 } }
+
+[[set]]
+key = "static"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "lightning_cast", gain = 0.35 } }
+release = { patch = "burst", gain = 0.70 }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "lightning_hit", gain = 0.35 } }
+
+[[set]]
+key = "thunderclap"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "lightning_cast", gain = 0.35 } }
+release = { patch = "burst", gain = 0.70 }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "lightning_hit", gain = 0.35 } }
+
+# ---- Earth ----
+# The warning runs from the press to the ground's breaking (only a cut stops it); the quake is
+# heard when it breaks, 1.3 s and 1.5 s after the area is laid (the rows' `delay_ms`).
+[[set]]
+key = "quake"
+cast = { patch = "cast", pitch = 0.50, gain = 0.50, stop = ["cut"], sample = { name = "quake_warning", gain = 0.50 } }
+release = { patch = "burst", gain = 0.70, after_ms = 1300, sample = { name = "earth_quake", gain = 0.65 } }
+hit = { patch = "hit", vary = 0.08, most = 3 }
+
+[[set]]
+key = "tremor"
+cast = { patch = "cast", pitch = 0.50, gain = 0.50, stop = ["cut"], sample = { name = "quake_warning", gain = 0.50 } }
+release = { patch = "burst", gain = 0.70, after_ms = 1500, sample = { name = "earth_quake", gain = 0.55, pitch = 1.10 } }
+hit = { patch = "hit", vary = 0.08, most = 3 }
+
+[[set]]
+key = "earthshaker"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "burst", gain = 0.70, sample = { name = "earth_quake", gain = 0.70 } }
+caught = { patch = "hit", vary = 0.08, most = 3 }
+
+[[set]]
+key = "stomp"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "burst", gain = 0.70, sample = { name = "earth_pulse", gain = 0.60 } }
+caught = { patch = "hit", vary = 0.08, most = 3 }
+
+# ---- Vines and thorns ----
+[[set]]
+key = "entangle"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "burst", gain = 0.70, sample = { name = "vines_grow", gain = 0.60 } }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "vines_grip", gain = 0.50 } }
+
+[[set]]
+key = "briar"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "burst", gain = 0.70, sample = { name = "vines_grow", gain = 0.60 } }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "vines_grip", gain = 0.45 } }
+hit = { patch = "hit", vary = 0.08, pitch = 1.30, gain = 0.30, most = 2 }
+
+[[set]]
+key = "briar_burst"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "burst", gain = 0.70, sample = { name = "thorns_burst", gain = 0.70 } }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "vines_grip", gain = 0.40 } }
+
+# ---- Wind ----
+[[set]]
+key = "gust"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "burst", gain = 0.70, sample = { name = "wind_gust", gain = 0.55 } }
+caught = { patch = "hit", vary = 0.08, most = 2, sample = { name = "wind_hit", gain = 0.40 } }
+
+[[set]]
+key = "air_blow"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "launch" }
+impact_body = { patch = "impact", sample = { name = "wind_hit", gain = 0.35 } }
+impact = { patch = "impact" }
+
+# ---- Healing ----
+[[set]]
+key = "mend"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "heal_cast", gain = 0.35 } }
+release = { patch = "launch", sample = { name = "heal_send", gain = 0.40 } }
+impact_body = { patch = "impact", sample = { name = "heal_chime", gain = 0.50 } }
+impact = { patch = "impact" }
+
+[[set]]
+key = "sanctuary"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "heal_cast", gain = 0.35 } }
+release = { patch = "burst", gain = 0.70 }
+
+[[set]]
+key = "purify"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"], sample = { name = "heal_cast", gain = 0.35 } }
+release = { patch = "burst", gain = 0.70 }
+
+# ---- Tiger Roar ----
+[[set]]
+key = "tiger_roar"
+cast = { patch = "cast", gain = 0.80, stop = ["release", "cut"] }
+release = { patch = "burst", gain = 0.70, sample = { name = "tiger_roar", gain = 0.60 } }

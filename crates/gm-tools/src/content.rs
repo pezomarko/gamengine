@@ -1400,10 +1400,12 @@ pub fn build(dir: &Path) -> Result<Bundle> {
             &mut problems,
         );
     }
+    let (sounds, samples) = sounds.entries();
     let mut manifest = Manifest {
         format: MANIFEST_VERSION,
         content_version,
-        sounds: sounds.entries(),
+        sounds,
+        samples,
         inks: recipes.ink_entries(),
         fx: recipes.entries(),
         points: recipes.points.clone(),
@@ -2371,6 +2373,45 @@ fn print_summary(b: &Bundle) {
     );
 }
 
+/// A line of a sound set for the report: its beat, its patch and how each is played, and the
+/// recorded sound in its place.
+fn sound_line(l: &gm_model::manifest::SoundLine, samples: &[String]) -> String {
+    use gm_model::manifest::of_hundredths as n;
+    use gm_model::sound::{Beat, Cue};
+    let beat = |b: u8| Beat::numbered(b).map_or("?", Beat::name);
+    let patch = |p: u8| Cue::numbered(p).map_or("?", Cue::name);
+    let mut how = vec![if l.charge {
+        "pitch charge".to_string()
+    } else {
+        format!("pitch {}", n(l.pitch))
+    }];
+    if l.vary > 0 {
+        how.push(format!("vary {}", n(l.vary)));
+    }
+    how.push(format!("gain {}", n(l.gain)));
+    if !l.stop.is_empty() {
+        let stop: Vec<&str> = l.stop.iter().map(|b| beat(*b)).collect();
+        how.push(format!("stop {}", stop.join(" ")));
+    }
+    if l.most > 0 {
+        how.push(format!("most {}", l.most));
+    }
+    how.extend(l.layer.as_ref().map(|y| {
+        let (pitch, gain) = (n(y.pitch), n(y.gain));
+        format!("layer {} pitch {pitch} gain {gain}", patch(y.patch))
+    }));
+    how.extend(l.sample.as_ref().map(|s| {
+        let name = samples.get(usize::from(s.name)).map_or("?", String::as_str);
+        format!("sample {name} pitch {} gain {}", n(s.pitch), n(s.gain))
+    }));
+    format!(
+        "{:<12} {:<12} {}",
+        beat(l.beat),
+        patch(l.patch),
+        how.join(", ")
+    )
+}
+
 fn report(b: &Bundle) {
     println!(
         "{:<20} {:<10} {:>9} {:>9} {:>9} {:>8}  icon",
@@ -2514,37 +2555,10 @@ fn report(b: &Bundle) {
     }
     println!();
     // The sound sets (SOUND.md 2.1): a line a beat, its patch and how it is played.
-    println!("{:<20} {:<12} {:<8} line", "sound set", "beat", "patch");
+    println!("{:<20} {:<12} {:<12} line", "sound set", "beat", "patch");
     for set in &b.manifest.sounds {
         for l in &set.lines {
-            let mut how = vec![if l.charge {
-                "pitch charge".to_string()
-            } else {
-                format!("pitch {}", l.pitch)
-            }];
-            if l.vary > 0.0 {
-                how.push(format!("vary {}", l.vary));
-            }
-            how.push(format!("gain {}", l.gain));
-            how.extend(l.at.as_ref().map(|a| format!("at {a}")));
-            if !l.stop.is_empty() {
-                how.push(format!("stop {}", l.stop.join(" ")));
-            }
-            if l.most > 0 {
-                how.push(format!("most {}", l.most));
-            }
-            how.extend(
-                l.layer
-                    .as_ref()
-                    .map(|y| format!("layer {} pitch {} gain {}", y.patch, y.pitch, y.gain)),
-            );
-            println!(
-                "{:<20} {:<12} {:<8} {}",
-                set.key,
-                l.beat,
-                l.patch,
-                how.join(", ")
-            );
+            println!("{:<20} {}", set.key, sound_line(l, &b.manifest.samples));
         }
     }
     println!();
@@ -2956,9 +2970,8 @@ mod tests {
     }
 
     /// CONTENT.md 3 and 5.2, SOUND.md 2.1: the sound sets are in the manifest as the table
-    /// has them, a set for every verb, each line's patch one of the synthesiser's; the first
-    /// kit's rows name their own (since AP6a), and the second kit's (the Soldier's, since
-    /// AP6b), every other row none (each heard by its verbs' sets: today's sound, as data).
+    /// has them, a set for every verb, each line's patch one of the synthesiser's; a row names
+    /// the set of its own key, or none and is heard by its verbs' sets.
     #[test]
     fn the_sound_sets_are_in_the_manifest() {
         use gm_model::sound::{Beat, Cue, VERBS};
@@ -2969,49 +2982,38 @@ mod tests {
                 .sound_set(&format!("verb/{verb}"))
                 .unwrap_or_else(|| panic!("no set of {verb}"));
             for l in &set.lines {
-                assert!(Beat::named(&l.beat).is_some(), "{verb}: {}", l.beat);
-                assert!(Cue::named(&l.patch).is_some(), "{verb}: {}", l.patch);
+                assert!(Beat::numbered(l.beat).is_some(), "{verb}: {}", l.beat);
+                assert!(Cue::numbered(l.patch).is_some(), "{verb}: {}", l.patch);
             }
         }
         let strike = &m.sound_set("verb/melee_arc").unwrap().lines[0];
         assert_eq!(
-            (strike.beat.as_str(), strike.patch.as_str(), strike.vary),
-            ("strike", "swing", 0.08)
+            (strike.beat, strike.patch, strike.vary),
+            (Beat::Strike as u8, Cue::Swing as u8, 8)
         );
         let named: Vec<(&str, &str)> = m
             .abilities
             .iter()
             .filter_map(|a| Some((a.key.as_str(), a.sound.as_deref()?)))
             .collect();
-        let kit = [
-            "staff",
-            "firebolt",
-            "parry",
-            "haste",
-            "fireball",
-            "kick",
-            "flame_burst",
-            "fire_blow",
-            "seal_of_silence",
-            "sword",
-            "sword_2",
-            "sword_3",
-            "thrust",
-            "shield_bash",
-            "shield_wall",
-            "overhead",
-            "illusion_slash",
-            "break_armor",
-            "fists",
-            "fists_2",
-            "knife",
-            "musket",
-            "carbine",
-        ];
-        assert_eq!(named.len(), kit.len(), "{named:?}");
+        // (The two kits' rows, the Sorceress's since AP6a and the Soldier's since AP6b, and
+        // since 2027-01-02 every row a recorded sound was made for: SOUND.md 2.3.)
+        assert_eq!(named.len(), 23 + 42, "{named:?}");
         for (key, set) in &named {
-            assert!(kit.contains(key) && key == set, "{key}: {set}");
+            assert!(key == set, "{key}: {set}");
             assert!(m.sound_set(set).is_some(), "{set}");
+        }
+        // Every recorded sound of the table is played by some line, and every line's is one.
+        let table = gm_content::samples::Samples::load_dir(&sources()).expect("the samples");
+        let played: Vec<&str> = m
+            .sounds
+            .iter()
+            .flat_map(|s| &s.lines)
+            .filter_map(|l| l.sample.as_ref())
+            .map(|s| m.samples[usize::from(s.name)].as_str())
+            .collect();
+        for row in &table.rows {
+            assert!(played.contains(&row.key.as_str()), "{} is unused", row.key);
         }
         let file = Manifest::decode(&bundle.files["manifest.gmc"]).expect("it decodes");
         assert_eq!(file.sounds, m.sounds);

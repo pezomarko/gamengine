@@ -1,7 +1,7 @@
 # Licences of the content's files
 
 Every file under `assets/content/` that is not written by this project, every scenery
-model under `assets/scenery/src/`, every fixture model under `assets/fixtures/src/` and the music's bank under `assets/music/` are listed here
+model under `assets/scenery/src/`, every fixture model under `assets/fixtures/src/`, the music's bank under `assets/music/` and the recorded sounds' under `assets/samples/` are listed here
 with where they came from and under what terms (CONTENT.md 2 and 11: CC0, CC BY with its
 attribution, and ours, since 2026-12-24). The
 official content as a whole is CC-BY-SA 4.0 (LICENSE.md at the root).
@@ -369,3 +369,17 @@ VocalSet: A Singing Voice Dataset by Julia Wilkins, Prem Seetharaman, Alison Wah
 Pardo (CC BY 4.0, changed)." VSCO 2 CE's older readme asks, without making it a condition,
 for credit to Versilian Studios, Sam Gossner and Ivy Audio, Simon Dalzell, and a link to its
 page (https://versilian-studios.com/vsco-community/): the rows above give it.
+
+## Recorded sounds (`assets/samples/`)
+
+The abilities' recorded sounds (SOUND.md 2.3): generated for this game on 2027-01-02 from our
+own words, one sentence a sound, by MOSS-SoundEffect v2.0 (OpenMOSS-Team, code and weights
+Apache-2.0), run by us on a rented machine; finished by a script of ours (cut to their onset,
+faded, levelled) and packed by `gm-tools samples bank`. No third party's recording is in them,
+and no part of the generator is in this repository. Each take's name and the SHA-256 of the
+finished recording it was cut from are in `assets/samples/bank.toml`; the generator's row is
+`assets/samples/sources.toml`.
+
+| File | From | Licence |
+|---|---|---|
+| `assets/samples/samples.gsb` | ours, generated (above): 100 takes of 37 sounds, Ogg Vorbis by libvorbis (Xiph.Org, BSD; the format is free of patents and royalties) | CC-BY-SA 4.0 |

@@ -26,6 +26,9 @@ pub struct Budgets {
 pub struct SoundBudget {
     /// The music's bank (MUSIC.md 4.3): its own line, outside a first session's files.
     pub max_music_bank_bytes: u64,
+    /// The recorded sounds' bank (SOUND.md 2.3), and the same decoded at 16 bits a sample.
+    pub max_samples_bytes: u64,
+    pub max_samples_held_bytes: u64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -526,6 +529,44 @@ pub fn check_music_bank(path: &Path, b: &SoundBudget) -> Result<Report> {
     })
 }
 
+/// The recorded sounds' bank (SOUND.md 2.3): a `GSB1` file within `[sound]
+/// max_samples_bytes`, its takes decoded within `max_samples_held_bytes`.
+pub fn check_samples_bank(path: &Path, b: &SoundBudget) -> Result<Report> {
+    let data = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    let bytes = data.len() as u64;
+    let mut violations = Vec::new();
+    let held = match gm_model::sound::bank::Table::read(&data) {
+        Ok(t) => 2 * t.samples() as u64,
+        Err(e) => {
+            violations.push(format!("not a bank of recorded sounds: {e}"));
+            0
+        }
+    };
+    for (what, n, line, most) in [
+        ("the bank", bytes, "max_samples_bytes", b.max_samples_bytes),
+        (
+            "its takes decoded",
+            held,
+            "max_samples_held_bytes",
+            b.max_samples_held_bytes,
+        ),
+    ] {
+        if n > most {
+            violations.push(format!(
+                "{what}, {n} bytes, exceeds [sound] {line} = {most}"
+            ));
+        }
+    }
+    Ok(Report {
+        path: path.to_path_buf(),
+        summary: format!(
+            "recorded sounds, {bytes} bytes of {}, {held} decoded of {}",
+            b.max_samples_bytes, b.max_samples_held_bytes
+        ),
+        violations,
+    })
+}
+
 pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> {
     let mut reports = Vec::new();
     for root in paths {
@@ -559,6 +600,7 @@ pub fn check_paths(paths: &[PathBuf], budgets: &Budgets) -> Result<Vec<Report>> 
                 Some("gmm") => reports.push(check_gmm(p, &budgets.character)?),
                 Some("bsp") => reports.push(check_bsp(p, &budgets.map)?),
                 Some("gmb") => reports.push(check_music_bank(p, &budgets.sound)?),
+                Some("gsb") => reports.push(check_samples_bank(p, &budgets.sound)?),
                 _ => {}
             }
         }

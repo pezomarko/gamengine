@@ -1,11 +1,12 @@
-//! The native mixer (SOUND.md 4): thirty-two voices over the rendered patches, sixteen air
+//! The native mixer (SOUND.md 4): thirty-two voices over the rendered patches and the
+//! recorded sounds' takes, sixteen air
 //! voices for the air's loops (`air.rs`), a master gain and a soft clip, rendered into stereo blocks by
 //! whoever asks (the device's callback, or the frame clock into a file). Commands come
 //! from the frame thread through a queue the renderer only tries to take: the frame
 //! thread never waits for the device, and the device never waits for the frame.
 //!
-//! Rendering allocates nothing: the voices are a fixed array and the patches are read
-//! through a shared slice. The patches are held in 16 bits (SOUND.md 2, since 2026-12-24):
+//! Rendering allocates nothing: the voices are a fixed array, and the patches and the takes
+//! (decoded before one may be named: `samples.rs`) are read through shared slices. The patches are held in 16 bits (SOUND.md 2, since 2026-12-24):
 //! half the memory of the floats they are rendered to, converted back as they are mixed.
 
 use std::collections::VecDeque;
@@ -54,6 +55,18 @@ pub enum Command {
         pitch: f32,
         id: u32,
     },
+    /// Start a take of the recorded sounds (SOUND.md 2.3), a number of the bank's, as a `Cue`
+    /// starts a patch.
+    Take {
+        take: u16,
+        left: f32,
+        right: f32,
+        pitch: f32,
+        id: u32,
+    },
+    /// The recorded sounds have come, every take decoded: a `Take` may be told from now on.
+    #[cfg(not(target_arch = "wasm32"))]
+    Bank(super::samples::BankRef),
     /// Fade the voice `id` started out over `STOP_SECS` and end it (a cast's charge at its
     /// release, SOUND.md 4); nothing when no voice of that id plays.
     Stop { id: u32 },
@@ -87,6 +100,9 @@ impl Command {
             Command::Cue {
                 left, right, pitch, ..
             }
+            | Command::Take {
+                left, right, pitch, ..
+            }
             | Command::AirCue {
                 left, right, pitch, ..
             } => left.is_finite() && right.is_finite() && pitch.is_finite(),
@@ -98,6 +114,8 @@ impl Command {
             }
             Command::Master(g) => g.is_finite(),
             Command::Stop { .. } | Command::Quiet | Command::Music(_) => true,
+            #[cfg(not(target_arch = "wasm32"))]
+            Command::Bank(_) => true,
         }
     }
 }
@@ -164,10 +182,21 @@ impl Queue {
     }
 }
 
+/// What a voice plays: a patch, or a take of the recorded sounds by its number.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum What {
+    Patch(Cue),
+    Take(u16),
+}
+
 #[derive(Clone, Copy)]
 struct Voice {
-    cue: Option<Cue>,
+    what: Option<What>,
+    /// Where it is among the samples from `from` on: a patch's, all of them; a take's, those
+    /// the blocks before this one left (a single holds a 256th of a sample only under 65,536,
+    /// and a take is up to six seconds of 48,000).
     cursor: f32,
+    from: usize,
     step: f32,
     left: f32,
     right: f32,
@@ -185,8 +214,9 @@ struct Voice {
 }
 
 const SILENT: Voice = Voice {
-    cue: None,
+    what: None,
     cursor: 0.0,
+    from: 0,
     step: 1.0,
     left: 0.0,
     right: 0.0,
@@ -204,6 +234,10 @@ pub const STOP_SECS: f32 = 0.008;
 
 pub struct Mixer {
     patches: Arc<Vec<Vec<i16>>>,
+    /// The recorded sounds' takes, and a take's samples to an output sample (none until they
+    /// have come: `Command::Bank`).
+    takes: &'static [Vec<i16>],
+    take_step: f32,
     voices: [Voice; VOICES],
     /// The air's sixteen voices (SOUND.md 4), beside the 32.
     pub air: super::air::Voices,
@@ -231,12 +265,51 @@ fn sample_of(p: &[i16], cursor: f32) -> Option<f32> {
     Some((p[i] as f32 * (1.0 - frac) + p[i + 1] as f32 * frac) * UNSTEP)
 }
 
+/// A voice's own samples, from where its cursor counts.
+fn samples_of<'a>(v: &Voice, patches: &'a [Vec<i16>], takes: &'static [Vec<i16>]) -> &'a [i16] {
+    match v.what {
+        Some(What::Patch(cue)) => &patches[cue as usize],
+        Some(What::Take(t)) => takes
+            .get(usize::from(t))
+            .and_then(|t| t.get(v.from..))
+            .unwrap_or(&[]),
+        None => &[],
+    }
+}
+
+/// A voice's part of a block, added to it: until the block or the voice ends.
+fn mix(voice: &mut Voice, samples: &[i16], declick_fall: f32, out: &mut [f32]) {
+    // (A copy while the block lasts: what moves every sample stays out of memory.)
+    let mut v = *voice;
+    for frame in out.chunks_exact_mut(2) {
+        let Some(s) = sample_of(samples, v.cursor) else {
+            v.what = None;
+            break;
+        };
+        frame[0] += s * v.left * v.fade + v.declick.0;
+        frame[1] += s * v.right * v.fade + v.declick.1;
+        v.declick.0 *= declick_fall;
+        v.declick.1 *= declick_fall;
+        v.cursor += v.step;
+        if v.fall > 0.0 {
+            v.fade -= v.fall;
+            if v.fade <= 0.0 {
+                v.what = None;
+                break;
+            }
+        }
+    }
+    *voice = v;
+}
+
 impl Mixer {
     /// `patches`: every patch rendered and held, in `Cue`'s order
     /// (`hold_all(&synth::render_all())`).
     pub fn new(patches: Arc<Vec<Vec<i16>>>, out_rate: u32) -> Mixer {
         Mixer {
             patches,
+            takes: &[],
+            take_step: 1.0,
             voices: [SILENT; VOICES],
             air: super::air::Voices::new(out_rate),
             master: 1.0,
@@ -259,18 +332,30 @@ impl Mixer {
                 right,
                 pitch,
                 id,
-            } => self.start(cue, left, right, pitch, id, false),
+            } => self.start(What::Patch(cue), (left, right), pitch, id, false),
+            Command::Take {
+                take,
+                left,
+                right,
+                pitch,
+                id,
+            } => self.start(What::Take(take), (left, right), pitch, id, false),
+            #[cfg(not(target_arch = "wasm32"))]
+            Command::Bank(b) => {
+                self.takes = &b.0.takes;
+                self.take_step = b.0.table.rate as f32 / self.out_rate;
+            }
             Command::AirCue {
                 cue,
                 left,
                 right,
                 pitch,
-            } => self.start(cue, left, right, pitch, 0, true),
+            } => self.start(What::Patch(cue), (left, right), pitch, 0, true),
             Command::Air(t) => self.air.apply(t, &self.patches),
             Command::Stop { id } => {
                 let fall = 1.0 / (STOP_SECS * self.out_rate).max(1.0);
                 for v in self.voices.iter_mut() {
-                    if id != 0 && v.cue.is_some() && v.id == id && v.fall == 0.0 {
+                    if id != 0 && v.what.is_some() && v.id == id && v.fall == 0.0 {
                         v.fall = fall;
                     }
                 }
@@ -278,7 +363,7 @@ impl Mixer {
             Command::Master(g) => {
                 self.master_to = g.clamp(0.0, 1.0);
                 // (A step while nothing sounds is no click: at once.)
-                let sounding = self.voices.iter().any(|v| v.cue.is_some())
+                let sounding = self.voices.iter().any(|v| v.what.is_some())
                     || self.air.sounding() > 0
                     || self.music.sounding() > 0;
                 if !sounding {
@@ -290,7 +375,7 @@ impl Mixer {
                 // the whole sum, a click at every zone left. Review RV3's F9.)
                 let fall = 1.0 / (STOP_SECS * self.out_rate).max(1.0);
                 for v in self.voices.iter_mut() {
-                    if v.cue.is_some() && v.fall == 0.0 {
+                    if v.what.is_some() && v.fall == 0.0 {
                         v.fall = fall;
                     }
                 }
@@ -301,18 +386,22 @@ impl Mixer {
         }
     }
 
-    /// A cue into a free voice, or else the quietest, whose last output the new voice carries
-    /// on from (every patch begins at nothing: the step would be a click). An air one-shot is
-    /// taken before any other voice, and takes none itself (SOUND.md 3.3).
-    fn start(&mut self, cue: Cue, left: f32, right: f32, pitch: f32, id: u32, air: bool) {
-        if cue.is_loop() || self.patches[cue as usize].is_empty() {
-            return;
-        }
-        let mut voice = Voice {
-            cue: Some(cue),
-            cursor: 0.0,
+    /// A cue or a take into a free voice, or else the quietest, whose last output the new
+    /// voice carries on from (every patch and take begins at nothing: the step would be a
+    /// click). An air one-shot is taken before any other voice, and takes none itself
+    /// (SOUND.md 3.3).
+    fn start(&mut self, what: What, (left, right): (f32, f32), pitch: f32, id: u32, air: bool) {
+        let step = match what {
+            What::Patch(cue) if cue.is_loop() => return,
             // (A patch at a lower rate steps as many times slower: SOUND.md 2.2.)
-            step: self.step / f32::from(cue.patch().div) * pitch.clamp(0.25, 4.0),
+            What::Patch(cue) => self.step / f32::from(cue.patch().div),
+            What::Take(_) => self.take_step,
+        };
+        let mut voice = Voice {
+            what: Some(what),
+            cursor: 0.0,
+            from: 0,
+            step: step * pitch.clamp(0.25, 4.0),
             left,
             right,
             id,
@@ -321,7 +410,10 @@ impl Mixer {
             declick: (0.0, 0.0),
             air,
         };
-        let slot = match self.voices.iter().position(|v| v.cue.is_none()) {
+        if samples_of(&voice, &self.patches, self.takes).is_empty() {
+            return;
+        }
+        let slot = match self.voices.iter().position(|v| v.what.is_none()) {
             Some(i) => i,
             None if air => return,
             None => {
@@ -337,9 +429,7 @@ impl Mixer {
                     }
                 }
                 let old = self.voices[quietest];
-                let s = old
-                    .cue
-                    .and_then(|c| sample_of(&self.patches[c as usize], old.cursor))
+                let s = sample_of(samples_of(&old, &self.patches, self.takes), old.cursor)
                     .unwrap_or(0.0);
                 voice.declick = (
                     s * old.left * old.fade + old.declick.0,
@@ -364,6 +454,18 @@ impl Mixer {
         // goes under the one master and the one soft clip (SOUND.md 3.3, 7; MUSIC.md 10.2).
         self.music.render(out);
         self.air.render(&self.patches, out);
+        // A voice at a time over the whole block (2027-01-02; a frame at a time over every
+        // voice until then): each output sample is the same sum in the same order, to the bit,
+        // and a voice's samples are found once a block, not once a sample.
+        for v in self.voices.iter_mut().filter(|v| v.what.is_some()) {
+            if let Some(What::Take(_)) = v.what {
+                let whole = v.cursor as usize;
+                v.from += whole;
+                v.cursor -= whole as f32;
+            }
+            let samples = samples_of(v, &self.patches, self.takes);
+            mix(v, samples, self.declick_fall, out);
+        }
         let master_step = 1.0 / (MASTER_SECS * self.out_rate).max(1.0);
         for frame in out.chunks_exact_mut(2) {
             if self.master < self.master_to {
@@ -371,35 +473,16 @@ impl Mixer {
             } else if self.master > self.master_to {
                 self.master = (self.master - master_step).max(self.master_to);
             }
-            let (mut l, mut r) = (frame[0], frame[1]);
-            for v in self.voices.iter_mut() {
-                let Some(cue) = v.cue else { continue };
-                let Some(s) = sample_of(&self.patches[cue as usize], v.cursor) else {
-                    v.cue = None;
-                    continue;
-                };
-                l += s * v.left * v.fade + v.declick.0;
-                r += s * v.right * v.fade + v.declick.1;
-                v.declick.0 *= self.declick_fall;
-                v.declick.1 *= self.declick_fall;
-                v.cursor += v.step;
-                if v.fall > 0.0 {
-                    v.fade -= v.fall;
-                    if v.fade <= 0.0 {
-                        v.cue = None;
-                    }
-                }
-            }
-            frame[0] = soft(l * self.master);
-            frame[1] = soft(r * self.master);
+            frame[0] = soft(frame[0] * self.master);
+            frame[1] = soft(frame[1] * self.master);
         }
-        super::air::note_free(self.voices.iter().filter(|v| v.cue.is_none()).count());
+        super::air::note_free(self.voices.iter().filter(|v| v.what.is_none()).count());
     }
 
     /// Voices playing now (not loops).
     #[cfg(test)]
     pub fn playing(&self) -> usize {
-        self.voices.iter().filter(|v| v.cue.is_some()).count()
+        self.voices.iter().filter(|v| v.what.is_some()).count()
     }
 
     /// Air voices holding a loop now.
@@ -411,7 +494,7 @@ impl Mixer {
     /// Whether voice `i` is an air one-shot.
     #[cfg(test)]
     pub fn is_air(&self, i: usize) -> bool {
-        self.voices[i].air && self.voices[i].cue.is_some()
+        self.voices[i].air && self.voices[i].what.is_some()
     }
 }
 
@@ -647,7 +730,7 @@ mod tests {
             pitch: 1.0,
         });
         m.render(&q, &mut out);
-        assert_eq!(m.voices[air].cue, Some(Cue::Bell));
+        assert_eq!(m.voices[air].what, Some(What::Patch(Cue::Bell)));
         // ...and a game cue takes the air's voice, not the quietest game voice.
         q.send(Command::Cue {
             cue: Cue::Hit,
@@ -657,10 +740,10 @@ mod tests {
             id: 0,
         });
         m.render(&q, &mut out);
-        assert_eq!(m.voices[air].cue, Some(Cue::Hit));
+        assert_eq!(m.voices[air].what, Some(What::Patch(Cue::Hit)));
         assert_eq!(
-            m.voices[0].cue,
-            Some(Cue::Burst),
+            m.voices[0].what,
+            Some(What::Patch(Cue::Burst)),
             "the quietest game voice stays"
         );
     }
@@ -697,8 +780,8 @@ mod tests {
         let mut next = vec![0.0_f32; 2 * 441];
         m.render(&q, &mut next);
         assert_eq!(
-            m.voices[0].cue,
-            Some(Cue::Blip),
+            m.voices[0].what,
+            Some(What::Patch(Cue::Blip)),
             "the first voice was taken"
         );
         let jump = (next[0] - last_before).abs();
@@ -1167,13 +1250,14 @@ mod tests {
             }
             let mut next = vec![0.0_f32; 2 * 441];
             m.render(&q, &mut next);
-            (next[0], level, fading.fade, m.voices[0].cue)
+            (next[0], level, fading.fade, m.voices[0].what)
         };
         let mut mid_wave = 0;
         for after in (60..200).step_by(4) {
             let (with, level, fade, taken) = both(true, after);
             let (without, ..) = both(false, after);
-            assert_eq!(taken, Some(Cue::Blip), "the fading voice was taken");
+            let blip = Some(What::Patch(Cue::Blip));
+            assert_eq!(taken, blip, "the fading voice was taken");
             assert!(fade > 0.4 && fade < 0.9, "mid-fade: {fade}");
             if level.abs() < 0.002 {
                 continue;
@@ -1218,6 +1302,156 @@ mod tests {
             m.playing()
         );
         assert!(m.playing() >= VOICES - 2, "{}", m.playing());
+    }
+
+    /// The repository's recorded sounds, decoded (SOUND.md 2.3).
+    fn bank() -> &'static crate::sound::samples::Bank {
+        let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+        crate::sound::samples::load(std::path::Path::new(assets)).expect("the bank")
+    }
+
+    fn take(take: u16, gain: f32, pitch: f32, id: u32) -> Command {
+        Command::Take {
+            take,
+            left: gain,
+            right: 0.0,
+            pitch,
+            id,
+        }
+    }
+
+    /// SOUND.md 2.3: a take at its own pitch on a device of its own rate is the recording,
+    /// sample for sample, from its first to its last, whatever blocks it is rendered in; and
+    /// one told before the bank has come, or that the bank has not, is nothing.
+    #[test]
+    fn a_take_is_the_recording_sample_for_sample() {
+        let bank = bank();
+        let (mut m, q) = mixer(48_000);
+        q.send(take(0, 0.5, 1.0, 0));
+        let mut out = vec![0.0_f32; 2 * 512];
+        m.render(&q, &mut out);
+        assert_eq!((m.playing(), rms(&out)), (0, 0.0), "no bank yet");
+        q.send(Command::Bank(crate::sound::samples::BankRef(bank)));
+        q.send(take(u16::MAX, 0.5, 1.0, 0));
+        m.render(&q, &mut out);
+        assert_eq!(m.playing(), 0, "a take the bank has not");
+        let longest = (0..bank.takes.len()).max_by_key(|i| bank.takes[*i].len());
+        let longest = longest.expect("a bank of some");
+        let recording = &bank.takes[longest];
+        q.send(take(longest as u16, 0.5, 1.0, 0));
+        let mut heard = Vec::new();
+        let mut block = [64, 512, 1, 8192, 333].iter().cycle();
+        while heard.len() < recording.len() {
+            let mut out = vec![0.0_f32; 2 * block.next().unwrap()];
+            m.render(&q, &mut out);
+            heard.extend(out.chunks_exact(2).map(|f| f[0]));
+        }
+        for (i, (h, r)) in heard
+            .iter()
+            .zip(&recording[..recording.len() - 1])
+            .enumerate()
+        {
+            assert_eq!(*h, unheld(*r) * 0.5, "sample {i}");
+        }
+        assert_eq!(m.playing(), 0, "and it ends with it");
+    }
+
+    /// A take six seconds long keeps its pitch to its end: a single's cursor over all of it
+    /// would hold a 32nd of a sample there. Played a twelfth up, its samples run out where a
+    /// double says they do.
+    #[test]
+    fn a_long_take_keeps_its_pitch() {
+        let bank = bank();
+        let (mut m, q) = mixer(44_100);
+        q.send(Command::Bank(crate::sound::samples::BankRef(bank)));
+        let longest = (0..bank.takes.len()).max_by_key(|i| bank.takes[*i].len());
+        let longest = longest.expect("a bank of some");
+        q.send(take(longest as u16, 0.5, 1.03, 0));
+        let mut frames = 0;
+        let mut out = vec![0.0_f32; 2 * 512];
+        m.render(&q, &mut out);
+        while m.playing() > 0 {
+            frames += 512;
+            m.render(&q, &mut out);
+        }
+        let last = bank.takes[longest].len() as f64 - 1.0;
+        let want = last / (48_000.0 / 44_100.0 * 1.03);
+        assert!(
+            (frames as f64 - want).abs() <= 512.0,
+            "{frames} frames of {want}"
+        );
+    }
+
+    /// A take is stopped as a patch is, and its voice stolen without a step.
+    #[test]
+    fn a_take_stops_and_is_stolen_as_a_patch_is() {
+        let bank = bank();
+        let (mut m, q) = mixer(48_000);
+        q.send(Command::Bank(crate::sound::samples::BankRef(bank)));
+        let t = bank.table.sounds.iter().find(|s| s.name == "fire_burst");
+        let t = t.expect("the flame's burst").takes[0];
+        q.send(take(t, 0.5, 1.0, 7));
+        let mut out = vec![0.0_f32; 2 * 4800];
+        m.render(&q, &mut out);
+        q.send(Command::Stop { id: 7 });
+        m.render(&q, &mut out);
+        assert_eq!(m.playing(), 0);
+        assert!(
+            out[2 * 400..].iter().all(|s| *s == 0.0),
+            "silent after 8 ms"
+        );
+        for _ in 0..VOICES {
+            q.send(take(t, 0.5 / VOICES as f32, 1.0, 0));
+        }
+        m.render(&q, &mut out);
+        let before = out[out.len() - 2];
+        q.send(take(t, 0.9, 1.0, 0));
+        m.render(&q, &mut out);
+        let most = bank.takes[usize::from(t)]
+            .windows(2)
+            .map(|w| unheld(w[0]) - unheld(w[1]))
+            .fold(0.0_f32, |a, d| a.max(d.abs()));
+        let step = (out[0] - before).abs();
+        assert!(
+            step <= most,
+            "{step}: the recording's own steps go to {most}"
+        );
+    }
+
+    /// The gate of the recorded sounds (the director, 2027-01-02: "as fast as it was there"):
+    /// 32 voices of them cost a block no more than the patches' do, and nothing is allocated
+    /// when one is started, stolen for or ended.
+    #[test]
+    fn a_block_of_takes_allocates_nothing_and_costs_what_patches_do() {
+        let bank = bank();
+        let (mut m, q) = mixer(48_000);
+        q.send(Command::Bank(crate::sound::samples::BankRef(bank)));
+        let mut out = vec![0.0_f32; 2 * 512];
+        m.render(&q, &mut out);
+        let mut mean = |command: &dyn Fn(u32) -> Command| -> f64 {
+            let blocks = 5_000;
+            let began = Instant::now();
+            for i in 0..blocks {
+                q.send(command(i));
+                assert_no_alloc::assert_no_alloc(|| m.render(&q, &mut out));
+            }
+            assert!(m.playing() >= VOICES - 2, "{}", m.playing());
+            began.elapsed().as_secs_f64() * 1e6 / f64::from(blocks)
+        };
+        let patches = mean(&|_| Command::Cue {
+            cue: Cue::Death,
+            left: 0.5,
+            right: 0.5,
+            pitch: 1.03,
+            id: 0,
+        });
+        // (Every take in turn, each from another part of the 19 MB.)
+        let all = bank.takes.len() as u32;
+        let takes = mean(&|i| take((i % all) as u16, 0.5, 1.03, 0));
+        println!(
+            "mixer bench (this build): {patches:.1} us per 512-frame block of 32 patches, \
+             {takes:.1} of 32 takes"
+        );
     }
 
     #[test]

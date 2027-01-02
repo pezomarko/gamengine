@@ -1904,7 +1904,8 @@ without a dump), `rule` (what made it, SOUND.md 3: `stance` another body's stanc
 `screen`, and `quiet`: every voice stopped, a zone entered or left, so that a voice sent
 before it and not yet rendered never sounds; its `sample` and `wav_s` are where it falls),
 `stop`: a voice a beat of its own stopped (SOUND.md 2.1), faded from that sample over 8 ms,
-`patch`, `pitch`, `left` and `right` (its gain in each ear, written so that
+`patch` (or a recorded take, its sound and its number in the bank: `fire_hit#12`, SOUND.md 2.3,
+since 2027-01-02), `pitch`, `left` and `right` (its gain in each ear, written so that
 they read back to the bit), `whose` (`own`, `body`, `bolt`, `area`, `screen`) and `id`
 (the entity), where (`x y z`, `-` at the listener), and `voice` (its name, which a `stop`
 line gives: `-` for a voice no beat stops; since 2026-12-24). With a dump the place is exact: the

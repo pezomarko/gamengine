@@ -672,6 +672,16 @@ them. `scripts/build-web.sh`
 copies them to the site; a site that does not have them plays without music and says so
 once in the log (`music: none`).
 
+### 4.3 The recorded sounds (2027-01-02, SOUND.md 2.3)
+
+The abilities' recorded sounds (`assets/samples/samples.gsb`, 1,951,590 bytes) are fetched as
+the music's bank is (4.2): under the build's stamp, once the person's gesture has made the
+sound's context, from the browser's own cache on the front screens and from the site only from
+the first frame in a zone, asked again after 2, 4 and 8 s; whether or not "No music" is ticked.
+The browser decodes them (`decodeAudioData`) into its own audio buffers, 36,714,240 bytes of
+`f32` at 48,000 Hz, outside the wasm's memory; the bytes fetched are let go then. Until they are
+there, and on a site without them, the patches play.
+
 ## 5. The page
 
 `index.html` holds a stage with a canvas (`role="application"`, labelled with the game's

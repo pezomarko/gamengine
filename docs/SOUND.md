@@ -17,10 +17,15 @@ Code follows this document; a change to either goes in one commit.
    instead is the browser's own mixer (Web Audio: nodes the page creates, the browser
    mixes) and, natively, a mixer of a few hundred lines over `cpal` (the one crate added;
    the device is the only thing a crate is needed for).
-2. **No asset bytes.** Every sound is **synthesized at start** from a patch written in
-   code (an oscillator or a noise, an envelope, a filter, a sweep: 2). Nothing is
-   downloaded, nothing is licensed, the two builds make the same samples, and a test can
-   hash them.
+2. **No asset bytes, but for the abilities' recorded sounds** (since 2027-01-02: 2.3). Every
+   other sound is **synthesized at start** from a patch written in code (an oscillator or a
+   noise, an envelope, a filter, a sweep: 2): nothing is downloaded, nothing is licensed, the
+   two builds make the same samples, and a test can hash them. Until that day it was every
+   sound. The director, on the sounds generated for the skills: "doesn't need to sound like
+   90s, it just needs to be as fast as it was there, we dont want to introduce lag or
+   something". So the rule for a recorded sound is speed, and 4's principle is its gate: it
+   is decoded before it may be played, off the frame's thread and off the device's, and a
+   patch stands in until then.
 3. **Nothing on the wire.** Everything a sound needs the client already knows: every body's
    animation state and whether it stands on the ground (PROTOCOL.md 5), the health the
    wire carries for some bodies, projectiles and areas appearing and vanishing, its own
@@ -32,7 +37,8 @@ Code follows this document; a change to either goes in one commit.
    waits for it. In the browser the frame thread only creates source nodes. A sound that
    cannot be started (no device, the browser's audio not yet allowed, every voice busy) is
    dropped or steals a quieter one: the game plays the same without it.
-5. **Old-school.** 22,050 Hz (a half or a quarter of it for the air's patches that have
+5. **Old-school, for what is synthesized.** (The recorded sounds are at 48,000 Hz: 22,050
+   "does sound worse", he said of the two beside each other, 2027-01-02.) 22,050 Hz (a half or a quarter of it for the air's patches that have
    nothing above, since 2026-12-25: 2.2), a few dozen patches (twenty in v1, thirty-seven
    since 2026-12-24, forty-seven since 2026-12-25: 2), thirty-two voices: what a 1998 engine
    did, done on purpose. Nothing
@@ -260,6 +266,7 @@ A line (`<beat> = { patch = "...", ... }`):
 | `reach` | `{ half, far }`: the units at which it is at half its gain and the farthest it is heard, `half` over 0 and no more than `far`, `far` to 8,192 (the musket's shot `{ half = 768, far = 4096 }`, a reload's `{ half = 128, far = 400 }`) | every sound's, 256 and 2,048 (3.1) | since 2026-12-25 |
 | `kind` | the kind of blow it is for: `slash`, `pierce`, `blunt` (a blow's damage), `bolt` (a bolt of no element: a bullet, an arrow), `element` (a blow or a bolt of an element), `heavy` (the row's `heavy` flag, or a wind-up of 250 ms or more at the zone's rate, whatever its kind); a beat's lines of the blow's kinds play, and those without one | every blow | since 2026-12-25 |
 | `vary_by` | what `vary` spreads by: `count` (whose it is and how many cues have started, 3.1) or `body` (whose it is alone: a body's line always at the same step, so that a chain's stages keep their intervals) | `count` | since 2026-12-25 |
+| `sample` | the recorded sound it plays in place of its patch and its layer: `{ name, pitch, gain }`, a key of `samples.toml` and a pitch and a gain of its own (1 each when not said); the line's other fields are both's (2.3) | none | since 2027-01-02 |
 
 **A beat may be a list of lines** (since 2026-12-25, AP6b: `reload = [ { ... }, { ... } ]`): every
 line of the list that is for the blow's kind plays, each after its own delay, each with its own
@@ -274,7 +281,9 @@ names its row (CONTENT.md 5.1), and (since 2026-12-25) a delay, a reach, a kind 
 does not know, an empty list of lines, a list's line that is no table. The manifest carries the
 sets by name (format 10, CONTENT.md 5.2; format 11 since 2026-12-25): 513 bytes for the six
 verbs' sets. A client resolves the zone's pack to them once the pack comes, and a client
-without a manifest hears no ability's beat (CONTENT.md 1.4: it plays what it knows).
+without a manifest hears no ability's beat (CONTENT.md 1.4: it plays what it knows). Since
+2027-01-02 (format 14) the lines are numbers in it and not names: with 42 sets more the
+manifest, which is fetched before the first screen, is 2,075 bytes smaller (11).
 
 ### 2.2 The air's patches (2026-12-25, the composer's AIR.md 7 and 8)
 
@@ -345,6 +354,60 @@ times the memory); the gust in the loop (v1's pumping); the anvil as the parry's
 down (the parry's clang is the parry's alone); a rate of 8,000 Hz or a third rate. Decided
 by the architect: two bytes a sample for every patch natively (2, since 2026-12-24); the
 longer loops of `patches-long.toml` stay in reserve until an ear asks for them.
+
+### 2.3 The recorded sounds (2027-01-02)
+
+Recordings for the abilities' beats, at 48,000 Hz, several **takes** of a sound so that it does
+not repeat. The first hundred takes, of 37 sounds, were generated for this game (MOSS-SoundEffect
+v2.0, Apache-2.0: LICENSES.md) and picked by their measured score; the director's own choices
+replace them.
+
+- **The table** is `assets/content/samples.toml`: a sound to a key, and the takes it turns
+  between by the recordings' names (`fire_hit-t2`), or the other sounds whose takes it turns
+  between (`of`: a sword's blow is a cut or a clang). A line of `sounds.toml` names one
+  (`sample`, 2.1).
+- **The bank** is `assets/samples/samples.gsb` (`GSB1`, `gm-model/src/sound/bank.rs`), built by
+  `gm-tools samples bank` from the table and the recordings, and committed, for the recordings
+  are not in the repository; `bank.toml` beside it pins its hash and each recording's, and a
+  test holds the two to the table (`gm-tools samples check`). Each take is an Ogg Vorbis
+  stream of one channel at the encoder's quality 5 (82 kbit/s); all begin with the same 3.9 KB
+  of the codec's tables, which the bank holds once.
+- **No take comes late.** The tool finds where a take is loud (its level over 20 ms first
+  within 10 dB of its greatest) and cuts off what is more than `rise_ms` before that (40 ms
+  when the row does not say), with a short fade where it cut. A swing's recording that took
+  120 ms to be heard, a spell's gathering that took a second where the cast is 150 ms long,
+  come as a patch does. A cast's takes are kept 1.2 s (`secs`): its release stops it sooner.
+- **When it is played.** Nothing of a take is read, decoded or allocated when its beat comes.
+  Natively a thread of its own reads and decodes the whole bank as the program starts (held in
+  16 bits a sample, as the patches are), and the frame that finds it done tells the mixer where
+  it is; in a browser it is fetched behind a session's first files and the browser decodes it
+  on its own thread (5). From that frame on a line with a `sample` the bank has plays it: one
+  voice, in place of the patch and its layer, by the same rules of distance, side, spread,
+  `stop`, `most`, `after_ms` and stealing. **Before it, and without a bank, the line plays its
+  patch**, so a line always names one. Where a line of a beat plays a recording, the beat's
+  lines that have none are silent: they are the other parts of the patches' sound (the musket's
+  reload is seven timed clicks, or one recording; a reload cut short stops that one).
+- **Which take**: another than the last one played of that sound, whoever played it, by a hash
+  of the cues' count, so that three takes are no fixed round (`bank::next_take`).
+
+**To add a sound**, or to change which takes play:
+
+1. Put the finished recordings (`KEY-tN.wav`: one channel, 48,000 Hz, 16 bits, levelled) in a
+   directory, and their licence in `assets/content/LICENSES.md` and
+   `assets/samples/sources.toml`.
+2. Name the takes in `samples.toml`: by hand, or `scripts/samples/pick.py --takes takes.json`
+   (the best three by score with no fault noted), with `--choices FILE` for the text the
+   listening page copies ("Keep: ... Bad: ..."), which goes before any score.
+3. `gm-tools samples bank --masters DIR` (several `--masters`, searched in order: every take
+   the table names must be found). It needs ffmpeg with libvorbis.
+4. Name the sound in the line of `sounds.toml` whose beat plays it, with a gain that sets it
+   among the others; raise the content's `VERSION`; `gm-tools content build`.
+
+Rejected: raw samples as the music's bank has them (19 MB to download and to keep in the
+repository, for 2); ADPCM in our own code (5 MB, decoded on the page's own thread, and its
+noise under the quiet ends); MP3 (its encoder puts some 25 ms of silence before a sound);
+decoding a take when it is first played (the hitch the director rules out); 22,050 Hz for
+half the memory (his ear).
 
 ## 3. What is heard, and when
 
@@ -793,9 +856,15 @@ Rejected: the two ears' mean (a sound in the middle 3 dB down, one hard to a sid
 sum at 0.707 with no clip (two ears at the ceiling, 0.86 each, are 1.22 as one channel).
 It renders from:
 
-- **32 voices**, a fixed array: a patch, a cursor (fractional samples), a step (the
+- **32 voices**, a fixed array: a patch or a recorded take (2.3), a cursor (fractional samples), a step (the
   patch's rate over the device's, times the pitch, clamped to 0.25–4), a gain for each
-  ear. Linear interpolation between samples. A voice ends when its patch does.
+  ear. Linear interpolation between samples. A voice ends when its patch does. A take is
+  read as a patch is, its rate 48,000 Hz: on a device of that rate, at its own pitch, it is
+  played sample for sample; its cursor counts from where the block began (a single holds a
+  256th of a sample only under 65,536 of them, and a take has up to 288,000). Since
+  2027-01-02 the voices are mixed one at a time over the block, and not every voice at every
+  sample: the same sum in the same order, to the bit (the kits' pinned scenes hold it), in
+  two thirds of the time (11).
 - **A number that is none never enters** (2026-12-26, review RV3's F6): a command whose
   pitch or gain is not finite (a cue's, an air voice's, the master's) is dropped where
   the mixer takes it, and where a browser's graph does (`Command::finite`). `clamp` let
@@ -834,7 +903,8 @@ It renders from:
   when a later beat may stop it (its line's `stop`, 2.1), and `Stop` fades that voice to
   nothing over 8 ms, a step an output sample, and ends it (a voice never stopped is mixed as
   before, to the bit); a stop of a name no voice has touches nothing (a test holds both).
-- **Commands** (`Cue`, `Stop`, `Air`, `AirCue`, `Master`, `Quiet`, `Music`) travel from the frame thread in a
+- **Commands** (`Cue`, `Take`, `Stop`, `Air`, `AirCue`, `Master`, `Quiet`, `Music`, and once
+  `Bank`, where the recorded takes are) travel from the frame thread in a
   `Mutex<VecDeque>` the callback takes with `try_lock` into a fixed array of 64, again until
   none waits (at most the queue's 1,024 a block, the lock let go of between): if the
   frame thread holds the lock at that instant, the commands wait one block (never the
@@ -906,6 +976,14 @@ nothing of the mixer of 4 is compiled into the browser build. The music (since 2
 MUSIC.md 15) has nodes of its own into the same master: a gain a bus (a piece's layer, the
 sting), and a source, a gain and a panner a voice (`music_web.rs`), apart from the 32 chains.
 
+- **The recorded sounds** (`samples_web.rs`, since 2027-01-02; 2.3) are `AudioBuffer`s too,
+  played by the same chains. Their bank is fetched as the music's is (WEB.md 4.3): behind a
+  session's first files, from the first frame in a zone. Each take is handed to
+  `decodeAudioData`, which decodes on a thread of the browser's, one after another; the sounds
+  are told of when all of them are there. The page's thread, which draws the frames, parses
+  the bank's table and copies each take's bytes to the browser, and no more. A browser that
+  cannot decode Vorbis in Ogg (a Safari of before 2025; no Safari was tried) says so in the
+  log and plays the patches.
 - **Both builds sound the same and both hold the ceiling** (2026-12-26, review RV3's F2).
   A cue's pair of ears is one gain and one pan as an air voice's is (`mixer::gain_pan`:
   `hypot(left, right)` and `(4 / pi) atan2(right, left) - 1`), which the browser's panner
@@ -963,7 +1041,9 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
   tavern, coin; a sound for a block, a heal, a status landing.
 - A replay plays silently in v1 (the viewer reads bodies the same way, and could; not
   done).
-- Sound files, a sound asset budget, a loader, a cache: there are no files.
+- Until 2027-01-02, sound files, a budget, a loader: the recorded sounds have them (2.3). Still
+  absent: a recorded sound streamed or decoded while it plays, one of two channels, and
+  recordings for what is no ability's (steps, landings, deaths, the screens).
 
 ## 7. Acceptance (`scripts/check-sound.sh`)
 
@@ -1025,7 +1105,10 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
    WAV it begins on (CLIENT.md 9.1); a burst's table gives each picture's frame and sample,
    so a sound is traced to the frame that shows it without reading the WAV for onsets. The
    gate traces its own fight and renders the trace again through the mixer: it must be the
-   dump to the bit (`the_trace_renders_its_dump_again`, since 2026-12-24: review RA1, R4). Since
+   dump to the bit (`the_trace_renders_its_dump_again`, since 2026-12-24: review RA1, R4). A
+   recorded take is named by its sound and its number in the bank, `fire_hit#12` (since
+   2027-01-02), and a dump's run decodes the bank before its first frame, so that what it
+   holds does not hang on the machine's load. Since
    2026-12-25 the air has two lines of its own (3.3): `air`, a thing's one-shot (its patch,
    pitch and gains, the thing, where it stands), and four times a second `air-at`, where the
    listener stands (the kinds and their weights there in the patch's column, the yaw in the
@@ -1048,6 +1131,8 @@ The web-sys features this adds (`AudioContext`, `BaseAudioContext`, `AudioContex
 | bytes of WebGPU wasm this phase adds | 40 KiB | of the 71,334 left (1); the measured delta is in 11 |
 | bytes of the native binary this phase adds | 300 KiB | `cpal` with ALSA, and the mixer |
 | rendered patches a native client holds, 16 bits a sample (since 2026-12-24; a browser holds the floats, twice it: 1,516,588 bytes since 2026-12-25, beside the line) | 2 MiB | 2 (758,294 bytes since 2026-12-25, the air's thirteen 475,948 of it) |
+| the bank of recorded sounds (2.3; since 2027-01-02) | 4 MiB | 1,951,590 bytes; about twice its 37 sounds is all the abilities' beats |
+| the same decoded, as a native client holds it, 16 bits a sample (a browser holds floats, twice it) | 40 MiB | 18,357,120 bytes |
 | microseconds per 512-frame block, 32 voices, release | 200 | a block is 11.6 ms at 44.1 kHz; the callback must be a small part of it on the integrated machine |
 | cues started in one frame | 8 | 3 |
 | voices | 32 | 4 and 5 |
@@ -1067,6 +1152,12 @@ stay code, few and shared, a family by kind. Rejected: a patch of its own for ev
 (5.1 MB against the 2 MiB line, FEEL.md 9's owner question 1); sound as files (principle 2);
 the set chosen in code by an ability's key (it is what the table is for). A creature's own
 set (a Warden's maul) is a row's `sound` like any ability's.
+
+Decided (2027-01-02, the director: "doesn't need to sound like 90s, it just needs to be as
+fast as it was there"): **the abilities may have recorded sounds** (2.3), which lifts the
+"sound as files" rejected above for them. Proposed with it, for his ear: which takes play
+(`samples.toml`), and every `sample`'s gain and pitch in `sounds.toml`, set so that a beat is
+about as loud as the patch in its place.
 
 Decided (2026-12-24, the architect under the director's delegation): **music** is a
 different thing with a different budget, and has its own contract, MUSIC.md: a sequencer

@@ -6,7 +6,8 @@
 
 use gm_core::build::{ContentPack, Kit, script_release};
 use gm_core::vocab::{DamageType, Guard, Riposte, Trigger, Verb};
-use gm_model::manifest::Manifest;
+use gm_model::manifest::{Manifest, of_hundredths};
+use gm_model::sound::bank::Table;
 use gm_model::sound::{Beat, Cue, HEAVY_WINDUP_SECS, KINDS, RATE, VERBS, samples, verb_index};
 
 /// The verbs, as `gm_model::sound::VERBS` counts them.
@@ -28,6 +29,11 @@ pub struct Line {
     pub most: u8,
     /// The second patch: its patch, pitch and gain.
     pub layer: Option<(Cue, f32, f32)>,
+    /// The recorded sound it names (a number of `Book::names`), its pitch and gain.
+    sample: Option<(u8, f32, f32)>,
+    /// The recorded sound it plays, by its number in the bank: in place of the patch and the
+    /// layer, at `pitch` and `gain` (SOUND.md 2.3); none before the bank has come.
+    pub recorded: Option<u16>,
     /// The beats that stop it, a bit each (`1 << Beat as u32`; 0: it runs out).
     pub stop: u32,
     /// Which line of which set it is: what `most` counts by (never 0).
@@ -45,10 +51,14 @@ pub struct Line {
     pub named: bool,
 }
 
-/// The bit of a kind of blow (`gm_model::sound::KINDS`' order: slash, pierce, blunt, bolt,
-/// element, heavy), as a line and an ability carry them.
-pub fn kind_bit(name: &str) -> u8 {
-    KINDS.iter().position(|k| *k == name).map_or(0, |i| 1 << i)
+/// The bit of a kind of blow, by its place in `gm_model::sound::KINDS` (slash, pierce, blunt,
+/// bolt, element, heavy), as a line and an ability carry them; none of a place past them.
+pub fn kind_bit(place: u8) -> u8 {
+    if usize::from(place) < KINDS.len() {
+        1 << place
+    } else {
+        0
+    }
 }
 
 pub const SLASH: u8 = 1;
@@ -113,6 +123,10 @@ pub enum Maker {
 /// The sets a client knows, and what it knows of the pack and its own kit.
 #[derive(Clone, Debug, Default)]
 pub struct Book {
+    /// The recorded sounds the lines name (the manifest's own list), and each one's number in
+    /// the bank (none until it has come: `record`).
+    names: Vec<String>,
+    recorded: Vec<Option<u16>>,
     /// Every set's lines, by beat, a beat's in their table's order.
     sets: Vec<Vec<Line>>,
     /// The set of each verb (`verb/<verb>`).
@@ -141,49 +155,54 @@ impl Book {
         let Some(m) = manifest else {
             return book;
         };
+        book.names.clone_from(&m.samples);
         let mut group = 0u16;
         for set in &m.sounds {
             let mut lines = Vec::new();
             for l in &set.lines {
-                let (Some(beat), Some(cue)) = (Beat::named(&l.beat), Cue::named(&l.patch)) else {
+                let (Some(beat), Some(cue)) = (Beat::numbered(l.beat), Cue::numbered(l.patch))
+                else {
                     continue;
                 };
                 if cue.is_loop() {
                     continue;
                 }
                 let layer = l.layer.as_ref().and_then(|y| {
-                    Cue::named(&y.patch)
+                    Cue::numbered(y.patch)
                         .filter(|c| !c.is_loop())
-                        .map(|c| (c, y.pitch, y.gain))
+                        .map(|c| (c, of_hundredths(y.pitch), of_hundredths(y.gain)))
                 });
+                let sample = l
+                    .sample
+                    .as_ref()
+                    .map(|s| (s.name, of_hundredths(s.pitch), of_hundredths(s.gain)));
                 let stop = l
                     .stop
                     .iter()
-                    .filter_map(|b| Beat::named(b))
+                    .filter_map(|b| Beat::numbered(*b))
                     .fold(0, |m, b| m | 1 << b as u32);
                 group = group.saturating_add(1);
-                let reach = (
-                    if l.half > 0.0 {
-                        l.half
-                    } else {
-                        super::REFERENCE
-                    },
-                    if l.far > 0.0 { l.far } else { super::HEARING },
-                );
+                let reach = l
+                    .reach
+                    .map_or((super::REFERENCE, super::HEARING), |(half, far)| {
+                        (f32::from(half), f32::from(far))
+                    });
                 lines.push(Line {
                     beat: beat as u8,
                     cue,
-                    pitch: l.pitch,
+                    pitch: of_hundredths(l.pitch),
                     charge: l.charge,
-                    vary: l.vary,
-                    gain: l.gain,
+                    vary: of_hundredths(l.vary),
+                    gain: of_hundredths(l.gain),
                     most: l.most,
                     layer,
+                    sample,
+                    recorded: None,
                     stop,
                     group,
-                    after: l.after_ms as f32 / 1000.0,
+                    after: f32::from(l.after_ms.unwrap_or(0)) / 1000.0,
                     reach,
-                    kind: l.kind.as_deref().map_or(0, kind_bit),
+                    kind: l.kind.map_or(0, kind_bit),
                     by_body: l.by_body,
                     named: false,
                 });
@@ -248,6 +267,12 @@ impl Book {
             };
         }
         book
+    }
+
+    /// The recorded sounds have come (SOUND.md 2.3): the lines that name one play it from now
+    /// on; a name the bank has not plays its patch still.
+    pub fn record(&mut self, bank: &Table) {
+        self.recorded = self.names.iter().map(|n| bank.find(n)).collect();
     }
 
     /// The own kit, by the pack's ids of its slots; cheap when it has not changed.
@@ -350,18 +375,28 @@ impl Book {
     /// The lines `beat` plays for `of`, from its row's set, else from the set of the verb
     /// that makes it: each that is for every blow or for one of `kind`'s kinds (`kind_bit`s),
     /// in the table's order; a charge's pitch is the patch's length over the cast's (`dt` a
-    /// tick's seconds), 1 for what is no cast.
+    /// tick's seconds), 1 for what is no cast. A line whose recorded sound is there plays it,
+    /// and then the beat's lines that have none are silent: their patches are the same
+    /// sound's other parts.
     pub fn lines(&self, of: Of, beat: Beat, maker: Maker, kind: u8, dt: f32) -> Vec<Line> {
         let Some(set) = self.set_of(of, maker) else {
             return Vec::new();
         };
         let cast = self.known(of).map_or(0, |k| k.cast) as f32 * dt;
         let named = !matches!(of, Of::Status(_)) && self.named(of);
-        set.iter()
+        let mut lines: Vec<Line> = set
+            .iter()
             .filter(|l| l.beat == beat as u8 && (l.kind == 0 || l.kind & kind != 0))
             .map(|&l| {
                 let mut line = Line { named, ..l };
-                if line.charge {
+                let sample = line.sample.and_then(|(name, pitch, gain)| {
+                    let sound = self.recorded.get(usize::from(name)).copied().flatten()?;
+                    Some((sound, pitch, gain))
+                });
+                if let Some((sound, pitch, gain)) = sample {
+                    (line.pitch, line.gain, line.layer) = (pitch, gain, None);
+                    line.recorded = Some(sound);
+                } else if line.charge {
                     line.pitch = if cast > 0.0 {
                         samples(&line.cue.patch()) as f32 / RATE as f32 / cast
                     } else {
@@ -370,7 +405,11 @@ impl Book {
                 }
                 line
             })
-            .collect()
+            .collect();
+        if lines.iter().any(|l| l.recorded.is_some()) {
+            lines.retain(|l| l.recorded.is_some());
+        }
+        lines
     }
 
     /// The first line `beat` plays for `of`, a blow of its own kind (`lines`).
@@ -484,13 +523,75 @@ mod tests {
     use glam::Vec3;
     use gm_core::sim::{Action, anim, test_content};
     use gm_core::tick::TickRate;
-    use gm_model::manifest::{SoundLayer, SoundLine, SoundSetEntry};
+    use gm_model::manifest::{self, SoundSetEntry};
 
     use super::*;
     use crate::sound::cues::{Heard, Kind, OwnNow, Sample, Scene};
     use crate::sound::{Listener, Sound};
 
     const DT: f32 = 1.0 / 64.0;
+
+    /// A line as the table writes it, for the tests' own sets: names and decimals, which
+    /// `packed` makes the manifest's numbers.
+    #[derive(Clone, Default)]
+    struct SoundLine {
+        beat: String,
+        patch: String,
+        pitch: f32,
+        charge: bool,
+        vary: f32,
+        gain: f32,
+        stop: Vec<String>,
+        most: u8,
+        layer: Option<SoundLayer>,
+        /// (Its place among `Manifest::samples`, its pitch and its gain.)
+        sample: Option<(u8, f32, f32)>,
+        after_ms: u16,
+        half: f32,
+        far: f32,
+        kind: Option<String>,
+        by_body: bool,
+    }
+
+    #[derive(Clone, Default)]
+    struct SoundLayer {
+        patch: String,
+        pitch: f32,
+        gain: f32,
+    }
+
+    fn packed(lines: Vec<SoundLine>) -> Vec<manifest::SoundLine> {
+        let n = |x: f32| (x * 100.0).round() as u16;
+        let patch = |p: &str| Cue::named(p).expect("a patch") as u8;
+        let beat = |b: &str| Beat::named(b).expect("a beat") as u8;
+        let pack = |l: SoundLine| manifest::SoundLine {
+            beat: beat(&l.beat),
+            patch: patch(&l.patch),
+            pitch: n(l.pitch),
+            charge: l.charge,
+            vary: n(l.vary) as u8,
+            gain: n(l.gain) as u8,
+            stop: l.stop.iter().map(|b| beat(b)).collect(),
+            most: l.most,
+            layer: l.layer.map(|y| manifest::SoundLayer {
+                patch: patch(&y.patch),
+                pitch: n(y.pitch),
+                gain: n(y.gain) as u8,
+            }),
+            sample: l.sample.map(|(name, pitch, gain)| manifest::SoundSample {
+                name,
+                pitch: n(pitch),
+                gain: n(gain) as u8,
+            }),
+            after_ms: Some(l.after_ms).filter(|ms| *ms > 0),
+            reach: (l.far > 0.0).then_some((l.half as u16, l.far as u16)),
+            kind: l
+                .kind
+                .map(|k| KINDS.iter().position(|n| *n == k).expect("a kind") as u8),
+            by_body: l.by_body,
+        };
+        lines.into_iter().map(pack).collect()
+    }
 
     fn line(beat: &str, patch: &str, pitch: f32, gain: f32) -> SoundLine {
         SoundLine {
@@ -510,11 +611,11 @@ mod tests {
         let mut m = Book::unnamed();
         m.sounds.push(SoundSetEntry {
             key: "test/blade".into(),
-            lines: vec![line("strike", "parry", 1.5, 0.6)],
+            lines: packed(vec![line("strike", "parry", 1.5, 0.6)]),
         });
         m.sounds.push(SoundSetEntry {
             key: "test/bolt".into(),
-            lines: vec![
+            lines: packed(vec![
                 SoundLine {
                     charge: true,
                     ..line("cast", "cast", 1.0, 0.5)
@@ -527,7 +628,7 @@ mod tests {
                     }),
                     ..line("release", "chime", 0.75, 0.4)
                 },
-            ],
+            ]),
         });
         for (key, set) in [("sword", "test/blade"), ("firebolt", "test/bolt")] {
             m.abilities
@@ -656,10 +757,10 @@ mod tests {
         ] {
             m.sounds.push(SoundSetEntry {
                 key: set.into(),
-                lines: vec![
+                lines: packed(vec![
                     line("impact", patch, 1.0, 1.0),
                     line("impact_body", patch, 1.0, 1.0),
-                ],
+                ]),
             });
             m.abilities
                 .iter_mut()
@@ -802,10 +903,10 @@ mod tests {
         let mut m = own_sets();
         m.sounds.push(SoundSetEntry {
             key: "test/quick".into(),
-            lines: vec![SoundLine {
+            lines: packed(vec![SoundLine {
                 charge: true,
                 ..line("cast", "cast", 1.0, 1.0)
-            }],
+            }]),
         });
         m.abilities
             .iter_mut()
@@ -850,7 +951,7 @@ mod tests {
             .find(|s| s.key == "test/bolt")
             .unwrap()
             .lines[0]
-            .stop = vec!["release".into(), "cut".into()];
+            .stop = vec![Beat::Release as u8, Beat::Cut as u8];
         let mut s = Scene::new(DT);
         s.book = Book::new(Some(&m), Some(&pack));
         for (id, x) in [(4, 0.0), (5, 600.0)] {
@@ -903,7 +1004,7 @@ mod tests {
         let mut m = own_sets();
         m.sounds.push(SoundSetEntry {
             key: "test/cast".into(),
-            lines: vec![
+            lines: packed(vec![
                 SoundLine {
                     charge: true,
                     stop: vec!["release".into(), "cut".into()],
@@ -920,7 +1021,7 @@ mod tests {
                     ..line("impact", "impact", 0.8, 1.0)
                 },
                 line("impact_body", "impact", 1.1, 0.85),
-            ],
+            ]),
         });
         for key in keys {
             m.abilities
@@ -1145,7 +1246,7 @@ mod tests {
         m.sounds.retain(|s| !s.key.starts_with("status/"));
         let set = |key: &str, lines: Vec<SoundLine>| SoundSetEntry {
             key: key.into(),
-            lines,
+            lines: packed(lines),
         };
         m.sounds.push(set(
             "test/cone",
@@ -1354,7 +1455,7 @@ mod tests {
         m.sounds.retain(|s| s.key != "status/knockdown");
         let set = |key: &str, lines: Vec<SoundLine>| SoundSetEntry {
             key: key.into(),
-            lines,
+            lines: packed(lines),
         };
         let layer = |patch: &str, pitch: f32, gain: f32| {
             Some(SoundLayer {
@@ -2018,14 +2119,14 @@ mod tests {
             .iter_mut()
             .find(|s| s.key == "test/blade")
             .unwrap()
-            .lines[0] = SoundLine {
+            .lines = packed(vec![SoundLine {
             layer: Some(SoundLayer {
                 patch: "blip".into(),
                 pitch: 1.0,
                 gain: 0.5,
             }),
             ..line("strike", "parry", 1.5, 0.6)
-        };
+        }]);
         for (hammers, want) in [
             (7, vec![(Cue::Parry, false)]),
             (6, vec![(Cue::Parry, false), (Cue::Blip, true)]),
@@ -2064,7 +2165,7 @@ mod tests {
         let mut m = Book::unnamed();
         m.sounds.push(SoundSetEntry {
             key: "test/heavy".into(),
-            lines: vec![
+            lines: packed(vec![
                 line("strike", "slash_swing", 0.62, 0.8),
                 SoundLine {
                     after_ms: 100,
@@ -2075,11 +2176,11 @@ mod tests {
                     far: 4096.0,
                     ..line("release", "gunshot", 1.0, 1.0)
                 },
-            ],
+            ]),
         });
         m.sounds.push(SoundSetEntry {
             key: "test/wall".into(),
-            lines: vec![
+            lines: packed(vec![
                 SoundLine {
                     kind: Some("slash".into()),
                     ..line("blocked", "shield_wood", 1.1, 0.7)
@@ -2092,16 +2193,16 @@ mod tests {
                     kind: Some("heavy".into()),
                     ..line("blocked", "blunt_hit", 0.6, 0.5)
                 },
-            ],
+            ]),
         });
         for (key, set, vary) in [("sword", "test/one", 1.0), ("sword_2", "test/two", 1.12)] {
             m.sounds.push(SoundSetEntry {
                 key: set.into(),
-                lines: vec![SoundLine {
+                lines: packed(vec![SoundLine {
                     vary: 0.03,
                     by_body: true,
                     ..line("strike", "slash_swing", vary, 0.75)
-                }],
+                }]),
             });
             m.abilities.iter_mut().find(|a| a.key == key).unwrap().sound = Some(set.into());
         }
@@ -2250,7 +2351,7 @@ mod tests {
             .iter_mut()
             .find(|s| s.key == "test/blade")
             .unwrap()
-            .lines[0] = SoundLine {
+            .lines = packed(vec![SoundLine {
             most: 2,
             layer: Some(SoundLayer {
                 patch: "blip".into(),
@@ -2258,7 +2359,7 @@ mod tests {
                 gain: 0.5,
             }),
             ..line("strike", "parry", 1.5, 0.6)
-        };
+        }]);
         let mut s = Scene::new(DT);
         s.book = Book::new(Some(&m), Some(&pack));
         // Four swordsmen strike in one frame at 100 to 400 units, and a hammer at 500.
@@ -2285,5 +2386,140 @@ mod tests {
                 (Cue::Swing, 500.0)
             ]
         );
+    }
+
+    /// The repository's recorded sounds' tables.
+    fn bank() -> Table {
+        let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+        let bank = crate::sound::samples::load(std::path::Path::new(assets));
+        bank.expect("the bank").table.clone()
+    }
+
+    /// SOUND.md 2.3: until the bank has come a line plays its patch and its layer; then its
+    /// recorded sound alone, at the sample's pitch and gain, and the beat's lines without one
+    /// are silent beside it; every other line, and a name the bank has not, plays as before.
+    #[test]
+    fn a_recorded_sound_takes_its_line_s_place_when_it_has_come() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let mut m = own_sets();
+        m.samples = vec!["fire_hit".into(), "not_made_yet".into()];
+        let set = m.sounds.iter_mut().find(|s| s.key == "test/blade").unwrap();
+        let under = || {
+            Some(SoundLayer {
+                patch: "dash".into(),
+                pitch: 1.2,
+                gain: 0.3,
+            })
+        };
+        set.lines = packed(vec![
+            SoundLine {
+                layer: under(),
+                sample: Some((0, 1.15, 0.4)),
+                vary: 0.05,
+                ..line("strike", "parry", 1.5, 0.6)
+            },
+            line("strike", "crack", 1.0, 0.5),
+            SoundLine {
+                layer: under(),
+                sample: Some((1, 1.0, 1.0)),
+                ..line("hit", "chime", 0.75, 0.4)
+            },
+        ]);
+        let mut book = Book::new(Some(&m), Some(&pack));
+        let sword = Of::Pack(pack.find("sword").unwrap() as u16 + 1);
+        let play = |book: &Book, beat| -> Vec<(Cue, f32, f32, bool, Option<u16>)> {
+            let lines = book.lines(sword, beat, Maker::Verb(MELEE), 0, DT);
+            let said = |l: &Line| (l.cue, l.pitch, l.gain, l.layer.is_some(), l.recorded);
+            lines.iter().map(said).collect()
+        };
+        let strike = [
+            (Cue::Parry, 1.5, 0.6, true, None),
+            (Cue::Crack, 1.0, 0.5, false, None),
+        ];
+        let hit = [(Cue::Chime, 0.75, 0.4, true, None)];
+        assert_eq!(play(&book, Beat::Strike), strike);
+        assert_eq!(play(&book, Beat::Hit), hit);
+        let bank = bank();
+        book.record(&bank);
+        let fire_hit = bank.find("fire_hit");
+        assert!(fire_hit.is_some());
+        let recorded = [(Cue::Parry, 1.15, 0.4, false, fire_hit)];
+        assert_eq!(play(&book, Beat::Strike), recorded);
+        assert_eq!(play(&book, Beat::Hit), hit, "the bank has no such sound");
+    }
+
+    /// A blow of a row that names recorded sounds, through the whole of it into a file: the
+    /// trace names the takes, no take is twice running, and the same blows without the bank
+    /// are their patches.
+    #[test]
+    fn a_blow_is_heard_by_its_takes() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let sword = pack.find("sword").unwrap() as u16 + 1;
+        let heard = |with: bool| -> Vec<String> {
+            let dir = std::env::temp_dir().join(format!("gm-takes-{}-{with}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let mut s = Sound::new(70, false, Some(dir.join("run.wav")));
+            s.trace_into(&dir.join("run.tsv")).unwrap();
+            if with {
+                let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+                s.samples_from(assets.into());
+            }
+            s.scene.book = Book::shipped(Some(&pack));
+            let ear = Listener {
+                pos: Vec3::new(0.0, 0.0, 24.0),
+                yaw: 0.0,
+            };
+            s.end_frame(0.1, ear);
+            for blow in 0..12u32 {
+                let at = 10 + blow * 40;
+                s.scene.sample(body(4, at, 50.0, anim::IDLE, 0));
+                s.scene.sample(body(4, at + 1, 50.0, anim::SWING, sword));
+                s.end_frame(0.25, ear);
+            }
+            s.finish();
+            let trace = std::fs::read_to_string(dir.join("run.tsv")).unwrap();
+            std::fs::remove_file(dir.join("run.wav")).unwrap();
+            std::fs::remove_file(dir.join("run.tsv")).unwrap();
+            let of = |l: &str| l.split('\t').nth(5).unwrap().to_string();
+            let strikes = trace.lines().skip(1).filter(|l| l.contains("\tstance\t"));
+            strikes.map(of).collect()
+        };
+        let takes = heard(true);
+        assert_eq!(takes.len(), 12);
+        assert!(
+            takes.iter().all(|t| t.starts_with("sword_swing#")),
+            "{takes:?}"
+        );
+        assert!(takes.windows(2).all(|w| w[0] != w[1]), "{takes:?}");
+        assert_eq!(heard(false), vec!["slash_swing"; 12]);
+    }
+
+    /// A recorded reload is one voice as long as the reload: cut short, it is stopped, and
+    /// another body's is not.
+    #[test]
+    fn a_recorded_reload_cut_short_is_stopped() {
+        let pack = test_content::pack(TickRate::COMBAT);
+        let musket = pack.find("musket").unwrap() as u16 + 1;
+        let mut s = Scene::new(DT);
+        s.book = Book::shipped(Some(&pack));
+        s.book.record(&bank());
+        for (id, x) in [(4, 0.0), (5, 600.0)] {
+            s.sample(body(id, 1, x, anim::CAST, musket));
+            s.sample(body(id, 2, x, anim::RELOAD, musket));
+        }
+        let mut reloads = Vec::new();
+        for _ in 0..8 {
+            s.advance(DT);
+            let heard = s.take(Vec3::ZERO);
+            reloads.extend(heard.into_iter().filter(|h| h.beat == Beat::Reload as u8));
+            assert!(s.stops().is_empty());
+        }
+        assert_eq!(reloads.len(), 2, "one voice each: {reloads:?}");
+        assert!(reloads.iter().all(|h| h.recorded.is_some() && h.voice != 0));
+        s.sample(body(4, 30, 0.0, anim::STAGGER, 0));
+        s.take(Vec3::ZERO);
+        let stopped: Vec<u32> = s.stops().iter().map(|(v, _)| *v).collect();
+        let own = reloads.iter().find(|h| h.key == 4).unwrap().voice;
+        assert_eq!(stopped, [own]);
     }
 }

@@ -2,7 +2,8 @@
 //! pool of thirty-two chains (a gain into a panner into the master) made once, and a cue
 //! a source node started into a free chain. The browser mixes on its own thread; the
 //! page only makes source nodes (the one node the Web Audio API will not let a page
-//! reuse). Nothing of the native mixer is here.
+//! reuse). The recorded sounds' takes are buffers too, which the browser itself decodes
+//! (`samples_web.rs`). Nothing of the native mixer is here.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -69,6 +70,8 @@ struct Graph {
 }
 
 pub struct Audio {
+    /// The recorded sounds' takes, each decoded (none until they have come: SOUND.md 2.3).
+    pub takes: Vec<AudioBuffer>,
     /// The rendered patches, until they are the browser's buffers.
     patches: Arc<Vec<Vec<f32>>>,
     graph: Option<Graph>,
@@ -162,6 +165,7 @@ impl Audio {
             }
         }
         Audio {
+            takes: Vec::new(),
             patches,
             graph: None,
             master: 1.0,
@@ -313,6 +317,18 @@ impl Audio {
                 pitch,
                 id,
             } => self.play_cue(cue, left, right, pitch, id),
+            Command::Take {
+                take,
+                left,
+                right,
+                pitch,
+                id,
+            } => {
+                let Some(buffer) = self.takes.get(usize::from(take)).cloned() else {
+                    return false;
+                };
+                self.play(&buffer, pitch, (left, right), id)
+            }
             // The chain's gain ramped to nothing over the mixer's `STOP_SECS`, and its source
             // stopped there: its `ended` frees the chain (SOUND.md 5).
             Command::Stop { id } => {
@@ -344,15 +360,27 @@ impl Audio {
     }
 
     fn play_cue(&mut self, cue: Cue, left: f32, right: f32, pitch: f32, id: u32) -> bool {
+        let buffer = self.graph.as_ref().map(|g| g.buffers.get(cue as usize));
+        let Some(buffer) = buffer.flatten().cloned() else {
+            return false;
+        };
+        self.play(&buffer, pitch * buffer_rate(cue).1, (left, right), id)
+    }
+
+    /// A source of `buffer` at `rate` into a free chain, or into the quietest's.
+    fn play(
+        &mut self,
+        buffer: &AudioBuffer,
+        rate: f32,
+        (left, right): (f32, f32),
+        id: u32,
+    ) -> bool {
         let Some(g) = &mut self.graph else {
             return false;
         };
         if g.context.state() != AudioContextState::Running {
             return false;
         }
-        let Some(buffer) = g.buffers.get(cue as usize) else {
-            return false;
-        };
         // A free chain, or else the quietest (its sound stops; a stop ends it, and that
         // `ended` carries the old serial, so it cannot free the chain under the new).
         let i = match g.chains.iter().position(Chain::free) {
@@ -375,7 +403,7 @@ impl Audio {
             return false;
         };
         source.set_buffer(Some(buffer));
-        source.playback_rate().set_value(pitch * buffer_rate(cue).1);
+        source.playback_rate().set_value(rate);
         let chain = &mut g.chains[i];
         // The pair of ears as the mixer plays them, as one gain and one pan.
         let (loud, pan) = super::mixer::gain_pan(left.max(0.0), right.max(0.0));

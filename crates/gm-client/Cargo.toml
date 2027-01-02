@@ -60,6 +60,9 @@ bytes = { workspace = true }
 arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
 # The sound device (SOUND.md 4): the one crate sound needs; the mixer is our own.
 cpal = "0.18"
+# The recorded sounds (SOUND.md 2.3) are Ogg Vorbis, decoded once as the program starts (a
+# browser decodes them itself).
+lewton = { version = "0.10.2", default-features = false, features = ["ogg"] }
 # The frames of a filmed take (LOOK.md 6.9): the bench's alone.
 zune-jpeg = { workspace = true, optional = true }
 

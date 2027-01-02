@@ -210,6 +210,9 @@ pub enum OwnCast {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Heard {
     pub cue: Cue,
+    /// The recorded sound it plays in the patch's place, by its number in the bank (SOUND.md
+    /// 2.3): `cue` is then what it stands for, in the counts of nothing.
+    pub recorded: Option<u16>,
     /// Where; `None` is the listener itself (unpanned, full gain).
     pub at: Option<Vec3>,
     /// Whose: the pitch varies by it.
@@ -631,6 +634,7 @@ pub struct Scene {
 struct Kept {
     whose: u32,
     of: Of,
+    beat: u8,
     stops: u32,
     voice: u32,
     cue: Cue,
@@ -782,6 +786,7 @@ impl Scene {
         );
         self.heard.push(Heard {
             cue,
+            recorded: None,
             at,
             key,
             pitch: 1.0,
@@ -852,12 +857,17 @@ impl Scene {
         self.kept.retain(stops);
         self.asked.retain(stops);
         for line in self.book.lines(of, beat, maker, kind, self.dt) {
-            let voice = if line.stop != 0 {
+            // (A recorded reload is one voice as long as the reload, where a patch's is its
+            // timed lines: cut short, it is stopped as they are let go: `drop_later`.)
+            let reload = beat == Beat::Reload && line.recorded.is_some();
+            let stops = line.stop | u32::from(reload) << Beat::Cut as u32;
+            let voice = if stops != 0 {
                 self.voices = self.voices.wrapping_add(1).max(1);
                 let kept = Kept {
                     whose,
                     of,
-                    stops: line.stop,
+                    beat: beat as u8,
+                    stops,
                     voice: self.voices,
                     cue: line.cue,
                 };
@@ -871,6 +881,7 @@ impl Scene {
             };
             let heard = Heard {
                 cue: line.cue,
+                recorded: line.recorded,
                 at,
                 key,
                 pitch: line.pitch,
@@ -890,6 +901,7 @@ impl Scene {
             };
             let layer = line.layer.map(|(cue, pitch, gain)| Heard {
                 cue,
+                recorded: None,
                 pitch,
                 vary: 0.0,
                 gain,
@@ -901,7 +913,8 @@ impl Scene {
                 let kept = (voice != 0).then_some(Kept {
                     whose,
                     of,
-                    stops: line.stop,
+                    beat: beat as u8,
+                    stops,
                     voice,
                     cue: line.cue,
                 });
@@ -931,11 +944,19 @@ impl Scene {
         stopping.into_iter().map(|(v, c, _)| (v, c)).collect()
     }
 
-    /// The lines of `whose`'s `beat` still waiting for their delays let go (a reload cut short).
+    /// The lines of `whose`'s `beat` still waiting for their delays let go (a reload cut
+    /// short), and the voices of it that a cut stops (a recorded reload's) stopped.
     fn drop_later(&mut self, whose: u32, beat: Beat) {
         self.later.retain(|w| {
             !(w.line.beat == beat as u8 && w.kept.map_or(w.line.key, |k| k.whose) == whose)
         });
+        let cut = |k: &Kept| {
+            k.whose == whose && k.beat == beat as u8 && k.stops & (1 << Beat::Cut as u32) != 0
+        };
+        let sounding = self.kept.iter().filter(|k| cut(k));
+        self.stopping
+            .extend(sounding.map(|k| (k.voice, k.cue, true)));
+        self.kept.retain(|k| !cut(k));
     }
 
     /// What each body's off hand holds (`App::hear`, from the bodies' looks: a prop's key, or

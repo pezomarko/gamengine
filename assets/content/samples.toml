@@ -1,0 +1,176 @@
+# The recorded sounds of the abilities (docs/SOUND.md 2.3): a sound to a key, and the takes it is
+# played by, never the same one twice running. A line of sounds.toml names one:
+#   hit = { patch = "slash_hit", gain = 0.9, sample = { name = "sword_hit", gain = 0.6 } }
+# The takes are the names of finished recordings (KEY-tN.wav, outside the repository):
+# `scripts/samples/pick.py` writes the `takes` lines from the recordings' measured list and the
+# choices made by ear; `gm-tools samples bank` cuts and packs them into assets/samples/samples.gsb.
+# After a change here, run the second.
+#
+#   key      the name a line of sounds.toml plays it by
+#   takes    its recordings, as many as it should turn between
+#   of       in place of `takes`: other sounds of this table, whose takes it turns between
+#   rise_ms  how long after its beat a take may be before it is loud (40 when not said): what is
+#            before that is cut off, so that no sound comes late
+#   secs     the longest a take is kept: a cast's, which its release stops anyway
+
+[[sample]]
+key = "bow_draw"
+secs = 1.2
+takes = ["bow_draw-t2", "bow_draw-t3", "bow_draw-t1"]
+
+[[sample]]
+key = "fire_cast"
+secs = 1.2
+takes = ["fire_cast-t3", "fire_cast-t2", "fire_cast-t4"]
+
+[[sample]]
+key = "ice_cast"
+secs = 1.2
+takes = ["ice_cast-t8", "ice_cast-t6", "ice_cast-t7"]
+
+[[sample]]
+key = "lightning_cast"
+secs = 1.2
+takes = ["lightning_cast-t4", "lightning_cast-t2", "lightning_cast-t3"]
+
+# It sounds from the press until the ground breaks, 1.6 and 1.8 s on.
+[[sample]]
+key = "quake_warning"
+rise_ms = 500
+secs = 2.4
+takes = ["quake_warning-t2", "quake_warning-t3", "quake_warning-t4"]
+
+[[sample]]
+key = "heal_cast"
+secs = 1.2
+takes = ["heal_cast-t8", "heal_cast-t7", "heal_cast-t6"]
+
+[[sample]]
+key = "sword_swing"
+takes = ["sword_swing-t4", "sword_swing-t1", "sword_swing-t2"]
+
+[[sample]]
+key = "sword_swing_heavy"
+takes = ["sword_swing_heavy-t2", "sword_swing_heavy-t1", "sword_swing_heavy-t4"]
+
+[[sample]]
+key = "blade_hit_body"
+takes = ["blade_hit_body-t2", "blade_hit_body-t4"]
+
+[[sample]]
+key = "sword_hit_armor"
+takes = ["sword_hit_armor-t4", "sword_hit_armor-t1", "sword_hit_armor-t2"]
+
+[[sample]]
+key = "blunt_hit_heavy"
+takes = ["blunt_hit_heavy-t2", "blunt_hit_heavy-t3", "blunt_hit_heavy-t1"]
+
+[[sample]]
+key = "hammer_swing"
+takes = ["hammer_swing-t2", "hammer_swing-t4", "hammer_swing-t1"]
+
+[[sample]]
+key = "hammer_slam"
+takes = ["hammer_slam-t4", "hammer_slam-t1", "hammer_slam-t3"]
+
+[[sample]]
+key = "bow_release"
+takes = ["bow_release-t1", "bow_release-t4", "bow_release-t5"]
+
+[[sample]]
+key = "arrow_flight"
+takes = ["arrow_flight-t8", "arrow_flight-t7", "arrow_flight-t6"]
+
+[[sample]]
+key = "arrow_hit_wood"
+takes = ["arrow_hit_wood-t4", "arrow_hit_wood-t2", "arrow_hit_wood-t1"]
+
+[[sample]]
+key = "arrow_hit_body"
+takes = ["arrow_hit_body-t7", "arrow_hit_body-t6", "arrow_hit_body-t5"]
+
+[[sample]]
+key = "musket_shot"
+takes = ["musket_shot-t1", "musket_shot-t4", "musket_shot-t3"]
+
+[[sample]]
+key = "musket_reload"
+secs = 2.7
+takes = ["musket_reload-t2", "musket_reload-t3", "musket_reload-t1"]
+
+[[sample]]
+key = "bullet_hit_ground"
+takes = ["bullet_hit_ground-t2", "bullet_hit_ground-t4", "bullet_hit_ground-t1"]
+
+[[sample]]
+key = "fire_burst"
+takes = ["fire_burst-t3", "fire_burst-t4", "fire_burst-t2"]
+
+[[sample]]
+key = "fire_hit"
+takes = ["fire_hit-t2", "fire_hit-t4", "fire_hit-t3"]
+
+[[sample]]
+key = "ice_breath"
+takes = ["ice_breath-t4", "ice_breath-t3", "ice_breath-t1"]
+
+[[sample]]
+key = "ice_shard_release"
+takes = ["ice_shard_release-t2", "ice_shard_release-t4", "ice_shard_release-t3"]
+
+[[sample]]
+key = "ice_impact"
+takes = ["ice_impact-t4", "ice_impact-t3", "ice_impact-t1"]
+
+[[sample]]
+key = "frost_settle"
+takes = ["frost_settle-t5", "frost_settle-t2", "frost_settle-t7"]
+
+[[sample]]
+key = "lightning_hit"
+takes = ["lightning_hit-t4"]
+
+[[sample]]
+key = "earth_quake"
+takes = ["earth_quake-t3", "earth_quake-t2", "earth_quake-t1"]
+
+[[sample]]
+key = "earth_pulse"
+takes = ["earth_pulse-t4", "earth_pulse-t1", "earth_pulse-t3"]
+
+[[sample]]
+key = "vines_grow"
+takes = ["vines_grow-t5"]
+
+[[sample]]
+key = "vines_grip"
+takes = ["vines_grip-t5", "vines_grip-t7"]
+
+[[sample]]
+key = "thorns_burst"
+takes = ["thorns_burst-t6", "thorns_burst-t5", "thorns_burst-t8"]
+
+[[sample]]
+key = "wind_gust"
+takes = ["wind_gust-t3"]
+
+[[sample]]
+key = "wind_hit"
+takes = ["wind_hit-t1", "wind_hit-t3"]
+
+[[sample]]
+key = "heal_send"
+takes = ["heal_send-t4", "heal_send-t3"]
+
+[[sample]]
+key = "heal_chime"
+takes = ["heal_chime-t1", "heal_chime-t4", "heal_chime-t2"]
+
+[[sample]]
+key = "tiger_roar"
+takes = ["tiger_roar-t2", "tiger_roar-t3"]
+
+# A sword's blow lands on a body in armour: the cut and the clang by turns.
+[[sample]]
+key = "sword_hit"
+of = ["blade_hit_body", "sword_hit_armor"]

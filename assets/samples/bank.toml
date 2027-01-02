@@ -1,0 +1,508 @@
+# The bank of recorded sounds (SOUND.md 2.3): written by `gm-tools samples bank` from
+# assets/content/samples.toml and the recordings, never edited by hand.
+
+form = "GSB1: Ogg Vorbis, one channel, 48000 Hz, quality 5"
+encoder = "ffmpeg version n8.1.2, libvorbis"
+bytes = 1951590
+sha256 = "3d075cc8ad500874196a7d60196aff372891bd52d4265ef80e40e62ea92d35c4"
+samples = 9178560
+
+[[take]]
+name = "bow_draw-t2"
+samples = 57600
+master_sha256 = "d2885ca76119c5c936fae5388eb05f7e47235fd90c25b3a9c4fe2216fb40c5c9"
+
+[[take]]
+name = "bow_draw-t3"
+samples = 57600
+master_sha256 = "5b7f8816badf67414bdd76c673cfacb1c78497ac6cd4145de92045532d4a6141"
+
+[[take]]
+name = "bow_draw-t1"
+samples = 57600
+master_sha256 = "a15dbdc8fe2578ed1406870f7d08f51266a0c16cf405bcda35d1ca2d3065a5bc"
+
+[[take]]
+name = "fire_cast-t3"
+samples = 57600
+master_sha256 = "37f4d22b9543b5af63888b3993d8e38ec1d0a30b89da83e69a81402578424a27"
+
+[[take]]
+name = "fire_cast-t2"
+samples = 57600
+master_sha256 = "b1929a73361506d96ea7ce818bcb594e92935dad318e6ba8cc70756d4a992dc2"
+
+[[take]]
+name = "fire_cast-t4"
+samples = 57600
+master_sha256 = "545a7f31c64a08a2a5fa48ae322dfcee777e5ecda8918310625f3c14bb4aae28"
+
+[[take]]
+name = "ice_cast-t8"
+samples = 57600
+master_sha256 = "f2726af23c7e13019f42024ab90c4a0c0f9a7f9cdd640fc1006cbbef0dd30dde"
+
+[[take]]
+name = "ice_cast-t6"
+samples = 57600
+master_sha256 = "726a7e3ba5b80e7a6148706f9dad598318d3bf518312eb1c48f3caeff95b61fb"
+
+[[take]]
+name = "ice_cast-t7"
+samples = 57600
+master_sha256 = "13fde41413120c998d5bea38fe159760b05f7ecdde12264a900508f9c011c687"
+
+[[take]]
+name = "lightning_cast-t4"
+samples = 57600
+master_sha256 = "d5ede5e43409a48ef861eb1fa3cc648cde2f871e19fe38116b5546349893048a"
+
+[[take]]
+name = "lightning_cast-t2"
+samples = 57600
+master_sha256 = "64ad6d08c37c16d09918caa40bc646a12cba7031e6bdee7b2c261910f14be578"
+
+[[take]]
+name = "lightning_cast-t3"
+samples = 57600
+master_sha256 = "af8f587f2dd22ccd8607f206c7ab4ed696b7581a1b8586f9e5c05033145f5c1f"
+
+[[take]]
+name = "quake_warning-t2"
+samples = 115200
+master_sha256 = "b50d819484231849114a3dbfa81d0cbbdea90ce52bd13c249cdd9d9a998b2910"
+
+[[take]]
+name = "quake_warning-t3"
+samples = 115200
+master_sha256 = "cc55c6b320d8cedf4c8e062b89b87dd92bb9d44202feb0e9f6e6f89929e7363e"
+
+[[take]]
+name = "quake_warning-t4"
+samples = 115200
+master_sha256 = "444bff2b9a3f05b6b3090df3f05eda1a2cb8c4d4b062f86c8dbf064608bed367"
+
+[[take]]
+name = "heal_cast-t8"
+samples = 57600
+master_sha256 = "716fb3e0814fede91f47ec9beac4719cd64f864782af54dabb67bac19c28fb60"
+
+[[take]]
+name = "heal_cast-t7"
+samples = 57600
+master_sha256 = "57c718e56306f6e60d494b41bce97d8c81098c269646a2019b97b21102a87621"
+
+[[take]]
+name = "heal_cast-t6"
+samples = 57600
+master_sha256 = "d32d12b395bb62f44df3f3e857f2e15e9c2f16c868e4e0266150ff22889117bd"
+
+[[take]]
+name = "sword_swing-t4"
+samples = 18960
+master_sha256 = "5f46d2ebce2faef9451c63cf9c9f39f26cf660818a5d893c92a7ac461e0fe32c"
+
+[[take]]
+name = "sword_swing-t1"
+samples = 25440
+master_sha256 = "42f6390f3f30104c1b5f116aa452b5869db49f0ee7ffc3224ac64d6f9f7751cd"
+
+[[take]]
+name = "sword_swing-t2"
+samples = 16800
+master_sha256 = "b99ebac815b322b5c43555ab8a3549fb48f83b9d086eb69476ac8ed60f3b75e2"
+
+[[take]]
+name = "sword_swing_heavy-t2"
+samples = 106320
+master_sha256 = "6644d0ce693edf6f60f4b70c6856fd32f32f00f1dff60fbb220d9e187ff0ddd3"
+
+[[take]]
+name = "sword_swing_heavy-t1"
+samples = 103440
+master_sha256 = "b3e5f50f67ff91816db7a920b665591fba6ae99696ecfa741d164c614d13dbe9"
+
+[[take]]
+name = "sword_swing_heavy-t4"
+samples = 62640
+master_sha256 = "63e8cabbeef3a4b2be60a018ac727ab976ea36bbc762c04de627596b41e20351"
+
+[[take]]
+name = "blade_hit_body-t2"
+samples = 21360
+master_sha256 = "3925dc6e921e581664fc560367418818b742ffe281a8be079be737d5dde2c51c"
+
+[[take]]
+name = "blade_hit_body-t4"
+samples = 30960
+master_sha256 = "dc002ae668d6265f74173dd2ae45c66bf1cb91d150425cc3131b4dbcace1ddc0"
+
+[[take]]
+name = "sword_hit_armor-t4"
+samples = 62160
+master_sha256 = "758cef491b30ba884a2f74bebdf65c3d3ccd443cf9ae833b1b0d10e1b980349f"
+
+[[take]]
+name = "sword_hit_armor-t1"
+samples = 50880
+master_sha256 = "341b8b7569501d92d0450e15da1ec9ac851497075cb9f38dd0f985fa33849533"
+
+[[take]]
+name = "sword_hit_armor-t2"
+samples = 31200
+master_sha256 = "c9d495e5d6fa4002fff2e51dde751f389404b2363ded9e4f95e7696fbf0cd03e"
+
+[[take]]
+name = "blunt_hit_heavy-t2"
+samples = 20400
+master_sha256 = "877c995f1cfcc215dd69ea7900036a7003570a35f5d65825a9658a054adef765"
+
+[[take]]
+name = "blunt_hit_heavy-t3"
+samples = 14160
+master_sha256 = "2fb795b1d256f328716d842b1886db55fab405da7c510e8dda6956a21428216b"
+
+[[take]]
+name = "blunt_hit_heavy-t1"
+samples = 22800
+master_sha256 = "b70bf43bd36dc278e7bcefdefdc8d4de6c644dcf762556043bd7da64c0c8c2ba"
+
+[[take]]
+name = "hammer_swing-t2"
+samples = 16560
+master_sha256 = "d92dd7aacf5e7a285aa961e328b6de5c16dfbb80f6ce7a9454cb5060eae04094"
+
+[[take]]
+name = "hammer_swing-t4"
+samples = 137280
+master_sha256 = "3c0f7dec562b91c8a2404345b509404f6c39a6c434363a1c61c967bb8d08c143"
+
+[[take]]
+name = "hammer_swing-t1"
+samples = 84000
+master_sha256 = "eff9790a103047c811e3dca73c86ed23762d260fbd520a3da6cf63e3ce25a367"
+
+[[take]]
+name = "hammer_slam-t4"
+samples = 36720
+master_sha256 = "2436453bc335c3224e2d43b2acbaf077ec6003694c1ad585218638608e7e98a4"
+
+[[take]]
+name = "hammer_slam-t1"
+samples = 21120
+master_sha256 = "45944938810fcfbbc832b143bc87389a6f094dea2b51e553e81fb11718d77ec1"
+
+[[take]]
+name = "hammer_slam-t3"
+samples = 13920
+master_sha256 = "51c0d2f399a72a8648b184af952e46e3ab025e7a367f4c9bf8e0093b1068364c"
+
+[[take]]
+name = "bow_release-t1"
+samples = 16320
+master_sha256 = "1f62a39db7cf29b18e1492dd50f7ed86895ee2f51d6964bf3bfd37f9633138ca"
+
+[[take]]
+name = "bow_release-t4"
+samples = 16800
+master_sha256 = "20a8de31e11f41e445a9ff879993234f4c45cf32333e651b00edef2c77a78536"
+
+[[take]]
+name = "bow_release-t5"
+samples = 24000
+master_sha256 = "4c78618330bdca87f6e19179e6878429e4efb3975ae238d52ae7ee27462cc6b3"
+
+[[take]]
+name = "arrow_flight-t8"
+samples = 22320
+master_sha256 = "05e11f25cbdd9df3ebc05f147605c0617529b8dcdd5e64b55390199d3c02e1b2"
+
+[[take]]
+name = "arrow_flight-t7"
+samples = 41520
+master_sha256 = "6200dd3442748e913b3f7610137ca133d7a8b312ed9d666e6c6fb064c4c8713f"
+
+[[take]]
+name = "arrow_flight-t6"
+samples = 74640
+master_sha256 = "c4a659c0b321950a7a72d51fa1a3e1f54545ec65b212048f1991018c0ed2deab"
+
+[[take]]
+name = "arrow_hit_wood-t4"
+samples = 16320
+master_sha256 = "31b40fee3d17265601bb2316edd21b27f2e9703e32867e2f8b23e8707d5fa839"
+
+[[take]]
+name = "arrow_hit_wood-t2"
+samples = 32640
+master_sha256 = "382091d336a32a1b422fa5c991cec711b2cf22496a3af13d24f8c9ce5cd1861c"
+
+[[take]]
+name = "arrow_hit_wood-t1"
+samples = 15360
+master_sha256 = "ee32e947fcb7ff3b12b78cbd859eede48bdc9e09f4d49b3164d46dcb42eadb4b"
+
+[[take]]
+name = "arrow_hit_body-t7"
+samples = 9360
+master_sha256 = "5241888c74d7bdf9b9b5bed56459626d2b7bb7d33f407622a575b59bdd389d4e"
+
+[[take]]
+name = "arrow_hit_body-t6"
+samples = 11040
+master_sha256 = "9ebefc2028f124b91ebba79be0e04809d6cbc3436d9d42337ac0b0b9ab001a06"
+
+[[take]]
+name = "arrow_hit_body-t5"
+samples = 8640
+master_sha256 = "f233f362c38a22d8ed4b5d2d58d4cabda338e7a61b4ebb3394f71dec8b56eb23"
+
+[[take]]
+name = "musket_shot-t1"
+samples = 65520
+master_sha256 = "4c224fc7222908e69404b3bb476e8a763e6ac7e27a253a1f9cdb3a3f242be73b"
+
+[[take]]
+name = "musket_shot-t4"
+samples = 61920
+master_sha256 = "35ed020ce07dec2709d801d60a8afd8f37b04836ec24e5e10b154332b40951b4"
+
+[[take]]
+name = "musket_shot-t3"
+samples = 89040
+master_sha256 = "c5816ba45e39556efe2b2ee362bc49da6d6579d89cdadbb60819c86cd5f86316"
+
+[[take]]
+name = "musket_reload-t2"
+samples = 129600
+master_sha256 = "231a61b3c37c991bf1728de64c4295267725c8eb2066568a549c2226c87f6bfd"
+
+[[take]]
+name = "musket_reload-t3"
+samples = 129600
+master_sha256 = "4672e6644f501775dc45883b3f99f1b57531672430208cffe693a8d1c8d51136"
+
+[[take]]
+name = "musket_reload-t1"
+samples = 129600
+master_sha256 = "bfebd480642f771d80d81c9e1ea39855919cad31eb7846982069015cf68f201a"
+
+[[take]]
+name = "bullet_hit_ground-t2"
+samples = 36720
+master_sha256 = "ffa0a33d865a75f5c64cd4160511e1f840fd369a312ec27bd38ecc93b684a58e"
+
+[[take]]
+name = "bullet_hit_ground-t4"
+samples = 33840
+master_sha256 = "65072442bf18d9e83679051f21de266fdb3976c9ac2cb027d8e87dd9c21ac39f"
+
+[[take]]
+name = "bullet_hit_ground-t1"
+samples = 29280
+master_sha256 = "d08e509c3f82f058c01ae7d29cf65c8ce3f0609ac33439463db6651fb9ca8374"
+
+[[take]]
+name = "fire_burst-t3"
+samples = 224160
+master_sha256 = "1e1a49782e67ebd7872ee4ab5c2cc427b9902559b21139ae57bb9bcfd2278817"
+
+[[take]]
+name = "fire_burst-t4"
+samples = 218160
+master_sha256 = "906346d5054297e93cf3b673ef4d552b11dc98a94e0556c3bc4cf9e970892245"
+
+[[take]]
+name = "fire_burst-t2"
+samples = 207840
+master_sha256 = "2dec4acc5bfdc1e60dbcb80d2b74b1cb911c36f5037e97bd7dea136d89e6c7d5"
+
+[[take]]
+name = "fire_hit-t2"
+samples = 143760
+master_sha256 = "c6d041239b61b7d67a82cc67ba86eecf7e490367230e78f04ed13050d0135a29"
+
+[[take]]
+name = "fire_hit-t4"
+samples = 87600
+master_sha256 = "f62fc98db1672feef6488747193362d405a6cbbae6d407bdf53ef7641f1bde2c"
+
+[[take]]
+name = "fire_hit-t3"
+samples = 152160
+master_sha256 = "40d56b3caa0b6b25c32e2fca43e13451c71966031d69f7422e450c111502595b"
+
+[[take]]
+name = "ice_breath-t4"
+samples = 208560
+master_sha256 = "275b3501f1f7d5018adb7dc3e4bc99be5cad4b189a2375faceafa656ae724b6c"
+
+[[take]]
+name = "ice_breath-t3"
+samples = 239520
+master_sha256 = "6cd0fc9ac5ac3cbfae3352d4744cb3c20e92c5fbea30585fdf0cf23a7acaca27"
+
+[[take]]
+name = "ice_breath-t1"
+samples = 212640
+master_sha256 = "aebb3c2361d43fe120798e144325f344e37f8fbc38bdb89363128555e6aca145"
+
+[[take]]
+name = "ice_shard_release-t2"
+samples = 63840
+master_sha256 = "0c9371f6de85aa94e654d0e0fd9e86ae2c628d3ec8199f49145b14cc5a88993f"
+
+[[take]]
+name = "ice_shard_release-t4"
+samples = 109920
+master_sha256 = "966c01b0743dd8c6eaa94b546b8ea2d315ba42feae2686b78607ecee7e7ea419"
+
+[[take]]
+name = "ice_shard_release-t3"
+samples = 108480
+master_sha256 = "75ed89e063d6320aec41a60655a464d0d1d466a6e0361a8465799430a97b429d"
+
+[[take]]
+name = "ice_impact-t4"
+samples = 83520
+master_sha256 = "2061f2fee6767a18b4bb032f3061a86362d4134d229436e069d47f9202f5131e"
+
+[[take]]
+name = "ice_impact-t3"
+samples = 133440
+master_sha256 = "5eabf02f2b354ba0f4ced0d61244eb5e29d6d1478997a7a9d875ede8147b7426"
+
+[[take]]
+name = "ice_impact-t1"
+samples = 89760
+master_sha256 = "2f0fb4f01f32b28dd84b8c22cf170f4cd63d3d3d13759fb1d748b0438c255324"
+
+[[take]]
+name = "frost_settle-t5"
+samples = 151680
+master_sha256 = "3288531a6adc62459dcfb6f38d5c6531e970f084923d3ec2aff59b93766501a5"
+
+[[take]]
+name = "frost_settle-t2"
+samples = 134640
+master_sha256 = "6d704e71a130b70ea1da7e9bd16e0e6e14c1a636130928d06c3383bec1317dfb"
+
+[[take]]
+name = "frost_settle-t7"
+samples = 177360
+master_sha256 = "d386f65f4077e46ad94f4ff3b74b5d8dec8d2d5581e7c403bfede2fcb09a9321"
+
+[[take]]
+name = "lightning_hit-t4"
+samples = 191760
+master_sha256 = "a2d80f88f42387b761a2b771da6aeb5f49f365e1ccab68364f2e15188404ebf2"
+
+[[take]]
+name = "earth_quake-t3"
+samples = 287760
+master_sha256 = "e1977a95f086211cb60c38e1096e1ac627e1db61cbd8457d4ee12d7db04138ce"
+
+[[take]]
+name = "earth_quake-t2"
+samples = 288240
+master_sha256 = "8874bc662593d314dea125fd324d3f055d89da7899151e8f8d054c6d813af1a7"
+
+[[take]]
+name = "earth_quake-t1"
+samples = 289680
+master_sha256 = "61df462a9913e922bd02093e9d2dda5284f9bf28f02db58e6fdb6a332c9a4fae"
+
+[[take]]
+name = "earth_pulse-t4"
+samples = 102960
+master_sha256 = "0fb586675fe6d1ce638b2c7d9e999da9a0e986bb0944016cbd1454d7d7d6aeb2"
+
+[[take]]
+name = "earth_pulse-t1"
+samples = 73920
+master_sha256 = "7686e4a66d2700874252693d8e5835e5543cf463512437338d006368ac50e994"
+
+[[take]]
+name = "earth_pulse-t3"
+samples = 124320
+master_sha256 = "e7c67b850b2a164f9fb5ac04d1313a57ed22ea0d68ef5dab1f0aed62d7e6d6ce"
+
+[[take]]
+name = "vines_grow-t5"
+samples = 99600
+master_sha256 = "0e6e2b5c26f9915591ff0fa0b3da9634a8f0ee746f930e717d167033b953aa52"
+
+[[take]]
+name = "vines_grip-t5"
+samples = 57600
+master_sha256 = "31f897672c8556406b0779b280f010fdd9ee865c45216081c358625995d95739"
+
+[[take]]
+name = "vines_grip-t7"
+samples = 90960
+master_sha256 = "d096cb9b5f9d19ddedd9bf87ba014f1c47d2361584c20a598f194a5681e2da36"
+
+[[take]]
+name = "thorns_burst-t6"
+samples = 30720
+master_sha256 = "da47d1b77088461fddcef3c2ec1000d4b4d5976255e9f18230f4cb5b675d296b"
+
+[[take]]
+name = "thorns_burst-t5"
+samples = 133680
+master_sha256 = "faad2be72538ad2d8283411c8aa66397cd29431dccad3552f84d1a0cf0724f33"
+
+[[take]]
+name = "thorns_burst-t8"
+samples = 59520
+master_sha256 = "afd253217cdb2cc39a7eaeba8ea55e46a4cab70b06f8042c58dca863fbd65914"
+
+[[take]]
+name = "wind_gust-t3"
+samples = 120240
+master_sha256 = "e4da272acc566372e905dd916d467ab75796f969dc2714c84849259e4b08066d"
+
+[[take]]
+name = "wind_hit-t1"
+samples = 160800
+master_sha256 = "f9f1df9aeeaa3f92c9c9bc3f0ccb4519cd6730bbb80f124e0c67a6924939f120"
+
+[[take]]
+name = "wind_hit-t3"
+samples = 71760
+master_sha256 = "145400141dd18186c282af605c0e705cfd960d159fbe49770751e52013de0221"
+
+[[take]]
+name = "heal_send-t4"
+samples = 151200
+master_sha256 = "7dd4008df754af35241bb1a7f90e5487b3f9bbee477e85e8dfb979828dee216e"
+
+[[take]]
+name = "heal_send-t3"
+samples = 178800
+master_sha256 = "dc25e6f97af8ed3b430c1cbc052fb6d078bb74cfa543618ea6515838404d18ff"
+
+[[take]]
+name = "heal_chime-t1"
+samples = 126240
+master_sha256 = "5785cdebd4ae577b001c94df106ec21dd2a2097128df38d7cb9c66949458d1f5"
+
+[[take]]
+name = "heal_chime-t4"
+samples = 159600
+master_sha256 = "af4362cae2a596a56db60854d6f3f5f506fd5710add0309f0028ddc0140a14e8"
+
+[[take]]
+name = "heal_chime-t2"
+samples = 115440
+master_sha256 = "befa68e3a58015d40ddf4479e550809102239de08aa8bf017d08c94d7ec4f4f1"
+
+[[take]]
+name = "tiger_roar-t2"
+samples = 220320
+master_sha256 = "99b8e98803640917e910820c14151cbc503f077e40fab1d1c37d8bc33db325d5"
+
+[[take]]
+name = "tiger_roar-t3"
+samples = 195600
+master_sha256 = "bc8b6a87a8a5f69e5db08c546c1150cbb0ddd3295f172e253bfba039febe1628"

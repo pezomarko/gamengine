@@ -65,6 +65,8 @@ assets/content/
   avatars.toml                the official looks: one row per frame and armour class (3.2)
   sounds.toml                 the sound sets: which patch each beat of an ability plays, and the
                               verbs' sets a row without `sound` is heard by (3, SOUND.md 2.1)
+  samples.toml                the recorded sounds a line of `sounds.toml` may name, and the takes of
+                              each (SOUND.md 2.3, since 2027-01-02); their bank is assets/samples/
   wear.toml                   what the land wears (16, 2026-12-26): a tile for each kind of ground
                               and each colour of a solid, and the rule for rock and snow
   fx.toml                     the effect recipes and their inks: what each beat of an ability
@@ -1005,7 +1007,14 @@ read with the manifest. `content report` prints every line. Since format 11 (202
 Soldier's kit, SOUND.md 2.1) a beat may have several lines, each its own entry in the table's
 order, and a line carries its delay (`after_ms`), its reach (`half`, `far`: 0 for every sound's),
 the kind of blow it is for (by name) and whether its spread is by the body alone; a client of
-format 10 refuses the manifest by its number.
+format 10 refuses the manifest by its number. Since format 14 (2027-01-02, SOUND.md 2.3) a line
+may name a recorded sound (its place in `Manifest.samples`, a pitch and a gain), and a line is
+numbers: its beat, patch, stopping beats and kind by their places in `gm_model::sound`'s lists,
+its pitch, spread and gain in hundredths (finer ones are refused: 5.1), its delay and its reach
+only where it says them. A line was 50 bytes and is 18; a client leaves out a number it does not
+know, as it did a name. `at`, which no client reads yet, stays in the table. Rejected: the
+recorded sounds' lines in a file of their own, fetched with their bank (a set would be in two
+places, and its rules would change when the file came).
 
 **The format's number** (2026-12-24, the first review's M2) is the record's first field in
 every format, and a client reads it before it reads the record (`Manifest::decode`):

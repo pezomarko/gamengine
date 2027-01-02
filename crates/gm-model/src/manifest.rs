@@ -7,7 +7,7 @@
 use bitcode::{Decode, Encode};
 
 /// The format's own version: a client refuses a manifest of another.
-pub const MANIFEST_VERSION: u32 = 13;
+pub const MANIFEST_VERSION: u32 = 14;
 /// The most entries any list may have: a bound before anything is allocated.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -48,6 +48,8 @@ pub struct Manifest {
     /// `assets/content/sounds.toml` has them: what each beat of the abilities that name a set
     /// plays (`AbilityEntry.sound`), and `verb/<verb>`, what a row without one is heard by.
     pub sounds: Vec<SoundSetEntry>,
+    /// The recorded sounds the lines name (SOUND.md 2.3, `samples.toml`'s keys; format 14).
+    pub samples: Vec<String>,
     /// The inks of the effects (CONTENT.md 3, LOOK.md 13.14; format 12, 2026-12-27), as
     /// `assets/content/fx.toml` has them, in linear light: what a recipe's layers are
     /// drawn in.
@@ -117,50 +119,67 @@ pub struct SoundSetEntry {
     pub lines: Vec<SoundLine>,
 }
 
-/// One beat of a set: the patch it plays, at what pitch and gain, from where, what stops it,
-/// a second layer with it, and how many of it at most start in one frame. Beats, patches
-/// and places by name (`gm_model::sound`): a client plays what it knows of them.
+/// One beat of a set: the patch it plays, at what pitch and gain, what stops it, a second
+/// layer with it, how many of it at most start in one frame, and the recorded sound that is
+/// played in the patch's place. In numbers since format 14 (2027-01-02): the beats, patches
+/// and kinds by their places in `gm_model::sound`'s lists, the pitches, spreads and gains in
+/// hundredths, as the table writes them. In names and floats a line was 50 bytes, and the
+/// manifest is fetched before the first screen; a number a client does not know it leaves
+/// out, as it did a name.
 #[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
 pub struct SoundLine {
-    /// `sound::Beat::name`.
-    pub beat: String,
-    /// `sound::Cue::name`: the patch.
-    pub patch: String,
-    /// The playback step (2 an octave up and half as long), or with `charge` the patch's
+    /// `sound::Beat`'s number.
+    pub beat: u8,
+    /// `sound::Cue`'s: the patch.
+    pub patch: u8,
+    /// The playback step (200 an octave up and half as long), or with `charge` the patch's
     /// length over the cast's, so that it ends on the release whatever the cast's time.
-    pub pitch: f32,
+    pub pitch: u16,
     pub charge: bool,
     /// Plus or minus this share of the pitch, by whose it is and how many have started.
-    pub vary: f32,
+    pub vary: u8,
     /// Times the distance's gain.
-    pub gain: f32,
-    /// Where it is heard from (`sound::PLACES`); none: where its beat is.
-    pub at: Option<String>,
+    pub gain: u8,
     /// The beats that stop it with a short fade; none: it runs out.
-    pub stop: Vec<String>,
+    pub stop: Vec<u8>,
     /// At most this many of it start in one frame, the nearest; 0: as many as the frame's.
     pub most: u8,
     /// A second patch started with it, from its place.
     pub layer: Option<SoundLayer>,
-    // Format 11 (2026-12-25, SOUND.md 2.1: the Soldier's kit). A beat may have several
-    // lines, each its own entry: those of its blow's kind play, each after its delay.
-    /// Milliseconds after its beat that it starts; 0: with it.
-    pub after_ms: u16,
+    /// The recorded sound played in place of the patch and the layer, once the bank of them
+    /// has come (SOUND.md 2.3).
+    pub sample: Option<SoundSample>,
+    // (A beat may have several lines, each its own entry: those of its blow's kind play, each
+    // after its delay.)
+    /// Milliseconds after its beat that it starts; none: with it.
+    pub after_ms: Option<u16>,
     /// Its reach: the units at which it is at half its gain, and the farthest it is heard;
-    /// 0: every sound's (256 and 2,048, SOUND.md 3.1).
-    pub half: f32,
-    pub far: f32,
-    /// The kind of blow it is for (`sound::KINDS`); none: every blow.
-    pub kind: Option<String>,
+    /// none: every sound's (256 and 2,048, SOUND.md 3.1).
+    pub reach: Option<(u16, u16)>,
+    /// The kind of blow it is for (its place in `sound::KINDS`); none: every blow.
+    pub kind: Option<u8>,
     /// Its `vary` spreads by whose it is alone (`vary_by = "body"`), not by the count too.
     pub by_body: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
 pub struct SoundLayer {
-    pub patch: String,
-    pub pitch: f32,
-    pub gain: f32,
+    pub patch: u8,
+    pub pitch: u16,
+    pub gain: u8,
+}
+
+/// A recorded sound as a line plays it: its place among `Manifest::samples`.
+#[derive(Clone, Debug, Default, PartialEq, Encode, Decode)]
+pub struct SoundSample {
+    pub name: u8,
+    pub pitch: u16,
+    pub gain: u8,
+}
+
+/// A number of a sound line, as the manifest has it in hundredths.
+pub fn of_hundredths(n: impl Into<f32>) -> f32 {
+    n.into() / 100.0
 }
 
 /// `clips.gmk` of the bundle (`gm_model::clips::ClipSet`).
@@ -397,6 +416,7 @@ impl Manifest {
             m.atlases.len(),
             m.icons.len(),
             m.sounds.len(),
+            m.samples.len(),
             m.inks.len(),
             m.fx.len(),
             m.points.len(),
@@ -552,6 +572,7 @@ impl Manifest {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sound::{Beat, Cue};
 
     #[test]
     fn round_trip_and_the_version_is_checked() {
@@ -621,20 +642,26 @@ mod tests {
             sounds: vec![SoundSetEntry {
                 key: "verb/melee_arc".into(),
                 lines: vec![SoundLine {
-                    beat: "strike".into(),
-                    patch: "swing".into(),
-                    pitch: 1.0,
-                    vary: 0.08,
-                    gain: 1.0,
-                    stop: vec!["cut".into()],
+                    beat: Beat::Strike as u8,
+                    patch: Cue::Swing as u8,
+                    pitch: 100,
+                    vary: 8,
+                    gain: 100,
+                    stop: vec![Beat::Cut as u8],
                     layer: Some(SoundLayer {
-                        patch: "dash".into(),
-                        pitch: 0.8,
-                        gain: 0.45,
+                        patch: Cue::Dash as u8,
+                        pitch: 80,
+                        gain: 45,
+                    }),
+                    sample: Some(SoundSample {
+                        name: 0,
+                        pitch: 110,
+                        gain: 40,
                     }),
                     ..Default::default()
                 }],
             }],
+            samples: vec!["sword_swing".into()],
             ..m
         };
         let m = Manifest {
@@ -673,7 +700,7 @@ mod tests {
         assert!(m.recipe("fireball").is_none());
         assert_eq!(
             m.sound_set("verb/melee_arc").map(|s| s.lines[0].vary),
-            Some(0.08)
+            Some(8)
         );
         assert!(m.sound_set("firebolt").is_none());
         assert_eq!(

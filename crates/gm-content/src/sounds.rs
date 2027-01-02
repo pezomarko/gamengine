@@ -9,10 +9,11 @@
 
 use std::path::Path;
 
-use gm_model::manifest::{SoundLayer, SoundLine, SoundSetEntry};
+use gm_model::manifest::{SoundLayer, SoundLine, SoundSample, SoundSetEntry, of_hundredths};
 use gm_model::sound::{Beat, Cue, KINDS, PLACES, VARY_BY, VERBS};
 
 use crate::looks::{AbilityLook, valid_key};
+use crate::samples::Samples;
 
 /// The table, in the content directory.
 pub const FILE: &str = "sounds.toml";
@@ -28,11 +29,12 @@ pub const MAX_AFTER_MS: u16 = 10_000;
 pub const MAX_FAR: f32 = 8192.0;
 
 /// The fields of a line, and of its layer.
-const FIELDS: [&str; 12] = [
+const FIELDS: [&str; 13] = [
     "patch", "pitch", "vary", "gain", "at", "stop", "most", "layer", "after_ms", "reach", "kind",
-    "vary_by",
+    "vary_by", "sample",
 ];
 const LAYER_FIELDS: [&str; 3] = ["patch", "pitch", "gain"];
+const SAMPLE_FIELDS: [&str; 3] = ["name", "pitch", "gain"];
 
 /// A line's pitch.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +50,15 @@ pub enum Pitch {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
     pub patch: Cue,
+    pub pitch: f32,
+    pub gain: f32,
+}
+
+/// The recorded sound a line plays in place of its patch and its layer (SOUND.md 2.3).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sample {
+    /// A key of `samples.toml`.
+    pub name: String,
     pub pitch: f32,
     pub gain: f32,
 }
@@ -69,6 +80,7 @@ pub struct Line {
     /// At most this many of it start in one frame, the nearest; 0: no more than the frame's.
     pub most: u8,
     pub layer: Option<Layer>,
+    pub sample: Option<Sample>,
     /// Milliseconds after its beat it starts (`after_ms`); 0: with it.
     pub after_ms: u16,
     /// Its reach: the units at which it is at half its gain, and the farthest it is heard;
@@ -149,7 +161,8 @@ fn patch_of(owner: &str, v: Option<&toml::Value>, problems: &mut Vec<String>) ->
     }
 }
 
-/// A number field in `[lo, hi]` (or `(lo, hi]` when `open`), or its default when absent.
+/// A number field in `[lo, hi]` (or `(lo, hi]` when `open`), in hundredths as the manifest
+/// carries it, or its default when absent.
 #[allow(clippy::too_many_arguments)]
 fn ranged(
     owner: &str,
@@ -164,7 +177,9 @@ fn ranged(
         return default;
     };
     match number(v) {
-        Some(x) if (if open { x > lo } else { x >= lo }) && x <= hi => x,
+        Some(x) if (if open { x > lo } else { x >= lo }) && x <= hi => {
+            whole_hundredths(owner, field, x, problems)
+        }
         _ => {
             let from = if open { "over" } else { "from" };
             problems.push(format!(
@@ -173,6 +188,58 @@ fn ranged(
             default
         }
     }
+}
+
+/// A pitch, a spread or a gain in hundredths.
+fn hundredths(x: f32) -> u16 {
+    (x * 100.0).round() as u16
+}
+
+/// `x`, said to be wrong when it is finer than the manifest carries it.
+fn whole_hundredths(owner: &str, field: &str, x: f32, problems: &mut Vec<String>) -> f32 {
+    if of_hundredths(hundredths(x)) != x {
+        problems.push(format!("{owner}: {field} {x} is finer than a hundredth"));
+    }
+    x
+}
+
+/// A line's `sample`: a name of `samples.toml`, at a pitch and a gain of its own.
+fn sample_of(
+    owner: &str,
+    v: &toml::Value,
+    samples: &Samples,
+    problems: &mut Vec<String>,
+) -> Option<Sample> {
+    let owner = format!("{owner}, its sample");
+    let Some(t) = v.as_table() else {
+        problems.push(format!(
+            "{owner}: a sample is a table: {{ name = \"fire_hit\", gain = 0.4 }}"
+        ));
+        return None;
+    };
+    for k in t.keys() {
+        if !SAMPLE_FIELDS.contains(&k.as_str()) {
+            problems.push(format!(
+                "{owner}: `{k}` is no field of a sample ({})",
+                SAMPLE_FIELDS.join(", ")
+            ));
+        }
+    }
+    let pitch = ranged(&owner, t, "pitch", 1.0, PITCHES, false, problems);
+    let gain = ranged(&owner, t, "gain", 1.0, (0.0, 1.0), true, problems);
+    let name = t.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+    if samples.get(name).is_none() {
+        problems.push(format!(
+            "{owner}: `{name}` is no recorded sound of {}",
+            crate::samples::FILE
+        ));
+        return None;
+    }
+    Some(Sample {
+        name: name.to_string(),
+        pitch,
+        gain,
+    })
 }
 
 fn layer_of(owner: &str, v: &toml::Value, problems: &mut Vec<String>) -> Option<Layer> {
@@ -202,7 +269,13 @@ fn layer_of(owner: &str, v: &toml::Value, problems: &mut Vec<String>) -> Option<
 }
 
 /// One beat's line of a set.
-fn line_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -> Option<Line> {
+fn line_of(
+    set: &str,
+    beat: &str,
+    v: &toml::Value,
+    samples: &Samples,
+    problems: &mut Vec<String>,
+) -> Option<Line> {
     let Some(b) = Beat::named(beat) else {
         problems.push(format!(
             "{FILE}: set {set}: `{beat}` is no beat (the beats: {})",
@@ -230,7 +303,9 @@ fn line_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -
         None => Pitch::Step(1.0),
         Some(toml::Value::String(s)) if s == "charge" => Pitch::Charge,
         Some(v) => match number(v) {
-            Some(x) if (PITCHES.0..=PITCHES.1).contains(&x) => Pitch::Step(x),
+            Some(x) if (PITCHES.0..=PITCHES.1).contains(&x) => {
+                Pitch::Step(whole_hundredths(&owner, "pitch", x, problems))
+            }
             _ => {
                 problems.push(format!(
                     "{owner}: pitch {v} is neither a number from {} to {} nor \"charge\"",
@@ -286,6 +361,9 @@ fn line_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -
         },
     };
     let layer = t.get("layer").and_then(|v| layer_of(&owner, v, problems));
+    let sample = t
+        .get("sample")
+        .and_then(|v| sample_of(&owner, v, samples, problems));
     let after_ms = match t.get("after_ms") {
         None => 0,
         Some(v) => match v.as_integer() {
@@ -336,6 +414,7 @@ fn line_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -
         stop,
         most,
         layer,
+        sample,
         after_ms,
         reach,
         kind,
@@ -366,10 +445,11 @@ fn reach_of(owner: &str, v: &toml::Value, problems: &mut Vec<String>) -> Option<
         ));
         return None;
     };
-    if !(far > 0.0 && far <= MAX_FAR && half > 0.0 && half <= far) {
+    let whole = half.fract() == 0.0 && far.fract() == 0.0;
+    if !(whole && far > 0.0 && far <= MAX_FAR && half > 0.0 && half <= far) {
         problems.push(format!(
-            "{owner}: reach half {half} far {far}: half over 0 and no more than far, far to \
-             {MAX_FAR}"
+            "{owner}: reach half {half} far {far}: whole units, half over 0 and no more than \
+             far, far to {MAX_FAR}"
         ));
         return None;
     }
@@ -377,7 +457,13 @@ fn reach_of(owner: &str, v: &toml::Value, problems: &mut Vec<String>) -> Option<
 }
 
 /// A beat's lines: one table, or a list of them (several timed lines, or a line a kind).
-fn lines_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) -> Vec<Line> {
+fn lines_of(
+    set: &str,
+    beat: &str,
+    v: &toml::Value,
+    samples: &Samples,
+    problems: &mut Vec<String>,
+) -> Vec<Line> {
     match v {
         toml::Value::Array(items) => {
             if items.is_empty() {
@@ -387,10 +473,12 @@ fn lines_of(set: &str, beat: &str, v: &toml::Value, problems: &mut Vec<String>) 
             }
             items
                 .iter()
-                .filter_map(|item| line_of(set, beat, item, problems))
+                .filter_map(|item| line_of(set, beat, item, samples, problems))
                 .collect()
         }
-        _ => line_of(set, beat, v, problems).into_iter().collect(),
+        _ => line_of(set, beat, v, samples, problems)
+            .into_iter()
+            .collect(),
     }
 }
 
@@ -404,12 +492,17 @@ impl SoundSets {
                 path.display()
             )]
         })?;
-        SoundSets::load_str(&text, abilities)
+        SoundSets::load_str(&text, abilities, &Samples::load_dir(dir)?)
     }
 
     /// The table read and checked: every set, beat, field, patch, place and number, the
-    /// verbs' sets there, and every set a row of `abilities` names. Every problem is listed.
-    pub fn load_str(text: &str, abilities: &[AbilityLook]) -> Result<SoundSets, Vec<String>> {
+    /// verbs' sets there, every recorded sound a line names one of `samples`, and every set a
+    /// row of `abilities` names. Every problem is listed.
+    pub fn load_str(
+        text: &str,
+        abilities: &[AbilityLook],
+        samples: &Samples,
+    ) -> Result<SoundSets, Vec<String>> {
         let doc: toml::Table = toml::from_str(text).map_err(|e| vec![format!("{FILE}: {e}")])?;
         let mut problems = Vec::new();
         let mut sets = SoundSets::default();
@@ -471,7 +564,7 @@ impl SoundSets {
             }
             let mut lines = Vec::new();
             for (beat, v) in row.iter().filter(|(k, _)| k.as_str() != "key") {
-                lines.extend(lines_of(key, beat, v, &mut problems));
+                lines.extend(lines_of(key, beat, v, samples, &mut problems));
             }
             // (The table's own order of the beats, not TOML's: the contract's; a beat's
             // lines in their list's order.)
@@ -511,43 +604,59 @@ impl SoundSets {
         self.sets.iter().find(|s| s.key == key)
     }
 
-    /// The sets as the manifest carries them (CONTENT.md 5.2): beats, patches and places by
-    /// name.
-    pub fn entries(&self) -> Vec<SoundSetEntry> {
-        self.sets
-            .iter()
-            .map(|s| SoundSetEntry {
-                key: s.key.clone(),
-                lines: s
-                    .lines
-                    .iter()
-                    .map(|l| SoundLine {
-                        beat: l.beat.name().to_string(),
-                        patch: l.patch.name().to_string(),
-                        pitch: match l.pitch {
-                            Pitch::Step(p) => p,
-                            Pitch::Charge => 1.0,
-                        },
-                        charge: l.pitch == Pitch::Charge,
-                        vary: l.vary,
-                        gain: l.gain,
-                        at: l.at.clone(),
-                        stop: l.stop.iter().map(|b| b.name().to_string()).collect(),
-                        most: l.most,
-                        layer: l.layer.as_ref().map(|y| SoundLayer {
-                            patch: y.patch.name().to_string(),
-                            pitch: y.pitch,
-                            gain: y.gain,
-                        }),
-                        after_ms: l.after_ms,
-                        half: l.reach.map_or(0.0, |r| r.0),
-                        far: l.reach.map_or(0.0, |r| r.1),
-                        kind: l.kind.clone(),
-                        by_body: l.by_body,
-                    })
-                    .collect(),
-            })
-            .collect()
+    /// The sets as the manifest carries them (CONTENT.md 5.2), and the names of the recorded
+    /// sounds their lines play: beats, patches and kinds by number, a pitch, a spread and a
+    /// gain in hundredths. (`at` stays in the table: no client reads it yet.)
+    pub fn entries(&self) -> (Vec<SoundSetEntry>, Vec<String>) {
+        let mut names: Vec<String> = Vec::new();
+        let sets = self.sets.iter().map(|s| SoundSetEntry {
+            key: s.key.clone(),
+            lines: s.lines.iter().map(|l| entry(l, &mut names)).collect(),
+        });
+        (sets.collect(), names)
+    }
+}
+
+/// A line as the manifest carries it, its recorded sound's name among `names`.
+fn entry(l: &Line, names: &mut Vec<String>) -> SoundLine {
+    // (Each within its range and a whole number of hundredths: the check saw to both.)
+    let small = |x: f32| hundredths(x) as u8;
+    SoundLine {
+        beat: l.beat as u8,
+        patch: l.patch as u8,
+        pitch: match l.pitch {
+            Pitch::Step(p) => hundredths(p),
+            Pitch::Charge => 100,
+        },
+        charge: l.pitch == Pitch::Charge,
+        vary: small(l.vary),
+        gain: small(l.gain),
+        stop: l.stop.iter().map(|b| *b as u8).collect(),
+        most: l.most,
+        layer: l.layer.as_ref().map(|y| SoundLayer {
+            patch: y.patch as u8,
+            pitch: hundredths(y.pitch),
+            gain: small(y.gain),
+        }),
+        sample: l.sample.as_ref().map(|s| {
+            let name = names.iter().position(|n| *n == s.name).unwrap_or_else(|| {
+                names.push(s.name.clone());
+                names.len() - 1
+            });
+            SoundSample {
+                name: u8::try_from(name).expect("no more than 256 recorded sounds are named"),
+                pitch: hundredths(s.pitch),
+                gain: small(s.gain),
+            }
+        }),
+        after_ms: Some(l.after_ms).filter(|ms| *ms > 0),
+        reach: l.reach.map(|(half, far)| (half as u16, far as u16)),
+        kind: l
+            .kind
+            .as_ref()
+            .and_then(|k| KINDS.iter().position(|n| n == k))
+            .map(|i| i as u8),
+        by_body: l.by_body,
     }
 }
 
@@ -589,6 +698,15 @@ parried = { patch = "parry" }
 hit = { patch = "hit", vary = 0.08 }
 "#;
 
+    /// A table of two recorded sounds.
+    fn samples() -> Samples {
+        Samples::load_str(
+            "[[sample]]\nkey = \"fire_cast\"\ntakes = [\"fire_cast-t1\"]\n\
+             [[sample]]\nkey = \"fire_hit\"\ntakes = [\"fire_hit-t1\"]\n",
+        )
+        .unwrap()
+    }
+
     /// A row that names a set, beside one that names none.
     fn rows(sound: Option<&str>) -> Vec<AbilityLook> {
         vec![
@@ -606,7 +724,7 @@ hit = { patch = "hit", vary = 0.08 }
 
     /// The table of a test: the verbs' sets and `more`.
     fn load(more: &str, sound: Option<&str>) -> Result<SoundSets, Vec<String>> {
-        SoundSets::load_str(&format!("{VERB_SETS}{more}"), &rows(sound))
+        SoundSets::load_str(&format!("{VERB_SETS}{more}"), &rows(sound), &samples())
     }
 
     /// What a refused table says: its one problem, which must name `row` and say `what`.
@@ -674,20 +792,25 @@ caught = { patch = "impact", pitch = 1.2, vary = 0.05, gain = 0.6, most = 3 }
         );
         let caught = set.line(Beat::Caught).unwrap();
         assert_eq!((caught.vary, caught.most, caught.gain), (0.05, 3, 0.6));
-        // The manifest's entry says the same by name.
+        // The manifest's entry says the same in numbers.
         let entry = sets
             .entries()
+            .0
             .into_iter()
             .find(|e| e.key == "firebolt")
             .unwrap();
-        assert_eq!(entry.lines[0].beat, "cast");
+        assert_eq!(entry.lines[0].beat, Beat::Cast as u8);
         assert!(entry.lines[0].charge);
-        assert_eq!(entry.lines[0].stop, ["release", "cut"]);
-        assert_eq!(entry.lines[1].layer.as_ref().unwrap().patch, "dash");
+        let stop = [Beat::Release as u8, Beat::Cut as u8];
+        assert_eq!(entry.lines[0].stop, stop);
+        let layer = entry.lines[1].layer.as_ref().unwrap();
         assert_eq!(
-            (entry.lines[2].patch.as_str(), entry.lines[2].most),
-            ("impact", 3)
+            (layer.patch, layer.pitch, layer.gain),
+            (Cue::Dash as u8, 80, 45)
         );
+        let caught = &entry.lines[2];
+        assert_eq!((caught.patch, caught.most), (Cue::Impact as u8, 3));
+        assert_eq!((caught.pitch, caught.vary, caught.gain), (120, 5, 60));
     }
 
     /// SOUND.md 2.1 (AP6b, the Soldier's kit): a line's delay, its reach, the kind of blow
@@ -737,31 +860,84 @@ blocked = [
         assert_eq!(kinds, [Some("slash"), Some("heavy")]);
         let entry = sets
             .entries()
+            .0
             .into_iter()
             .find(|e| e.key == "firebolt")
             .unwrap();
-        let by_beat = |b: &str| {
+        let by_beat = |b: Beat| {
             entry
                 .lines
                 .iter()
-                .filter(|l| l.beat == b)
+                .filter(|l| l.beat == b as u8)
                 .collect::<Vec<_>>()
         };
-        assert_eq!(by_beat("reload").len(), 2);
+        let reload = by_beat(Beat::Reload);
+        assert_eq!(reload.len(), 2);
         assert_eq!(
+            (reload[0].after_ms, reload[0].reach),
+            (Some(50), Some((128, 400)))
+        );
+        assert_eq!(reload[1].reach, None);
+        let heavy = by_beat(Beat::Blocked)[1].kind.unwrap();
+        assert_eq!(KINDS[usize::from(heavy)], "heavy");
+        assert!(by_beat(Beat::Release)[0].by_body);
+    }
+
+    /// SOUND.md 2.3: a line's recorded sound goes to the manifest by its place among the
+    /// names the table plays, a name once; what the manifest cannot carry is refused.
+    #[test]
+    fn a_line_names_a_recorded_sound() {
+        let sets = load(
+            r#"
+[[set]]
+key = "firebolt"
+cast = { patch = "cast", sample = { name = "fire_cast", gain = 0.3 } }
+impact = { patch = "impact", sample = { name = "fire_hit", gain = 0.4, pitch = 1.15 } }
+impact_body = { patch = "impact", sample = { name = "fire_hit" } }
+"#,
+            Some("firebolt"),
+        )
+        .unwrap();
+        let (entries, names) = sets.entries();
+        assert_eq!(names, ["fire_cast", "fire_hit"]);
+        let lines = &entries.iter().find(|e| e.key == "firebolt").unwrap().lines;
+        let samples: Vec<(u8, u16, u8)> = lines
+            .iter()
+            .map(|l| l.sample.as_ref().unwrap())
+            .map(|s| (s.name, s.pitch, s.gain))
+            .collect();
+        assert_eq!(samples, [(0, 100, 30), (1, 115, 40), (1, 100, 100)]);
+        for (line, said) in [
             (
-                by_beat("reload")[0].after_ms,
-                by_beat("reload")[0].half,
-                by_beat("reload")[0].far
+                "sample = { name = \"ice_hit\" }",
+                "`ice_hit` is no recorded sound",
             ),
-            (50, 128.0, 400.0)
-        );
-        assert_eq!(
-            (by_beat("reload")[1].half, by_beat("reload")[1].far),
-            (0.0, 0.0)
-        );
-        assert_eq!(by_beat("blocked")[1].kind.as_deref(), Some("heavy"));
-        assert!(by_beat("release")[0].by_body);
+            ("sample = { gain = 0.4 }", "`` is no recorded sound"),
+            ("sample = \"fire_hit\"", "a sample is a table"),
+            (
+                "sample = { name = \"fire_hit\", patch = \"hit\" }",
+                "`patch` is no field",
+            ),
+            ("sample = { name = \"fire_hit\", gain = 1.5 }", "gain 1.5"),
+            ("gain = 0.125", "gain 0.125 is finer than a hundredth"),
+        ] {
+            refused(
+                &format!("[[set]]\nkey = \"firebolt\"\ncast = {{ patch = \"cast\", {line} }}\n"),
+                None,
+                "set firebolt, beat cast",
+                said,
+            );
+        }
+    }
+
+    /// Every hundredth a table can write is the same number when a client reads it back from
+    /// the manifest, to the bit: the sets sound as they did when it carried floats.
+    #[test]
+    fn a_hundredth_comes_back_to_the_bit() {
+        for n in 0..=400u16 {
+            let written = (f64::from(n) / 100.0) as f32;
+            assert_eq!(of_hundredths(hundredths(written)), written, "{n}");
+        }
     }
 
     /// CONTENT.md 5.1: a row that names a set the table does not have is refused, by the row.
@@ -993,7 +1169,7 @@ blocked = [
         }
         // A verb's set missing: every row without `sound` would be silent.
         let without = VERB_SETS.replace("key = \"verb/guard\"", "key = \"guarding\"");
-        let problems = SoundSets::load_str(&without, &rows(None)).unwrap_err();
+        let problems = SoundSets::load_str(&without, &rows(None), &samples()).unwrap_err();
         assert!(
             problems.iter().any(|p| p.contains("no set verb/guard")),
             "{problems:?}"
@@ -1024,7 +1200,9 @@ blocked = [
         } else {
             format!("{VERB_SETS}{text}")
         };
-        let problems = SoundSets::load_str(&text, &[]).err().unwrap_or_default();
+        let problems = SoundSets::load_str(&text, &[], &Samples::default())
+            .err()
+            .unwrap_or_default();
         let (patches, other): (Vec<&String>, Vec<&String>) = problems
             .iter()
             .partition(|p| p.contains("is none of the synthesiser's"));

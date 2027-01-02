@@ -12,8 +12,12 @@
 //! Since 2026-12-25 (SOUND.md 2.2, the composer's AIR.md 8) a patch has a rate of its own and
 //! a loop a length of its own, and the air's thirteen patches and the kinds of air are
 //! `air`'s.
+//!
+//! The recorded sounds (SOUND.md 2.3, since 2027-01-02) are files, packed in a bank: `bank`
+//! reads it, and nothing above is said of them.
 
 pub mod air;
+pub mod bank;
 
 /// The rate a patch is rendered at when it does not say a lower one (`Patch::div`), and the
 /// rate the mixer's dump and a patch's length in samples are counted at.
@@ -1202,6 +1206,11 @@ impl Cue {
     pub fn named(name: &str) -> Option<Cue> {
         Cue::ALL.into_iter().find(|c| c.name() == name)
     }
+
+    /// The patch of this number (`Cue as u8`: how the manifest names one).
+    pub fn numbered(n: u8) -> Option<Cue> {
+        Cue::ALL.get(usize::from(n)).copied()
+    }
 }
 
 /// The beats a sound set names (FEEL.md 2 and 4, SOUND.md 2.1): what happens to an ability,
@@ -1314,6 +1323,11 @@ impl Beat {
 
     pub fn named(name: &str) -> Option<Beat> {
         Beat::ALL.into_iter().find(|b| b.name() == name)
+    }
+
+    /// The beat of this number (`Beat as u8`: how the manifest names one).
+    pub fn numbered(n: u8) -> Option<Beat> {
+        Beat::ALL.get(usize::from(n)).copied()
     }
 }
 

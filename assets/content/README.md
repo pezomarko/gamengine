@@ -26,7 +26,9 @@ trials, not the stages.
 is a key and, for each beat of the ability, the patch it plays with its pitch, gain and one
 layer. A row of `abilities.toml` names its set with `sound`; a row without the key is heard
 by the set of the verb that makes each beat (the six `verb/...` sets, which are today's
-sounds). The sets ride in the bundle's manifest, not in the pack.
+sounds). The sets ride in the bundle's manifest, not in the pack. A line may also name a
+recorded sound of `samples.toml` (2027-01-02, SOUND.md 2.3), played in the patch's place once
+the bank of them has come.
 
 | Key | Slot | Aspect | What it does |
 |---|---|---|---|

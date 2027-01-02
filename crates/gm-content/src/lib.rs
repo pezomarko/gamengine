@@ -14,6 +14,7 @@ pub mod items;
 pub mod looks;
 pub mod plays;
 pub mod quests;
+pub mod samples;
 pub mod scenes;
 pub mod sounds;
 pub mod tuning;

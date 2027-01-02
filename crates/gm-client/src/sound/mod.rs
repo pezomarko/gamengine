@@ -20,6 +20,9 @@ pub mod music;
 pub mod music_web;
 #[cfg(test)]
 mod ra3;
+pub mod samples;
+#[cfg(target_arch = "wasm32")]
+pub mod samples_web;
 pub mod sets;
 #[cfg(test)]
 mod soldier;
@@ -235,6 +238,8 @@ pub struct Sound {
     queue: Queue,
     /// The music (MUSIC.md): what the client knows of it, told to its player.
     pub music: music::Music,
+    /// The recorded sounds (SOUND.md 2.3).
+    recorded: samples::Recorded,
     #[cfg(not(target_arch = "wasm32"))]
     out: Out,
     #[cfg(target_arch = "wasm32")]
@@ -312,6 +317,7 @@ impl Sound {
         let mut sound = Sound {
             scene: Scene::new(1.0 / 64.0),
             music: music::Music::new(queue.clone()),
+            recorded: Default::default(),
             queue,
             #[cfg(not(target_arch = "wasm32"))]
             out,
@@ -369,6 +375,53 @@ impl Sound {
         pack: Option<&gm_core::build::ContentPack>,
     ) {
         self.scene.book = sets::Book::new(manifest, pack);
+        if let Some(table) = self.recorded.table() {
+            self.scene.book.record(table);
+        }
+    }
+
+    /// Where the recorded sounds are (SOUND.md 2.3): natively read and decoded on a thread of
+    /// their own from now on, and for a dump here, so that a run's file is the same whatever
+    /// the machine's load; in a browser fetched behind a session's first files.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn samples_from(&mut self, assets: std::path::PathBuf) {
+        self.recorded.wanted = true;
+        if !self.dumping {
+            samples::fetch(assets);
+        } else if let Err(e) = samples::load(&assets) {
+            log::warn!("recorded sounds: none, the patches play ({e})");
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn samples_from(&mut self, assets: &str) {
+        self.recorded.web.start(assets);
+    }
+
+    /// The recorded sounds told of, on the first frame that finds every take decoded.
+    fn samples_come(&mut self) {
+        if self.recorded.table().is_some() {
+            return;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let come = samples::bank().filter(|_| self.recorded.wanted).map(|b| {
+            self.queue.send(Command::Bank(samples::BankRef(b)));
+            b.table.clone()
+        });
+        #[cfg(target_arch = "wasm32")]
+        let come = self.web.context_master().and_then(|(context, _)| {
+            let (recorded, zone) = (&mut self.recorded.web, self.music.web.in_zone);
+            recorded.frame(context, zone)
+        });
+        #[cfg(target_arch = "wasm32")]
+        let come = come.map(|(table, takes)| {
+            self.web.takes = takes;
+            table
+        });
+        if let Some(table) = come {
+            self.scene.book.record(&table);
+            self.recorded.come(table);
+        }
     }
 
     /// The own kit, by the pack's ids of its slots (cheap when it has not changed): what its
@@ -419,7 +472,12 @@ impl Sound {
             (left * heard.gain, right * heard.gain)
         };
         self.started = self.started.wrapping_add(1);
-        self.counts.0[heard.cue as usize] += 1;
+        let take = heard
+            .recorded
+            .and_then(|sound| self.recorded.take(sound, self.started));
+        if take.is_none() {
+            self.counts.0[heard.cue as usize] += 1;
+        }
         // (A layer is its line's beat, not another event.)
         if let Some(n) = self
             .beats
@@ -451,15 +509,25 @@ impl Sound {
             heard.pitch
         }
         .clamp(0.25, 4.0);
-        self.send(Command::Cue {
-            cue: heard.cue,
-            left,
-            right,
-            pitch,
-            id: heard.voice,
+        let id = heard.voice;
+        self.send(match take {
+            Some(take) => Command::Take {
+                take,
+                left,
+                right,
+                pitch,
+                id,
+            },
+            None => Command::Cue {
+                cue: heard.cue,
+                left,
+                right,
+                pitch,
+                id,
+            },
         });
         #[cfg(not(target_arch = "wasm32"))]
-        self.traced(&heard, left, right, pitch);
+        self.traced(&heard, take, left, right, pitch);
     }
 
     /// Every new sample of every entity, in tick order, up to the render tick, and the
@@ -550,6 +618,7 @@ impl Sound {
             pos: Vec3::ZERO,
             yaw: 0.0,
         });
+        self.samples_come();
         self.scene.advance(frame_dt);
         // The cap of a frame holds the screen's sounds that started in it too (review T5: a
         // click made a ninth).
@@ -605,6 +674,7 @@ impl Sound {
             here,
             Heard {
                 cue,
+                recorded: None,
                 at: None,
                 key: 0,
                 pitch: 1.0,
@@ -670,8 +740,9 @@ impl Sound {
     /// One line for the log and the gates: what was started, by kind, and what it cost.
     pub fn report(&self) -> String {
         let mut line = format!(
-            "sound: cues={} dropped={} steps={} swings={} hits={} staggers={} parries={} casts={} launches={} impacts={} bursts={} hurts={} deaths={} lands={} dashes={} clicks={} blips={} chimes={} patches=0x{:016x}",
-            self.counts.total(),
+            "sound: cues={} takes={} dropped={} steps={} swings={} hits={} staggers={} parries={} casts={} launches={} impacts={} bursts={} hurts={} deaths={} lands={} dashes={} clicks={} blips={} chimes={} patches=0x{:016x}",
+            self.counts.total() + self.recorded.played,
+            self.recorded.played,
             self.dropped,
             self.counts.of(Cue::StepA) + self.counts.of(Cue::StepB),
             self.counts.of(Cue::Swing),
@@ -762,7 +833,7 @@ impl Sound {
     /// A voice started, in the trace. Its first sample is the first the dump renders after
     /// it was sent: the dump takes the queue as it begins to render the frame's time.
     #[cfg(not(target_arch = "wasm32"))]
-    fn traced(&mut self, heard: &Heard, left: f32, right: f32, pitch: f32) {
+    fn traced(&mut self, heard: &Heard, take: Option<u16>, left: f32, right: f32, pitch: f32) {
         use std::io::Write;
         let Some(out) = &mut self.trace else { return };
         let (sample, wav) = match &self.out {
@@ -783,13 +854,17 @@ impl Sound {
             0 => "-".to_string(),
             v => v.to_string(),
         };
+        // (A take by its sound and its number in the bank, where a patch has its name.)
+        let what = match heard.recorded.zip(take) {
+            Some((sound, take)) => self.recorded.name(sound, take),
+            None => heard.cue.patch().name.to_string(),
+        };
         let _ = writeln!(
             out,
-            "{}\t{:.4}\t{sample}\t{wav}\t{}\t{}\t{pitch}\t{left}\t{right}\t{}\t{}\t{at}\t{voice}",
+            "{}\t{:.4}\t{sample}\t{wav}\t{}\t{what}\t{pitch}\t{left}\t{right}\t{}\t{}\t{at}\t{voice}",
             self.frame.0,
             self.frame.1,
             heard.rule.name(),
-            heard.cue.patch().name,
             heard.rule.whose(),
             heard.key,
         );
@@ -1061,8 +1136,9 @@ mod tests {
     /// A line of a trace (CLIENT.md 9.1), as a check that renders the trace again takes it.
     #[derive(Debug, PartialEq)]
     enum Traced<'a> {
-        /// A cue the mixer started: its patch, pitch, gain in each ear and voice's name.
-        Cue(Cue, f32, [f32; 2], u32),
+        /// A cue the mixer started: its patch or its take, pitch, gain in each ear and
+        /// voice's name.
+        Cue(Played, f32, [f32; 2], u32),
         Stop(u32),
         Quiet,
         /// A line that started nothing in the mixer's voices: a cue the frame's cap cut.
@@ -1070,6 +1146,42 @@ mod tests {
         /// A line of the music or the air (`music`, `air`, `air-at`): their voices are in
         /// the dump and not the trace's to render again.
         NotACue(&'a str),
+    }
+
+    /// What a traced cue played: a patch, or a take of the recorded sounds (`fire_hit#12`).
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Played {
+        Patch(Cue),
+        Take(u16),
+    }
+
+    impl Played {
+        /// Its command, as the run sent it.
+        fn command(self, pitch: f32, [left, right]: [f32; 2], id: u32) -> Command {
+            match self {
+                Played::Patch(cue) => Command::Cue {
+                    cue,
+                    left,
+                    right,
+                    pitch,
+                    id,
+                },
+                Played::Take(take) => Command::Take {
+                    take,
+                    left,
+                    right,
+                    pitch,
+                    id,
+                },
+            }
+        }
+    }
+
+    /// The repository's recorded sounds, told to a mixer before a trace is rendered by it.
+    fn tell_bank(q: &Queue) {
+        let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+        let bank = samples::load(std::path::Path::new(assets)).expect("the bank");
+        q.send(Command::Bank(samples::BankRef(bank)));
     }
 
     /// The line's fields read, or the sentence that says what is wrong with it (review
@@ -1090,9 +1202,10 @@ mod tests {
             "stop" => Ok(Traced::Stop(id)),
             rule @ ("music" | "air" | "air-at" | "air-peal") => Ok(Traced::NotACue(rule)),
             rule => {
-                let cue = Cue::ALL
-                    .into_iter()
-                    .find(|c| c.name() == field(5))
+                let patch = Cue::named(field(5)).map(Played::Patch);
+                let take = field(5).split_once('#').and_then(|(_, n)| n.parse().ok());
+                let cue = patch
+                    .or(take.map(Played::Take))
                     .ok_or_else(|| format!("a `{rule}` line names no patch: `{}`", field(5)))?;
                 Ok(Traced::Cue(
                     cue,
@@ -1119,14 +1232,20 @@ mod tests {
         let cue = "7\t0.1\t2205\t0.1\town-step\tstep_a\t1.25\t0.5\t0.25\town\t3\t-\t-\t-\t9";
         assert_eq!(
             read(cue).unwrap(),
-            format!("{:?}", Traced::Cue(Cue::StepA, 1.25, [0.5, 0.25], 9))
+            format!(
+                "{:?}",
+                Traced::Cue(Played::Patch(Cue::StepA), 1.25, [0.5, 0.25], 9)
+            )
         );
         // (Another body's footstep: its rule is `step`, a cue like any other.)
         let step =
             "7\t0.1\t2205\t0.1\tstep\tstep_b\t0.9\t0.28\t0.14\tbody\t13\t-598.5\t-66.2\t24.0\t-";
         assert_eq!(
             read(step).unwrap(),
-            format!("{:?}", Traced::Cue(Cue::StepB, 0.9, [0.28, 0.14], 0))
+            format!(
+                "{:?}",
+                Traced::Cue(Played::Patch(Cue::StepB), 0.9, [0.28, 0.14], 0)
+            )
         );
         let cut =
             "7\t0.1\t2205\t0.1\tcut\tstep_b\t0.9\t0.28\t0.14\tbody\t13\t-598.5\t-66.2\t24.0\t-";
@@ -1232,6 +1351,7 @@ mod tests {
         let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
         let q = Queue::default();
         q.send(Command::Master(master));
+        tell_bank(&q);
         let mut out = vec![0.0_f32; 2 * frames];
         let mut at = 0;
         let mut started: Vec<(String, usize)> = Vec::new();
@@ -1303,13 +1423,7 @@ mod tests {
                 .filter(|(k, _)| *k == rule_patch || *k == f[5])
                 .map(|(_, g)| *g)
                 .product::<f32>();
-            q.send(Command::Cue {
-                cue,
-                pitch,
-                left: ears[0] * g,
-                right: ears[1] * g,
-                id,
-            });
+            q.send(cue.command(pitch, ears.map(|e| e * g), id));
             voices += 1;
         }
         m.render(&q, &mut out[2 * at..]);
@@ -1358,6 +1472,7 @@ mod tests {
         let mut m = mixer::Mixer::new(Arc::new(held), synth::RATE);
         let q = Queue::default();
         q.send(Command::Master(FULL));
+        tell_bank(&q);
         let mut out = vec![0.0_f32; 2 * frames];
         let (mut at, mut voices, mut quiets, mut stops) = (0, 0, 0, 0);
         for line in std::fs::read_to_string(tsv).unwrap().lines().skip(1) {
@@ -1388,14 +1503,8 @@ mod tests {
                      not rendered again from its trace (run it with `no_music = true` in its \
                      settings and without GM_DUMP_AIR)"
                 ),
-                Traced::Cue(cue, pitch, [left, right], id) => {
-                    q.send(Command::Cue {
-                        cue,
-                        pitch,
-                        left,
-                        right,
-                        id,
-                    });
+                Traced::Cue(cue, pitch, ears, id) => {
+                    q.send(cue.command(pitch, ears, id));
                     voices += 1;
                 }
             }
