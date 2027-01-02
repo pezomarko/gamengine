@@ -1391,6 +1391,18 @@ def woodpile():
     return p
 
 
+def wayside_cross():
+    """A wayside cross of stone (TB-290: the church road and the way to the cloister): two
+    square steps (1.3 and 0.9 m, 0.25 m each), a socket stone, a shaft 0.24 m square to 3.3 m,
+    arms 1.2 m across at 2.45 m along the model's Y, so that its face is to the front (+X)."""
+    pale = dict(tint=(1.08, 1.04, 0.96))
+    return [box((-0.65, -0.65, 0.0), (0.65, 0.65, 0.25), STONE),
+            box((-0.45, -0.45, 0.25), (0.45, 0.45, 0.5), ASHLAR),
+            box((-0.24, -0.24, 0.5), (0.24, 0.24, 0.92), ASHLAR, **pale),
+            box((-0.12, -0.12, 0.92), (0.12, 0.12, 3.3), STONE, **pale),
+            box((-0.6, -0.11, 2.45), (0.6, 0.11, 2.69), STONE, **pale)]
+
+
 def beacon():
     """A watch tower's beacon: an iron basket 1.2 m square on four legs, filled with split
     logs laid crosswise on a bed of coals, raised so that it stands over the tower's parapet
@@ -1548,6 +1560,8 @@ def valley_things(model):
     model('scaffold', scaffold(), foot=(0.0, 0.0), **near)
     # The court's firewood against its buildings (TB-290).
     model('woodpile', woodpile(), foot=(0.0, 0.0), texture=128, **near)
+    # The church road's and the cloister way's wayside crosses (TB-290).
+    model('wayside_cross', wayside_cross(), foot=(0.0, 0.0), texture=128, **near)
     # The watch posts.
     model('beacon', beacon(), foot=(0.0, 0.0), texture=128, **near)
     # The camps.

@@ -3127,6 +3127,17 @@ kits' barrels, sacks, crates and benches, and firewood, which no model was.
 
 **Bytes**: the pack is 169 models of 176, desktop 8,423,460 and phone 147 models 7,216,072.
 
+### 14.6q The wayside cross (2027-01-02, board card TB-290)
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `wayside_cross`: a cross of pale dressed stone on two square steps (1.3 and 0.9 m) and a socket stone, its shaft 0.24 m square to 3.3 m, its arms 1.2 m across at 2.45 m along the model's Y, so that it faces +X | 60, 128 | 9,287 / 8,505 | its steps and its shaft (shadowed); the monastery's cap over the shaft (WORLD.md 16) |
+
+- Rejected: the `shrine` (the valley's rest places' sign: a cross on the way is not a rest
+  place) and a wooden crucifix under a small roof (a roof is a top a body stands on).
+
+**Bytes**: the pack is 170 models of 176, desktop 8,432,747 and phone 148 models 7,224,577.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

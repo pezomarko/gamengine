@@ -4450,6 +4450,36 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     rule: the benches, barrels, crates, carts and woodpiles are low wide tops; no cap is needed).
   - Rejected: the wash trough and a bench on the well's west side (on the church road's
     formation); a haystack at the barn (the Yard has three; the barn's things stand at its doors).
+- **Built 2027-01-02 (board card TB-290): the church road and the way to the cloister marked.**
+  `dressing.csv` (21 rows) and `boxes.csv` (20 caps):
+  - **The church road**: a `lantern_post` every 30 to 35 m on its south-east side from the
+    court to the church's pad, nine, 3.8 m off its centre line (its formation is 3 m), the lamp
+    over the way. The centre line is the way's spline (`lines.rs` `catmull`), not its points'
+    chords: at the court's two bends it bows 3.5 m off them, and two posts set off the chords
+    stood on the formation. A wayside cross (`wayside_cross`, CONTENT.md 14.6q) on the outer
+    side of the bend where the road turns east for the church, facing the bend; a bench on the
+    road's south-east side 48 m on, the herb garden before it.
+  - **The way to the cloister**, which has no road (a road reshapes the ground 60 m out): four
+    posts from the church's apron west through the orchard's outer rows, a second wayside cross
+    where the way turns along the cloister's south side, two posts on the cloister's pad along
+    that side to its south door (TB-297's, in the south range's south wall at x 2980.5 to
+    2983.5, a lantern each side of it, the piece's), two from the Yard's street to that door
+    (the first beside the street where it leaves the rings, 5 m off its line) and one at the
+    slype's mouth on the street. From the church's door the posts lead west; from the street the
+    two lead east to the door's hood.
+  - Every post and cross stands 9 m or more from the orchard's trees: the trees' keep is a
+    solid's footprint and its margin, and at 2.7 to 6.6 m five trees gave way to posts. The
+    orchard keeps its 81.
+  - Against the Leap (TB-242): a clip box over each post from its top (100 units) and over each
+    cross's shaft from its top (106) to 704 units over its foot.
+  - The round inside the wall (TB-284's `empty.py`): 0.0% of its 928 m with nothing placed and
+    nobody within 30 m (3.7% and 34 m between the church and the cloister before).
+  - Kept: the court's and V12's sight of the church's door (the last post by the pad stands
+    north of their lines); the road's formation (the dressing's check); the journey bot's way
+    (the church road from the court to the gate has no post on it).
+  - Rejected: a new way or a trodden line for the cloister (the ground's rules: a road
+    reshapes it; a kind line is code); posts on the road's north-west side (the orchard's rows);
+    lighting the lanterns (they stand unlit by day, as the Green's).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

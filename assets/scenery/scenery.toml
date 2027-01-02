@@ -1645,6 +1645,23 @@ boxes = [
   { solid = "shadowed", mins = [-14, -39, 0], maxs = [14, 39, 48] },
 ]
 
+[wayside_cross]
+source = ["mv:T_RockTrim_BaseColor"]
+licence = "CC0-1.0"
+place = "a wayside cross of stone (TB-290: the church road's bend and the way to the cloister): two square steps, a socket stone, a shaft to 3.3 m, its arms along the model's Y so that it faces +X; its steps and shaft stop a body, the monastery's cap over the shaft"
+triangles = 60
+texture = 128
+bytes = 9287
+etc_bytes = 8505
+cutout = false
+mins = [-21, -21, 0]
+maxs = [21, 21, 106]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-20, -20, 0], maxs = [20, 20, 16] },
+  { solid = "shadowed", mins = [-4, -4, 0], maxs = [4, 4, 106] },
+]
+
 [beacon]
 source = ["fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree"]
 licence = "CC0-1.0"
