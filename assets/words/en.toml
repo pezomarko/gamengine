@@ -1629,7 +1629,7 @@ name = "Cook"
 a = "the cook"
 line = "One of the brethren. He cooks for the house and keeps its fishpond."
 prompt = "Talk to the cook"
-hello = "No meat in Lent. The pond feeds the house until Easter."
+hello = "The fire is never let out. No meat in Lent: the pond feeds the house until Easter."
 
 [person.sacristan]
 name = "Sacristan"
@@ -1704,6 +1704,13 @@ a = "an archer"
 line = "New to the king's host. She is learning the bow."
 prompt = "Talk to the archer"
 hello = "The Templars passed my village. I am here to learn what to do next time."
+
+[person.carter]
+name = "Carter"
+a = "a carter"
+line = "A guest of the house. He brought its salt and waits for his flour."
+prompt = "Talk to the carter"
+hello = "Salt up from the marsh, flour back down. The brothers feed whoever brings the salt."
 
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
@@ -2154,6 +2161,31 @@ line = "The Rite is performed at its altar."
 name = "Cloister"
 the = "the cloister"
 line = "Covered walks round a garden court."
+
+[place.refectory]
+name = "Refectory"
+the = "the refectory"
+line = "The brethren's hall, where they eat together."
+
+[place.kitchen]
+name = "Kitchen"
+the = "the kitchen"
+line = "The brethren's bread and pots are made ready at its hearth."
+
+[place.cellar]
+name = "Cellar"
+the = "the cellar"
+line = "Brother Stjepan keeps the house's wine and cheese here."
+
+[place.storeroom]
+name = "Storeroom"
+the = "the storeroom"
+line = "Grain, salt and flour for the kitchen next door."
+
+[place.chapter_house]
+name = "Chapter House"
+the = "the chapter house"
+line = "The brethren meet here each morning before the prior's seat."
 
 [place.mill]
 name = "Mill"

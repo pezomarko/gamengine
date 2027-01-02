@@ -38,6 +38,12 @@ pub struct ZoneWorld {
     pub stall_grids: Vec<StallGrid>,
     /// Where the map stands its creatures (COMPANIONS.md 8.1).
     pub creature_posts: Vec<CreaturePost>,
+    /// The rounds of the persons who walk (docs/WORLD.md 16, "A person who walks"): each by
+    /// its post's place in `creature_posts`, its stops in order, the post the first.
+    pub rounds: Vec<(usize, Vec<gm_ai::director::Stop>)>,
+    /// The persons posted seated or on their knees (docs/WORLD.md 16, "A person who sits"):
+    /// each by its post's place in `creature_posts`, with the stance the zone holds him in.
+    pub poses: Vec<(usize, u8)>,
     /// The forges (ITEMS.md 6.6): where a craft is made.
     pub forges: Vec<ForgePost>,
     /// Where `E` washes a body clean (SKILLS.md 5).
@@ -283,6 +289,65 @@ fn racks_of(places: &[Entity]) -> Vec<Rack> {
         .collect()
 }
 
+/// The rounds of the `gm_creature`s of `places` that walk (docs/WORLD.md 16, "A person who
+/// walks"): each by its post's place among `gm_bsp::creature_posts_in`'s (the same entities,
+/// in the same order), and its stops, the post (its origin and angle) the first. The key
+/// `stops` holds the others, apart by `;`, each `x y z`, `x y z yaw` or `x y z yaw secs`;
+/// a stop that reads as none of them is left out.
+fn rounds_of(places: &[Entity]) -> Vec<(usize, Vec<gm_ai::director::Stop>)> {
+    use gm_ai::director::Stop;
+    let stop_of = |text: &str| -> Option<Stop> {
+        let n: Vec<f32> = text
+            .split_whitespace()
+            .map(|w| w.parse().ok())
+            .collect::<Option<_>>()?;
+        let (&[x, y, z], rest) = n.split_first_chunk::<3>()?;
+        (rest.len() <= 2).then(|| Stop {
+            at: Vec3::new(x, y, z),
+            yaw: rest.first().copied(),
+            secs: rest.get(1).map(|s| s.clamp(0.0, 600.0) as u16),
+        })
+    };
+    let posts = places.iter().filter(|e| {
+        e.classname() == "gm_creature"
+            && e.get("creature").is_some_and(|c| !c.is_empty())
+            && e.origin().is_some()
+    });
+    let posts = posts.take(gm_bsp::MAX_CREATURE_POSTS).enumerate();
+    posts
+        .filter_map(|(i, e)| {
+            let post = Stop {
+                at: e.origin()?,
+                yaw: e.f32("angle"),
+                secs: None,
+            };
+            let mut stops = vec![post];
+            stops.extend(e.get("stops")?.split(';').filter_map(stop_of));
+            (stops.len() > 1).then_some((i, stops))
+        })
+        .collect()
+}
+
+/// The `gm_creature`s of `places` posted in a stance (docs/WORLD.md 16, "A person who
+/// sits"): each by its post's place among `gm_bsp::creature_posts_in`'s, and the stance its
+/// key `pose` names, `sit` or `kneel`; another word is no pose.
+fn poses_of(places: &[Entity]) -> Vec<(usize, u8)> {
+    use gm_core::sim::anim;
+    let posts = places.iter().filter(|e| {
+        e.classname() == "gm_creature"
+            && e.get("creature").is_some_and(|c| !c.is_empty())
+            && e.origin().is_some()
+    });
+    let posts = posts.take(gm_bsp::MAX_CREATURE_POSTS).enumerate();
+    posts
+        .filter_map(|(i, e)| match e.get("pose")?.trim() {
+            "sit" => Some((i, anim::SIT)),
+            "kneel" => Some((i, anim::KNEEL)),
+            _ => None,
+        })
+        .collect()
+}
+
 impl ZoneWorld {
     pub fn load(path: &Path) -> anyhow::Result<ZoneWorld> {
         let bytes =
@@ -380,6 +445,8 @@ impl ZoneWorld {
             first_spawns,
             stall_grids: gm_bsp::stall_grids_in(places),
             creature_posts: gm_bsp::creature_posts_in(places),
+            rounds: rounds_of(places),
+            poses: poses_of(places),
             forges: gm_bsp::forge_posts_in(places),
             shrines: gm_bsp::points_in(places, "gm_shrine"),
             road_kinds: Vec::new(),
@@ -604,6 +671,58 @@ mod tests {
 
     fn spawns(text: &str) -> Vec<RestPlace> {
         rest_places_in(&gm_bsp::entity::parse_entities(text).unwrap())
+    }
+
+    /// TB-339: a `gm_creature`'s `pose` says the stance he is held in, `sit` or `kneel`; another
+    /// word is no pose, and the post is told by its place among the map's posts.
+    #[test]
+    fn a_person_s_pose_is_read_from_his_block() {
+        use gm_core::sim::anim;
+        let places = gm_bsp::entity::parse_entities(
+            r#"
+{ "classname" "gm_creature" "creature" "pilgrim" "origin" "0 0 60" "pose" "sit" }
+{ "classname" "gm_creature" "creature" "pilgrim" "origin" "90 0 40" "pose" "lie" }
+{ "classname" "gm_spawn" "origin" "9 9 40" }
+{ "classname" "gm_creature" "creature" "monk" "origin" "200 0 40" "pose" " kneel " }
+{ "classname" "gm_creature" "creature" "porter" "origin" "300 0 40" }
+"#,
+        )
+        .unwrap();
+        assert_eq!(poses_of(&places), [(0, anim::SIT), (2, anim::KNEEL)]);
+    }
+
+    /// TB-295: a `gm_creature` with `stops` walks them, his post the first; each stop is
+    /// `x y z`, `x y z yaw` or `x y z yaw secs`, apart by `;`, and one that reads as none of
+    /// them is left out. The round is told by its post's place among the map's posts (a block
+    /// that is no post is not counted), and a block without stops has none.
+    #[test]
+    fn a_person_s_stops_are_read_from_his_block() {
+        let places = gm_bsp::entity::parse_entities(
+            r#"
+{ "classname" "gm_creature" "creature" "porter" "origin" "0 0 40" "angle" "90" }
+{ "classname" "gm_creature" "origin" "5 5 40" }
+{ "classname" "gm_spawn" "origin" "9 9 40" }
+{ "classname" "gm_creature" "creature" "cook" "origin" "100 0 40" "angle" "180" "stops" "200 0 40; 300 50 40 90; 300 100 40 270 30; a b c; 1 2" }
+"#,
+        )
+        .unwrap();
+        let posts = gm_bsp::creature_posts_in(&places);
+        assert_eq!(posts[1].creature, "cook");
+        let rounds = rounds_of(&places);
+        assert_eq!(rounds.len(), 1);
+        let (i, stops) = &rounds[0];
+        assert_eq!(*i, 1, "the cook's place among the posts");
+        let said: Vec<(Vec3, Option<f32>, Option<u16>)> =
+            stops.iter().map(|s| (s.at, s.yaw, s.secs)).collect();
+        assert_eq!(
+            said,
+            [
+                (Vec3::new(100.0, 0.0, 40.0), Some(180.0), None),
+                (Vec3::new(200.0, 0.0, 40.0), None, None),
+                (Vec3::new(300.0, 50.0, 40.0), Some(90.0), None),
+                (Vec3::new(300.0, 100.0, 40.0), Some(270.0), Some(30)),
+            ]
+        );
     }
 
     #[test]
