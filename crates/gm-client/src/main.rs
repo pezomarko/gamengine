@@ -40,6 +40,8 @@ mod people;
 mod pieces;
 #[cfg(not(target_arch = "wasm32"))]
 mod playback;
+#[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+mod pose;
 mod quests;
 mod rack;
 mod render;
@@ -256,6 +258,11 @@ pub struct Options {
     /// scene table filmed with stand-ins for its cast (docs/SCENES.md 8.1, `scene::bench`).
     #[cfg(not(target_arch = "wasm32"))]
     pub scene: Option<scene::bench::Ask>,
+    /// `--pose [--grips PATH] [--anims PATH]`: the pose bench (LOOK.md 6.9): how weapons are
+    /// gripped, carried and struck with and who plays which movement, set by hand and written
+    /// back into the two tables. The program `gm-pose` has it (`--features pose`).
+    #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+    pub pose: pose::Ask,
 }
 
 const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--land-cell PIXELS] [--land-trees MODEL,CROWN[,HEIGHTS]] [--headless --walk FILE]] [--palette PATH] [--connect ADDR --cert PATH [--name NAME] [--build NAME] [--team N] [--maps-dir DIR] [--lands-dir DIR]] \
@@ -269,6 +276,7 @@ const USAGE: &str = "gm-client [--map PATH | --land DIR [--land-far UNITS] [--la
        gm-client --replay FILE.gmr [--follow NAME] [--from SECS] [--maps-dir DIR] [--third-person] [--headless --screenshot out.ppm]\n\
        gm-client --hub ADDR --hub-cert PATH [--user EMAIL --password PW [--register] [--character NAME [--zone ID] [--build NAME]]] \
 [--maps-dir DIR] [--lands-dir DIR] [--third-person] [--settings FILE] [--ui-script FILE [--shots DIR]] [--touch]\n\
+       gm-pose --pose|--pose-check [--grips FILE.toml] [--anims FILE.toml] [--size WxH] [--ui-script FILE [--shots DIR]]\n\
        gm-client                         the screens, on the hub the settings name (docs/CLIENT.md); --offline walks the map instead";
 
 impl Default for Options {
@@ -361,6 +369,8 @@ impl Default for Options {
             sound_trace: None,
             #[cfg(not(target_arch = "wasm32"))]
             scene: None,
+            #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+            pose: Default::default(),
         }
     }
 }
@@ -608,6 +618,25 @@ fn parse_args() -> Result<Options, String> {
             "--offline" => o.offline = true,
             "--sound-dump" => o.sound_dump = Some(PathBuf::from(value("--sound-dump")?)),
             "--sound-trace" => o.sound_trace = Some(PathBuf::from(value("--sound-trace")?)),
+            #[cfg(not(any(test, feature = "pose")))]
+            "--pose" | "--pose-check" | "--grips" | "--anims" => {
+                return Err("the pose bench is a program of its own, gm-pose: \
+                            cargo build --release -p gm-client --features pose --bin gm-pose"
+                    .into());
+            }
+            #[cfg(any(test, feature = "pose"))]
+            "--pose" => {
+                o.pose.open = true;
+                if (o.width, o.height) == (1280, 720) {
+                    (o.width, o.height) = (1920, 1080);
+                }
+            }
+            #[cfg(any(test, feature = "pose"))]
+            "--pose-check" => (o.pose.open, o.pose.check) = (true, true),
+            #[cfg(any(test, feature = "pose"))]
+            "--grips" => o.pose.grips = Some(PathBuf::from(value("--grips")?)),
+            #[cfg(any(test, feature = "pose"))]
+            "--anims" => o.pose.anims = Some(PathBuf::from(value("--anims")?)),
             "--ui-script" => {
                 let path = value("--ui-script")?;
                 o.ui_script = Some(
@@ -793,6 +822,18 @@ fn main() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn run(opts: Options) -> Result<(), Error> {
+    #[cfg(any(test, feature = "pose"))]
+    if opts.pose.open {
+        return pose::run(opts);
+    }
+    match opts.headless {
+        true => headless::run(&opts),
+        false => app::run(opts),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     let level = match std::env::var("GM_LOG").as_deref() {
         Ok("error") => log::LevelFilter::Error,
@@ -825,12 +866,7 @@ fn main() {
     {
         *LOG_FILE.lock().unwrap() = Some(file);
     }
-    let result = if opts.headless {
-        headless::run(&opts)
-    } else {
-        app::run(opts)
-    };
-    if let Err(e) = result {
+    if let Err(e) = run(opts) {
         log::error!("{e}");
         eprintln!("gm-client: {e}");
         std::process::exit(1);

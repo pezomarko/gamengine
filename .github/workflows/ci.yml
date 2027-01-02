@@ -41,6 +41,8 @@ jobs:
       # (And a test that is ignored says why, and which lane runs it: BUILDING.md.)
       - name: Clippy, native (warnings are errors)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings -D clippy::ignore_without_reason
+      - name: Clippy, the pose bench (a program of its own, LOOK.md 6.9)
+        run: cargo clippy -p gm-client --features pose --bin gm-pose --locked -- -D warnings
       - name: Clippy, the browser target, both builds
         run: |
           cargo clippy -p gm-client --target wasm32-unknown-unknown --locked -- -D warnings

@@ -132,12 +132,17 @@ use frame::*;
 pub(crate) use hud_view::FINGER_COLUMN;
 use hud_view::*;
 pub(crate) use input::BAR_KEYS;
+// (The pose bench reads its keyboard by the same table: `pose::window`.)
+#[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+pub(crate) use input::toolkit_key;
 use input::*;
 use looks::*;
 use moments::Moments;
 use online::*;
 #[cfg(target_arch = "wasm32")]
 use start::fetch_map;
+#[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+pub(crate) use start::run_loop;
 #[cfg(target_arch = "wasm32")]
 pub use start::run_web;
 #[cfg(not(target_arch = "wasm32"))]

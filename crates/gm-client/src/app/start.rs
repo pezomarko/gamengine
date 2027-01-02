@@ -522,8 +522,33 @@ pub fn run(mut opts: Options) -> Result<(), Error> {
     }
     app.screens.title = title;
     app.prefs.path = settings_path;
-    event_loop.run_app(&mut app)?;
+    run_loop(event_loop, &mut app)?;
     run_end(app)
+}
+
+/// A window's loop, the game's or the pose bench's: winit's whole loop is built once for
+/// each kind of handler it is given (100 KB of the client), so both are handed to it as one.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn run_loop(
+    event_loop: EventLoop<()>,
+    window: &mut dyn ApplicationHandler,
+) -> Result<(), Error> {
+    struct Handed<'a>(&'a mut dyn ApplicationHandler);
+    impl ApplicationHandler for Handed<'_> {
+        fn resumed(&mut self, on: &ActiveEventLoop) {
+            self.0.resumed(on);
+        }
+        fn window_event(&mut self, on: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+            self.0.window_event(on, id, event);
+        }
+        fn device_event(&mut self, on: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
+            self.0.device_event(on, id, event);
+        }
+        fn about_to_wait(&mut self, on: &ActiveEventLoop) {
+            self.0.about_to_wait(on);
+        }
+    }
+    Ok(event_loop.run_app(&mut Handed(window))?)
 }
 
 /// The run is over: the goodbyes said, the settings kept, what was measured told.
