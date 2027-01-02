@@ -119,6 +119,9 @@ pub struct SheetView<'a> {
     /// (`MyCharacter::place`).
     pub dock: Option<f32>,
     pub now: Instant,
+    /// The character's marks in the settings: the quests heard on this client
+    /// (`quests::heard`), which the page of other givers says by their deed.
+    pub heard: &'a [String],
 }
 
 impl SheetView<'_> {

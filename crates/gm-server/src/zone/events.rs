@@ -81,6 +81,7 @@ impl Run {
             ClientEvent::Shrine { id } => self.on_shrine(id),
             ClientEvent::Use { id, fixture } => self.on_use(id, fixture),
             ClientEvent::Talk { id, to } => self.on_talk(id, to),
+            ClientEvent::Take { id, place } => self.on_take(id, place),
             ClientEvent::KillAnswered { reference } => self.on_kill_answered(reference),
             ClientEvent::SceneLeave { id, scene } => self.scene_leave(id, scene),
             // (A player's own switch until a quest or a craft gives it: MODES.md 17.)

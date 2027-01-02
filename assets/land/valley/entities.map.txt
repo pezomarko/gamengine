@@ -67,6 +67,28 @@
 }
 {
 "classname" "gm_area"
+"key" "writing_room"
+"origin" "96064 116512 9824"
+"size" "768 256 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "library"
+"origin" "96688 116512 9824"
+"size" "480 256 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
@@ -708,6 +730,11 @@
 "classname" "gm_goal"
 "key" "to:lake_country"
 "origin" "83448 48612 5787"
+}
+{
+"classname" "gm_goal"
+"key" "ringed_stone"
+"origin" "72491 108562 8104"
 }
 {
 "classname" "gm_spawn"

@@ -16,6 +16,8 @@ pub(super) struct SheetFacts<'a> {
     pub dock: Option<f32>,
     /// The map's marks: how far the stage's place is, as the tracker says it.
     pub marks: &'a hud_view::HudMarks,
+    /// The character's marks in the settings (`heard.<quest>` among them).
+    pub heard: &'a [String],
 }
 
 /// One frame of the window, for the body `o` plays.
@@ -59,6 +61,7 @@ pub(super) fn sheet_frame<C: ui::Canvas>(
         ways: true,
         dock: facts.dock,
         now: Instant::now(),
+        heard: facts.heard,
     };
     sheet.frame(ui, &view, &mut o.build_link)
 }
