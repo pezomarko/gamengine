@@ -4631,6 +4631,30 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     m), facing the altar; he stood in the row behind it. The widow is 14.5 m from him.
   - Rejected: the carter at the refectory's table and a writer at a desk seated (the pose reads
     as a man on a bench with open ground before him, not at a table).
+- **Built 2027-01-02 (board card TB-299): the masters' shelter a room, the valley's fifth
+  piece.** The shelter between the Yard's north wall and the west ring (TB-199's 6 by 4 m, the
+  quarry's model `quarry_shelter` on a solid box: a body stopped at it) is a piece of its own,
+  `masters_shelter.csv`, written as the lodge's:
+  - **Its place.** The model's footprint to the unit (land 2916 to 2922 by 3520.81 to 3524.81
+    m, its door on the rings' side where the model's is, at x 2920.3 m), its bounds the land's
+    4 m grid round it, x 2912..2924, y 3520..3528 m (origin 93184, 112640, 9162; local x 0..384,
+    y 0..256, z -128..768: its roof's clip reaches the monastery's 9,900 u). Its floor is
+    286.3125 m, the height the ground had at the bounds' south edge, 0.56 m under the model's
+    floor; its eaves and ridge stand where the model's stood (9,263 and 9,302 u), so its
+    outline from the rings and the Yard is the model's.
+  - **Its room** (5.25 by 3.25 m inside, walls of dark boards on a field-stone footing, under
+    thatch, the roof's flat underside the ceiling at 3.15 m): the door 1.75 by 2.5 m in a
+    light timber frame, a barred window in each gable. The masters' table under the west
+    window with bread and cheese, a bench at it and one along the south wall facing the door,
+    the practice weapons (`weapon_stand`) west of the door, a brazier in the south-east corner
+    under the east window (a flame of 0.8 and a light of 200), a wall lamp over the weapons
+    (160). Every model of it is one the valley places already.
+  - The walk: from the rings' side in at the door, between the weapons and the brazier to the
+    south bench and out (64 and 20 ticks a second, never held); 44 of 44 drops stand and go
+    off. The roof is clip-capped from its eaves, the windows too.
+  - Bytes: `masters_shelter.bsp` 60,020 and `.lit` 10,172.
+  - Rejected: the rack of the Yard (`rack_long`, 180 units: longer than the room is deep);
+    the walls of `wood_plank` (light boards, a new box beside the model's dark ones).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`

@@ -621,6 +621,7 @@ fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
         "cloister" => Some(("plaster_warm", "the ranges' plaster")),
         "smithy" => Some(("wood_dark", "the shed's timber")),
         "porter_lodge" => Some(("plaster_warm", "the lodge's plaster")),
+        "masters_shelter" => Some(("wood_dark", "the shelter's boards")),
         _ => None,
     }
 }
@@ -1115,7 +1116,13 @@ mod tests {
     const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src");
 
     /// The pieces committed so far, by name.
-    const PIECES: [&str; 4] = ["smithy", "cloister", "church", "porter_lodge"];
+    const PIECES: [&str; 5] = [
+        "smithy",
+        "cloister",
+        "church",
+        "porter_lodge",
+        "masters_shelter",
+    ];
 
     fn table(name: &str) -> Table {
         let path = std::path::Path::new(LAND).join(format!("{name}.csv"));
@@ -1271,6 +1278,22 @@ mod tests {
         // its cheeks, hood and chimney, the bed and its mattress, the door's leaf, the chest and
         // its band, three clips; its things, two fires' flames and lights, and the spawn.
         assert_eq!((t.brushes.len(), t.things.len()), (42, 15));
+        // The masters' shelter (2027-01-02, TB-299): the model's footprint on the 4 m grid
+        // round it, on the bank between the Yard's terrace and the rings'; its clip to the
+        // monastery's 9900 u, so its bounds reach 768 u up.
+        let t = table("masters_shelter");
+        assert_eq!(
+            (t.study.as_str(), t.name.as_str()),
+            ("W10", "masters_shelter")
+        );
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            ([93184, 112640, 9162], [0, 0, -128], [384, 256, 768], 64)
+        );
+        // Its floors and sill, four walls in eleven rows round a door and two windows, the
+        // door's frame, four window bars, the roof, three clips; its things, two fires'
+        // flames and lights, and the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (26, 13));
     }
 
     #[test]
@@ -1485,6 +1508,47 @@ mod tests {
         assert!(text.contains("underside and its ends `plaster_warm`, the lodge's plaster"));
         // Nothing of the journey moves with it: the places are the land's.
         for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
+    #[test]
+    fn the_masters_shelter_holds_their_benches_a_table_a_brazier_and_weapons() {
+        // 2027-01-02, TB-299: the shelter by the rings a room the masters rest in; every model
+        // of it is one the valley places already.
+        let text = generate(&table("masters_shelter")).unwrap();
+        // The brazier's fire and the wall lamp, each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 2);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 2);
+        for (model, n) in [
+            ("bench", 2),
+            ("table", 1),
+            ("brazier", 1),
+            ("weapon_stand", 1),
+            ("lantern", 1),
+            ("bread_basket", 1),
+            ("cheese", 1),
+        ] {
+            assert_eq!(
+                text.matches(&format!("\"model\" \"{model}\"")).count(),
+                n,
+                "{model}"
+            );
+        }
+        for want in [
+            "\"classname\" \"gm_flame\"\n\"origin\" \"292 74 30\"\n\"size\" \"0.8\"",
+            "\"classname\" \"light\"\n\"origin\" \"292 74 48\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
+            " thatch 0 0 0 1 1",
+            " stone_rough 0 0 0 1 1",
+            " wood_dark 0 0 0 1 1",
+            " wood_plank 0 0 0 1 1",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        // The roof's underside and its gables' faces wear the walls' boards (`under_roof`).
+        assert!(text.contains("underside and its ends `wood_dark`, the shelter's boards"));
+        // Nothing of the trial moves with it: the rings' places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge", "gm_creature"] {
             assert!(!text.contains(&format!("\"{class}\"")), "{class}");
         }
     }
@@ -1760,6 +1824,18 @@ mod tests {
             [262.0, 340.0],
         ];
         println!("{}", walk("porter_lodge", &lodge, 2.0));
+        // The masters' shelter (2027-01-02, TB-299): from the rings' side in at its door,
+        // between the weapons and the brazier to the south bench, and back out.
+        let shelter = [
+            [266.0, 230.0],
+            [266.0, 180.0],
+            [266.0, 120.0],
+            [254.0, 76.0],
+            [266.0, 120.0],
+            [266.0, 180.0],
+            [266.0, 230.0],
+        ];
+        println!("{}", walk("masters_shelter", &shelter, 2.0));
     }
 
     /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
@@ -1941,6 +2017,7 @@ mod tests {
             ("cloister", 2.0),
             ("church", 24.0),
             ("porter_lodge", 2.0),
+            ("masters_shelter", 2.0),
         ] {
             let (world, t) = on_land(name);
             let o = glam::Vec3::new(t.offset[0] as f32, t.offset[1] as f32, t.offset[2] as f32);
