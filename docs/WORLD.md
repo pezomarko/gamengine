@@ -5848,7 +5848,8 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   of a speed of 290) then never gets a body past 7 units a second; the walker wishes for
   twice a walk's speed while he is slower than a walk (`people::pace`). Whether the probe or
   the land's trace should change is not this package's (it touches every body's feel on
-  land). Rejected: a walker as a new kind of creature with a mind (his encounter would be a
+  land): it is card TB-335, and whoever mends it takes `people::pace`'s doubled wish out
+  again (a walk's wish is then enough, and the doubled one overshoots a little). Rejected: a walker as a new kind of creature with a mind (his encounter would be a
   fight somebody is told of); the stops on the spawn itself (every post of every test and
   map would change for three people).
 - **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
