@@ -721,8 +721,9 @@ The HUD as before, and:
 - **J** opens the journey's map (4.5.2).
 - **P** opens the people (PARTY.md 8): the party, who asks something, who else is here;
   from it the trade window (which also comes up by itself when the zone opens a trade)
-  and the tavern. Under the squad the HUD shows the party's other members, with the
-  health the wire carries for those who are here.
+  and the tavern. P again puts the page or the tavern away; a trade is left by its own
+  window's buttons, which tell the other side. Under the squad the HUD shows the party's
+  other members, with the health the wire carries for those who are here.
 - Bottom right while nothing else is there, in a frame wide enough for it: where this is
   and the two keys nothing else tells of, each drawn as a key (`Town [Esc] Menu [Enter]
   Chat`). What stands in reach is the prompt lane's (4.7); until 2026-12-24 both were two

@@ -235,6 +235,10 @@ impl People {
         self.page == Page::Trade && self.trade.as_ref().is_some_and(|t| t.id == trade)
     }
 
+    pub fn hears(&self, key: Key) -> bool {
+        key == Key::People && self.page != Page::Trade
+    }
+
     /// The window of a trade the zone said the hub opened.
     pub fn trade(
         hub: &dyn HubApi,
