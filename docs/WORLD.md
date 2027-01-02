@@ -4653,6 +4653,32 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     south bench and out (64 and 20 ticks a second, never held); 44 of 44 drops stand and go
     off. The roof is clip-capped from its eaves, the windows too.
   - Bytes: `masters_shelter.bsp` 60,020 and `.lit` 10,172.
+  - **On the land** (the same day): its name in the pieces' lists, the model's row of
+    `buildings.csv` and its three boxes (walls, roof, the roof's clip) gone. Its pad,
+    `[levels] monastery` `masters_shelter`, is its bounds' rect at 286.3125 m, after the
+    Yard's and the rings' pads: it stands on the bank between them, whose last level rows of
+    nodes are 4 m outside the bounds (the Yard's at y 3516, 285.0 m; the rings' at y 3532,
+    288.0 m), and a pad after them keeps both for any level from 285.33 to 287.0 m (the banks'
+    fill of 1 in 2 and cut of 1 in 1.5 over those 4 m). Its level is the height the bounds'
+    south edge had (the Yard's cut, 9,161.75 units), so the cell of the Yard's north wall
+    moves a quarter unit at its north corners and nothing else of the Yard does. The twelve
+    nodes of the bounds alone move (read from the built land's tiles): the south row a
+    quarter unit, the middle 0.31 to 0.63 m down, the north row 1.16 m down, so the rings'
+    south lip, 3528 to 3532 m (outside the west ring's rail, which begins at 3534.06), is a
+    bank of 1.69 m over 4 m (23 degrees) from the shelter's door up to the rings' level, where
+    it rose 0.52 m. No node outside the bounds, no tree, strewn thing or solid moved; one tile
+    (c11_r13) and `land.gmlm` are written again. The trial's goal (3538 m), the three
+    masters' posts (3545 m, where each also rests on his knee between bouts and after
+    yielding), the Sparring Master's post in the Yard, the rails and the way through the
+    Yard's north gap are as they were. The masters' stores (two barrels by the east wall,
+    inside the bounds) stand on the pad, 7 and 14 units lower than on the bank.
+  - A named place, `masters_shelter` ("Masters' Shelter"), a `gm_area` of the room before the
+    monastery's with the lodge's air.
+  - Rejected: the floor on the rings' level with a step down to the Yard's side (any level
+    over 287.0 m raises the Yard's last row of nodes), the piece moved off the model's place
+    (no need: the pad holds both terraces where it is), a pad before the terraces' (their
+    banks then cut the bounds' south row to 286.31 m and fill the north row to 287.48 m: no
+    level holds the whole rect).
   - Rejected: the rack of the Yard (`rack_long`, 180 units: longer than the room is deep);
     the walls of `wood_plank` (light boards, a new box beside the model's dark ones).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from

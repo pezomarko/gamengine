@@ -100,6 +100,17 @@
 }
 {
 "classname" "gm_area"
+"key" "masters_shelter"
+"origin" "93408 112730 9546"
+"size" "168 104 1280"
+"ambience" "hall"
+"ambience_band" "48"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
