@@ -4653,10 +4653,16 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     the practice weapons (`weapon_stand`) west of the door, a brazier in the south-east corner
     under the east window (a flame of 0.8 and a light of 200), a wall lamp over the weapons
     (160). Every model of it is one the valley places already.
-  - The walk: from the rings' side in at the door, between the weapons and the brazier to the
-    south bench and out (64 and 20 ticks a second, never held); 44 of 44 drops stand and go
-    off. The roof is clip-capped from its eaves, the windows too.
-  - Bytes: `masters_shelter.bsp` 60,020 and `.lit` 10,172.
+  - The tester's cure (the same day): the brazier stood in the door's line and beside the south
+    bench, so a body walking in at the door's middle met its corner and one walking along the
+    bench stepped into its fire. The table stands against the north wall west of the door with
+    a bench before it, the south bench in the south-west, the brazier in the south-east corner
+    47 units from the bench's end, the weapons against the east gable beside it: the door's
+    line (local x 250 to 282) runs clear to the south wall.
+  - The walk: from the rings' side in at the door, down the door's line to the south wall and
+    out (64 and 20 ticks a second, never held); 43 of 43 drops stand and go off. The roof is
+    clip-capped from its eaves, the windows too.
+  - Bytes: `masters_shelter.bsp` 58,596 and `.lit` 10,592.
   - **On the land** (the same day): its name in the pieces' lists, the model's row of
     `buildings.csv` and its three boxes (walls, roof, the roof's clip) gone. Its pad,
     `[levels] monastery` `masters_shelter`, is its bounds' rect at 286.3125 m, after the
