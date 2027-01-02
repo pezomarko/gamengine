@@ -1547,16 +1547,20 @@ mod tests {
         world
     }
 
+    /// Where a commander stood, and for each of his squad where it was while he stood and
+    /// the spot it rests at out of a narrow way ([`walked_after`]).
+    type Walked = (Vec3, Vec<(Vec<Vec3>, Option<Vec3>)>);
+
     /// Three followers, begun behind a commander who walks `route` (turned to each point in
-    /// turn) and then stands facing `faces` for `stands` ticks: where each is then, and where
-    /// each was while he stood.
+    /// turn) and then stands facing `faces` for `stands` ticks: where he stood, and for each
+    /// where it was while he stood and the spot it rests at out of a narrow way, if any.
     fn walked_after(
         world: &BoxWorld,
         route: &[Vec3],
         faces: f32,
         starts: [Vec3; 3],
         stands: u32,
-    ) -> Vec<Vec<Vec3>> {
+    ) -> Walked {
         let rate = TickRate::COMBAT;
         let mut zone = Zone::new(rate, 1, vec![], test_content::pack(rate));
         let build = zone.content.build("blade").unwrap().clone();
@@ -1622,7 +1626,9 @@ mod tests {
             }
         }
         assert_eq!(stood, stands, "he never got to the end of his way");
-        squad.into_iter().map(|s| s.2).collect()
+        let him = zone.player(leader).unwrap().mover.mv.origin;
+        let were = squad.into_iter().map(|(_, m, were)| (were, m.aside));
+        (him, were.collect())
     }
 
     #[test]
@@ -1645,15 +1651,17 @@ mod tests {
             Vec3::new(250.0, 520.0, 24.0),
         ];
         let eye = |p: Vec3| p + Vec3::Z * 24.0;
-        let seen = |p: Vec3| world.trace(Hull::Point, eye(route[3]), eye(p)).fraction >= 1.0;
-        let were = walked_after(&world, &route, 270.0, starts, 64 * 8);
-        for (i, at) in were.iter().enumerate() {
+        let (him, were) = walked_after(&world, &route, 270.0, starts, 64 * 8);
+        let seen = |p: Vec3| world.trace(Hull::Point, eye(him), eye(p)).fraction >= 1.0;
+        for (i, (at, aside)) in were.iter().enumerate() {
             let last = *at.last().unwrap();
-            // In his sight by the door, or where the rule sends one with no place at rest:
-            // out of every narrow way, as near as it can walk to.
+            // In his sight by the door, or at (or by) the spot the rule sends one with no
+            // place at rest to: out of every narrow way, as near as it can walk to.
+            let rests =
+                aside.is_some_and(|a| !shuts_a_way(&world, a) && (a - last).length() < 48.0);
             assert!(
-                (seen(last) || !shuts_a_way(&world, last)) && (last - route[3]).length() < STAY,
-                "follower {i} ended at {last}, not by the door"
+                (seen(last) || rests) && (last - him).length() < STAY,
+                "follower {i} ended at {last} (resting at {aside:?}), not by the door"
             );
             let out = at.iter().find(|p| p.y < -20.0);
             assert!(
@@ -1663,12 +1671,13 @@ mod tests {
         }
         // And out again with him, back to the court: nobody stays behind in the room.
         let back = [
-            route[3],
+            him,
             Vec3::new(176.0, 80.0, 24.0),
             Vec3::new(176.0, 380.0, 24.0),
         ];
-        let starts = [0, 1, 2].map(|i| *were[i].last().unwrap());
-        for (i, at) in walked_after(&world, &back, 90.0, starts, 64 * 6)
+        let starts = [0, 1, 2].map(|i| *were[i].0.last().unwrap());
+        for (i, (at, _)) in walked_after(&world, &back, 90.0, starts, 64 * 6)
+            .1
             .iter()
             .enumerate()
         {
