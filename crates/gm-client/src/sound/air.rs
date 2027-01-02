@@ -288,6 +288,10 @@ struct Lines {
     found: Option<(Vec3, Option<(Vec3, f32)>)>,
 }
 
+/// A listener this much further on than a frame ago (units: 16 m) did not walk there: a
+/// travel, a respawn, a teleport.
+const PUT: f32 = 512.0;
+
 /// A line's loudest point is looked for again once the listener has moved this far (units:
 /// a quarter of a metre).
 const MOVED: f32 = 8.0;
@@ -414,6 +418,8 @@ pub struct Air {
     lines: Vec<Lines>,
     /// The client's clock, seconds: the gust's.
     clock: f64,
+    /// Where the listener was the frame before; `None` when nobody listened.
+    ear: Option<Vec3>,
     /// The world's clock, seconds since 1970 (UTC), told each frame (`run`): a bell's peal
     /// is due at its whole multiples of the bell's period, on every client at once.
     pub(super) wall: f64,
@@ -445,6 +451,7 @@ impl Air {
             things: Vec::new(),
             lines: Vec::new(),
             clock: 0.0,
+            ear: None,
             wall: 0.0,
             holds: [None; SLOTS],
             told: [None; SLOTS],
@@ -613,6 +620,7 @@ impl Air {
         self.lines.clear();
         self.holds = [None; SLOTS];
         self.told = [None; SLOTS];
+        self.ear = None;
         self.free_at = [self.clock + f64::from(super::mixer::STOP_SECS) + 0.05; SLOTS];
     }
 
@@ -672,7 +680,9 @@ impl Air {
         self.things_loops(l, SLOTS - bed);
         self.turned_down();
         self.assign();
-        self.shots(l, dt, free);
+        let was = self.ear.replace(l.pos);
+        let put = was.is_none_or(|was| was.distance(l.pos) > PUT);
+        self.shots(l, dt, free, put);
         let used = self.holds.iter().filter(|h| h.is_some()).count() as u32;
         HEARD.most.fetch_max(used, Ordering::Relaxed);
         if self.clock - self.traced_at >= 0.25 {
@@ -729,6 +739,7 @@ impl Air {
         if self.off {
             return;
         }
+        self.ear = None;
         self.wants.clear();
         self.assign();
     }
@@ -868,7 +879,8 @@ impl Air {
     /// The things' one-shots (AIR.md 6.8, 9.5): cues of the 32 that yield, started only while
     /// eight voices are free and two in a frame at most, after the game's own. A blow held back
     /// by the two a frame comes the next frame; one held back for want of voices is not heard.
-    fn shots(&mut self, l: Listener, dt: f32, free: usize) {
+    /// `put`: the listener was put here this frame, among things already at their work.
+    fn shots(&mut self, l: Listener, dt: f32, free: usize, put: bool) {
         let mut started = 0;
         for i in 0..self.things.len() {
             let t = self.things[i];
@@ -896,7 +908,11 @@ impl Air {
                     pause_s,
                 } => {
                     let Some(next) = t.next else {
-                        let wait = f64::from(self.between((0.2, 1.5)));
+                        // Walked up to, it strikes soon (at its hearing's edge, where it is
+                        // next to nothing); arrived beside, its next bout is anywhere in
+                        // its pause, not at the arrival.
+                        let soon = if put { pause_s.1 } else { 1.5 };
+                        let wait = f64::from(self.between((0.2, soon)));
                         let n = self.blows(blows);
                         self.things[i].next = Some(self.clock + wait);
                         self.things[i].blows = n;

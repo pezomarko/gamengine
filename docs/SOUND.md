@@ -627,6 +627,20 @@ and a bell rings by the world's clock.
   join's screens. Rejected: the bed alone behind the screens (the map's kinds without the
   boxes that hold the body: the air of a hall would begin as wind and step when the body
   came in). The music and the screens' own cues go on in such a frame.
+- **An arrival starts nothing** (2027-01-02, the director: "when I first enter town I hear
+  weird sounds, especially when I travel to town, all sounds play at the same time first, but
+  later then is ok"). Two sounds were begun by the arrival itself, both older than the town's
+  new air (a build of 2026-12-27 has them). The zone puts a body 16 units over the ground, and
+  where that drop lasts the 0.15 s that make a landing (3) the own landing was heard at the
+  listener, full in both ears, 0.2 s in: on 10 of 10 travels to the town (20 Hz) and 3 of 10
+  to the dungeon (64 Hz), two release clients traced; in a browser -24 dB, where the air and
+  the music stood at -45. It is silent now unless it is a fall of 48 units (`Scene::placed`,
+  said where the zone places the body; the body has come down when it has stood for 0.1 s). And
+  the forge began its bout within 1.7 s of all 18 arrivals traced in the town, wherever the
+  body stood: arrived beside (nobody listened the frame before, or more than 16 m off), a
+  forge's next bout is now anywhere in 0.2 to 14 s; walked up to, it strikes soon, as it did.
+  Every loop was at its distance's gain from its first frame, and no thing out of its hearing
+  was begun.
 - **The bed**, once a frame, from the kinds and weights where the listener stands: for each
   bed loop over the kinds `k` that use it with weight `w` and row `[g, p, s]`, its power
   `P = sum w g^2`, its gain `sqrt(P)`, its pitch `exp(sum w g^2 ln p / P)` and its swing

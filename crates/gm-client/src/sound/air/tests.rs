@@ -804,6 +804,63 @@ fn the_fires_of_a_piece_that_comes_later_join_the_maps() {
     assert_eq!(has[had.len()..], [Vec3::new(0.0, 0.0, 32.0)]);
 }
 
+/// The director, 2027-01-02: "all sounds play at the same time first, but later then is ok",
+/// on a travel to the town. Every forge in hearing began its bout 0.2 to 1.5 s after the
+/// arrival, every time. Arrived beside (a travel, a respawn: nobody listened the frame
+/// before, or somewhere far), a forge's next bout is anywhere in its pause; walked up to, it
+/// strikes soon, as it did.
+#[test]
+fn a_forge_does_not_begin_its_bout_because_somebody_arrived() {
+    let at = |x: f32| Listener {
+        pos: Vec3::new(x, 0.0, 0.0),
+        yaw: 0.0,
+    };
+    let forge = Vec3::new(0.0, 160.0, 0.0);
+    let first = |air: &mut Air, x: f32| {
+        (1..60 * 20)
+            .find(|_| {
+                air.frame(1.0 / 60.0, at(x), 32);
+                air.out.iter().any(|c| {
+                    matches!(
+                        c,
+                        Command::AirCue {
+                            cue: Cue::Anvil,
+                            ..
+                        }
+                    )
+                })
+            })
+            .map(|f| f as f32 / 60.0)
+            .expect("it strikes within its longest pause")
+    };
+    let mut air = Air::new(false);
+    let (mut travels, mut respawns, mut walks) = (Vec::new(), Vec::new(), Vec::new());
+    for _ in 0..200 {
+        air.quiet();
+        air.named("town");
+        air.place(&[], &[forge], Vec::new());
+        air.frame_out(0.05);
+        travels.push(first(&mut air, 0.0));
+        air.frame(1.0 / 60.0, at(9_000.0), 32);
+        respawns.push(first(&mut air, 0.0));
+        // Out of hearing (80 m) and in again over its edge, a step a frame.
+        air.frame(1.0 / 60.0, at(2_700.0), 32);
+        air.frame(1.0 / 60.0, at(2_560.0), 32);
+        walks.push(first(&mut air, 2_500.0));
+    }
+    let soon = |t: &[f32]| t.iter().filter(|&&s| s <= 1.6).count();
+    assert_eq!(soon(&walks), 200, "walked up to");
+    // A tenth of 0.2 to 14 s is within 1.6 s.
+    for (how, t) in [("travel", &travels), ("respawn", &respawns)] {
+        assert!(
+            soon(t) <= 40,
+            "{how}: {} of 200 struck at the arrival",
+            soon(t)
+        );
+        assert!(t.iter().any(|&s| s > 10.0), "{how}: anywhere in the pause");
+    }
+}
+
 /// SOUND.md 3.3: the things of a place sound "from where they stand" to the listener, and
 /// while the own body is not in the zone (a join's frames, a travel's) nobody listens. Such
 /// a frame handed the air a listener at the map's origin, and what stands about the origin
