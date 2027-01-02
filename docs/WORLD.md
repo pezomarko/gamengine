@@ -4731,6 +4731,69 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     the cloister (a way's formation shapes the ground it crosses, 60 m out); worn earth for the
     court's road (the precinct's ways are gravel everywhere else; the Yard's street inside the
     Yard is its worn earth, `[yard]`).
+- **Built 2027-01-02 (board card TB-288): the house's own fields in the precinct's north
+  strip.** North of the church and the cloister the precinct was bare grass to the wall (about
+  7 ha; the owner: the zone "feels empty, can we add some crops there"). A field is ground
+  first, painted by rule, with few standing things, drawn only within a reach: a hectare of the
+  real grain strips would be about 675,000 triangles. `[fields]` (params.toml; `fields.rs`,
+  `kinds.rs`, `strewn.rs`):
+  - **Plots**, rectangles of natural ground each wearing its kind: the vineyard on the
+    north-west hill, which faces south-east to the sun at 9 degrees, too steep for plough and
+    cart (`bo_soil`); the grain field north of the cloister, its west part standing
+    (`bo_field`) and its east part reaped (`bo_rough`, the drier grass, for the stubble: on
+    `bo_field` the stooks stood on a green crop); a ploughed field east of the headland way (`bo_soil`); a
+    sown field before the track between the church and the cloister (`bo_field`, the next crop
+    in its rows, seen from the round); the hay meadow north of the church and the lower meadow
+    west of the cloister, mown in swathes 4 m wide every 12 m (`bo_rough`, the drier grass, in
+    the grass kept). A balk of grass a cell wide parts each plot from the ways.
+  - **Cart ways** of packed earth (`bo_yard`, as the court's track; no road's kind, so no
+    way's cost moves), a cell wherever its middle lies within 2.1 m of the line: the headland
+    way from the court's track north to the wall, the cloister's way along the top of its north
+    bank and up to the vineyard's gate, the church's way along the foot of its north bank and
+    down the bank to the north door. The lines lie on the cells' middles (a line on a cell edge
+    drew a way two cells wide).
+  - **Rows by rule** (the vineyards' rule of the terraces made general): lines so many metres
+    apart inside a rectangle, a thing every so many metres along them, or one line with gaps;
+    the model's Y along the line; where a row has a seed, a draw turns each thing and moves it up
+    to a metre. A spot is kept where its cell still wears the plot's kind, off every solid, piece,
+    placed thing, way and tree as the vineyards' are. The grid rules (the meadows' rocks, the
+    haystacks on `bo_field`) leave the plots alone. Single things stand where the table says.
+  - **What stands**: 120 lengths of vine in ten rows 4.5 m apart, the vineyard fenced on its
+    south and east sides with the gate's leaf standing open; the grain field's standing part as
+    200 stands of `grain_stand` (CONTENT.md 14.6t: 232 triangles for 8 by 4 m in four rows, a
+    fifth of the strip's triangles a metre) inside a band of the real `grain_strip` on all four
+    of its edges (42), so that a body that comes up to the grain meets the strip; 86 stooks in
+    the reaped part, a cart at its edge by the headland way, a scarecrow in each of the reaped
+    field and the vineyard (their posts capped, TB-242); twelve haystacks and a second cart in
+    the meadows: 522 things, 136,052 triangles. TB-288's tester on the first form (stands of a
+    mass with a straight side, the strip on two edges only): from 5 to 13 m the stands' east and
+    north edges read as "a raised slab with a straight brown side wall, like a thick plate laid
+    on the ground"; so the strip bands every edge and the stand is rows with the soil between.
+  - **Drawn within 400 m** (`TileData::within_m`, a strewn rock's reach): from the track between
+    the church and the cloister the strip's far corners are 230 to 290 m off, and at 300 m the
+    fields' far corners were cut from the views 175 m over the precinct. Beyond the reach the
+    plots' ground shows the fields.
+  - **The wall**: nothing a body may stand on (the carts, the haystacks) within 40 m of it, the
+    caps' reach (`wall_caps`); the fences' tops (27 units) are under the caps' margin of 32.
+  - A test holds it (`the_house_s_fields_are_worked_land`).
+  - Rejected: the real strip over the whole standing part (about 505,000 triangles for its
+    0.75 ha); a stand as a mass with a ridged top and side walls (a floor seen along it and a
+    plate seen beside it, the tester's words above); planting the strip as dressing rows (no reach: drawn
+    to 2.4 km); a new kind for stubble or a mown meadow (every kind is a row of the client's
+    compiled wear table: a client change).
+- **Built 2027-01-02 (board card TB-289): a field each side of the path outside the gate.** A
+  newcomer leaves the monastery by the abbey path through its meadow (K06) between the avenue's
+  oaks. By the same `[fields]` rule, two plots on natural ground: east of the avenue the gate's
+  field, standing grain (48 stands of `grain_stand` inside a band of 20 real strips on all four
+  of its edges: the path, the forecourt and the cart track pass beside it) and south of it a
+  ploughed field, a way of packed earth to it
+  from the path between two of the avenue's trees; west of the avenue, between it and the grove,
+  a reaped field, its stubble `bo_rough`, with 18 stooks. Nothing of the wood is cut: the plots lie in the meadow's open
+  ground, 17 m and more off the avenue's trees, and no tree moves (the land's tree counts are
+  the same). The kept views: from the cart track (V37) the wall and the gate stand over the
+  reaped field's stooks, which are 1 m high; from the shrine on the abbey path (V26) the fields
+  lie beyond the rise. No haystack or cart outside the wall: each would stand over a body's eye
+  on the first walk's lines of sight.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
