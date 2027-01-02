@@ -453,6 +453,7 @@ impl Director {
                 p.health = p.max_health();
             }
             let slot = self.creature_ids[&id];
+            self.creatures[slot].mind.spars = true;
             let def = self.creatures[slot].def as usize;
             let refuses = match pupil {
                 Some(_) => Vec::new(),
