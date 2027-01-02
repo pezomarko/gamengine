@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Land editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #1d1f22; --panel: #26292e; --line: #3a3e45; --text: #e6e6e6; --dim: #9aa0a8; --accent: #e0b04a; --ok: #7bc96f; --bad: #e06c6c; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+  #app { display: grid; grid-template-columns: 1fr 360px; grid-template-rows: 40px 1fr; height: 100%; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; margin: 0 12px 0 0; font-weight: 600; }
+  header .gap { flex: 1; }
+  button { background: #33373e; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #111; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #map { position: relative; overflow: hidden; background: #111; }
+  canvas { display: block; position: absolute; left: 0; top: 0; }
+  #where { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; pointer-events: none; }
+  #hint { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,0.6); padding: 3px 8px; border-radius: 4px; pointer-events: none; color: var(--accent); display: none; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; }
+  section { padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  section h2 { font-size: 12px; margin: 0 0 6px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  table.cells { width: 100%; border-collapse: collapse; }
+  table.cells td { padding: 1px 4px; vertical-align: top; border-bottom: 1px solid #2f3338; word-break: break-word; }
+  table.cells td:first-child { color: var(--dim); white-space: nowrap; width: 30%; }
+  #log { font-family: ui-monospace, monospace; font-size: 11px; white-space: pre-wrap; max-height: 220px; overflow: auto; background: #1a1c1f; padding: 6px; border-radius: 4px; }
+  .fault { color: var(--bad); cursor: pointer; }
+  .fault:hover { text-decoration: underline; }
+  .layers label { display: inline-block; margin: 0 8px 4px 0; white-space: nowrap; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .muted { color: var(--dim); }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  #status { font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Land editor</h1>
+    <span id="zone" class="muted"></span>
+    <span class="gap"></span>
+    <button id="bBuild" title="Build the whole land from the tables (about 12 s)">Build</button>
+    <button id="bCheck" title="Run the land's check on the built land (about two minutes)">Check</button>
+    <button id="bSpot" title="Then click on the plan where the character should stand">Play here</button>
+    <button id="bPlay" title="The stack on the built land, the character at the spot, the client">Play</button>
+    <button id="bClose" title="Close the client the editor opened">Close client</button>
+    <button id="bStop" title="Stop the stack on the editor's slot">Stop stack</button>
+    <button id="bReload" title="Read the tables and the built land again">Reload</button>
+  </header>
+  <div id="map">
+    <canvas id="cv"></canvas>
+    <div id="hint"></div>
+    <div id="where"></div>
+  </div>
+  <aside>
+    <section id="status"></section>
+    <section>
+      <h2>Picked</h2>
+      <div id="picked" class="muted">Click a thing on the plan. Drag to pan, wheel to zoom.</div>
+    </section>
+    <section>
+      <h2>Layers</h2>
+      <div id="layers" class="layers"></div>
+    </section>
+    <section>
+      <h2>Faults</h2>
+      <div id="faults" class="muted">None listed. Press Check.</div>
+    </section>
+    <section>
+      <h2>Job</h2>
+      <div id="jobname" class="muted">Nothing runs.</div>
+      <div id="log"></div>
+    </section>
+  </aside>
+</div>
+<script>
+'use strict';
+const U = 32; // units a metre
+const token = new URLSearchParams(location.search).get('token') || '';
+const api = (path, opts) => fetch(path + (path.includes('?') ? '&' : '?') + 'token=' + token,
+  Object.assign({ headers: { 'X-Token': token } }, opts || {})).then(r => r.json());
+const post = (path, body) => api(path, { method: 'POST', body: body ? JSON.stringify(body) : '' });
+
+const KINDS = {
+  scenery: '#f0c040', building: '#ff8c42', person: '#ff5fa2', spawn: '#6fd3ff', prop: '#c9a0ff',
+  sign: '#b8e986', goal: '#ffffff', area: '#59c3c3', light: '#ffd27f', box: '#9aa0a8',
+  clearing: '#7bc96f', hill: '#c8b08a', 'giant tree': '#3fa34d', 'fixed point': '#dddddd',
+  place: '#cccccc', landmark: '#ffffff', house: '#ff8c42', row: '#888888',
+};
+const POINT_KINDS = new Set(['scenery', 'building', 'person', 'spawn', 'prop', 'sign', 'goal', 'light', 'hill', 'giant tree', 'fixed point', 'place', 'landmark', 'house', 'row']);
+
+const S = {
+  data: null,
+  view: { cx: 0, cy: 0, ppu: 1 / 64 }, // centre in units; pixels a unit
+  images: new Map(), // key -> {img, x0, y0, x1, y1, ready}
+  layers: {},
+  selected: null,
+  near: null,
+  spotMode: false,
+  spot: null,
+  faults: [],
+  drag: null,
+  job: null,
+};
+
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const mapEl = document.getElementById('map');
+
+function resize() {
+  const r = mapEl.getBoundingClientRect();
+  cv.width = Math.max(1, Math.floor(r.width * devicePixelRatio));
+  cv.height = Math.max(1, Math.floor(r.height * devicePixelRatio));
+  cv.style.width = r.width + 'px';
+  cv.style.height = r.height + 'px';
+  draw();
+}
+window.addEventListener('resize', resize);
+
+// World (units) to screen (CSS pixels) and back. y up in the world, down on the screen.
+function toScreen(x, y) {
+  const w = cv.width / devicePixelRatio, h = cv.height / devicePixelRatio;
+  return [w / 2 + (x - S.view.cx) * S.view.ppu, h / 2 - (y - S.view.cy) * S.view.ppu];
+}
+function toWorld(px, py) {
+  const w = cv.width / devicePixelRatio, h = cv.height / devicePixelRatio;
+  return [S.view.cx + (px - w / 2) / S.view.ppu, S.view.cy - (py - h / 2) / S.view.ppu];
+}
+
+// The plan's pictures: the zone whole at 2 m a pixel, and finer windows of tiles under the
+// screen when zoomed in (0.5 and 0.25 m a pixel), each drawn once by the server and kept.
+function pictureKey(c0, c1, r0, r1, scale) { return `${c0},${c1},${r0},${r1},${scale}`; }
+function wantPicture(c0, c1, r0, r1, scale) {
+  const key = pictureKey(c0, c1, r0, r1, scale);
+  if (S.images.has(key)) return S.images.get(key);
+  const side = S.data.land.side;
+  const e = { img: new Image(), x0: c0 * side, y0: r0 * side, x1: (c1 + 1) * side, y1: (r1 + 1) * side, ready: false, failed: false, scale };
+  e.img.onload = () => { e.ready = true; draw(); };
+  e.img.onerror = () => { e.failed = true; };
+  e.img.src = `/plan.png?c0=${c0}&c1=${c1}&r0=${r0}&r1=${r1}&scale=${scale}&token=${token}`;
+  S.images.set(key, e);
+  return e;
+}
+function visiblePictures() {
+  const L = S.data.land;
+  if (!L) return [];
+  const out = [];
+  const [c0, c1, r0, r1] = L.tiles;
+  out.push(wantPicture(c0, c1, r0, r1, 2));
+  // Finer windows under the screen, two tiles by two on an even grid (so that a pan keeps
+  // most of what is drawn): at 0.5 m a pixel once the zone's picture is stretched past 1.5
+  // times, at 0.25 m once that one is. Each window is drawn once by the server (about 2.5 s)
+  // and kept; the page keeps it too.
+  const imgPpu = s => 1 / (U * s);
+  const w = cv.width / devicePixelRatio, h = cv.height / devicePixelRatio;
+  const [wx0, wy1] = toWorld(0, 0), [wx1, wy0] = toWorld(w, h);
+  const side = L.side;
+  for (const scale of [0.5, 0.25]) {
+    if (S.view.ppu <= imgPpu(scale === 0.5 ? 2 : 0.5) * 1.5) continue;
+    const tc0 = Math.max(c0, Math.floor(wx0 / side)), tc1 = Math.min(c1, Math.floor(wx1 / side));
+    const tr0 = Math.max(r0, Math.floor(wy0 / side)), tr1 = Math.min(r1, Math.floor(wy1 / side));
+    if ((tc1 - tc0 + 1) * (tr1 - tr0 + 1) > 16) continue; // too far out for this level
+    const even = v => Math.floor(v / 2) * 2;
+    for (let c = even(tc0); c <= tc1; c += 2) for (let r = even(tr0); r <= tr1; r += 2) {
+      out.push(wantPicture(Math.max(c, c0), Math.min(c + 1, c1), Math.max(r, r0), Math.min(r + 1, r1), scale));
+    }
+  }
+  return out;
+}
+
+function layerOn(kind) { return S.layers[kind] !== false; }
+
+function draw() {
+  if (!S.data) return;
+  const dpr = devicePixelRatio;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = cv.width / dpr, h = cv.height / dpr;
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0, 0, w, h);
+  const L = S.data.land;
+  if (L) {
+    ctx.imageSmoothingEnabled = S.view.ppu < 1 / 32;
+    for (const e of visiblePictures()) {
+      if (!e.ready) continue;
+      const [sx0, sy0] = toScreen(e.x0, e.y1), [sx1, sy1] = toScreen(e.x1, e.y0);
+      if (sx1 < 0 || sy1 < 0 || sx0 > w || sy0 > h) continue;
+      ctx.drawImage(e.img, sx0, sy0, sx1 - sx0, sy1 - sy0);
+    }
+    // Zones' lines and the pieces' bounds.
+    ctx.lineWidth = 1.5;
+    for (const z of L.zones) {
+      ctx.strokeStyle = z.key === S.data.zone ? 'rgba(224,176,74,0.9)' : 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      z.outline.forEach((p, i) => { const [sx, sy] = toScreen(p[0], p[1]); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      ctx.closePath(); ctx.stroke();
+    }
+    if (layerOn('piece')) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1;
+      for (const p of L.pieces) {
+        const [sx0, sy0] = toScreen(p.offset[0] + p.mins[0], p.offset[1] + p.maxs[1]);
+        const [sx1, sy1] = toScreen(p.offset[0] + p.maxs[0], p.offset[1] + p.mins[1]);
+        ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0);
+        if (S.view.ppu > 0.03) label(p.name, sx0 + 3, sy0 + 12, 'rgba(255,255,255,0.8)');
+      }
+    }
+  } else {
+    ctx.fillStyle = '#aaa'; ctx.font = '16px system-ui';
+    ctx.fillText('No built land yet: press Build. The tables are drawn as points meanwhile.', 20, 40);
+  }
+  // The tables' things.
+  const things = S.data.things;
+  const r = S.view.ppu > 0.15 ? 5 : S.view.ppu > 0.04 ? 4 : 3;
+  for (const t of things) {
+    if (!layerOn(t.kind)) continue;
+    const col = KINDS[t.kind] || '#fff';
+    if (t.shape.type === 'rect') {
+      const [sx0, sy0] = toScreen(t.shape.x0, t.shape.y1), [sx1, sy1] = toScreen(t.shape.x1, t.shape.y0);
+      if (sx1 < -10 || sy1 < -10 || sx0 > w + 10 || sy0 > h + 10) continue;
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+      ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.setLineDash([]);
+      if (S.view.ppu > 0.02) label(t.name, sx0 + 3, sy1 - 3, col);
+    } else if (t.shape.type === 'poly') {
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      t.shape.points.forEach((p, i) => { const [sx, sy] = toScreen(p[0], p[1]); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+      ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+      if (S.view.ppu > 0.01) { const [sx, sy] = toScreen(t.x, t.y); label(t.name, sx, sy, col); }
+    } else if (t.shape.type === 'box') {
+      if (S.view.ppu < 0.02) continue;
+      const [sx, sy] = toScreen(t.x, t.y);
+      if (sx < -200 || sy < -200 || sx > w + 200 || sy > h + 200) continue;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(-t.yaw * Math.PI / 180);
+      ctx.strokeStyle = col; ctx.lineWidth = 1;
+      ctx.strokeRect(-t.shape.len / 2 * S.view.ppu, -t.shape.wid / 2 * S.view.ppu, t.shape.len * S.view.ppu, t.shape.wid * S.view.ppu);
+      ctx.restore();
+    } else {
+      const [sx, sy] = toScreen(t.x, t.y);
+      if (sx < -10 || sy < -10 || sx > w + 10 || sy > h + 10) continue;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1; ctx.stroke();
+      if (t.yaw !== undefined && S.view.ppu > 0.1) {
+        const a = t.yaw * Math.PI / 180;
+        ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * 14, sy - Math.sin(a) * 14); ctx.stroke();
+      }
+      if (S.view.ppu > 0.25 || (S.view.ppu > 0.1 && (t.kind === 'person' || t.kind === 'building'))) label(t.name || t.model, sx + 7, sy + 4, col);
+    }
+  }
+  // Faults, the spot, the picked thing.
+  for (const f of S.faults) if (f.at) {
+    const [sx, sy] = toScreen(f.at[0], f.at[1]);
+    ctx.strokeStyle = '#e06c6c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx - 8, sy - 8); ctx.lineTo(sx + 8, sy + 8); ctx.moveTo(sx + 8, sy - 8); ctx.lineTo(sx - 8, sy + 8); ctx.stroke();
+  }
+  if (S.spot) {
+    const [sx, sy] = toScreen(S.spot[0], S.spot[1]);
+    ctx.strokeStyle = '#7bc96f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, 9, 0, 7); ctx.stroke();
+    const a = S.spot[3] * Math.PI / 180;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * 18, sy - Math.sin(a) * 18); ctx.stroke();
+    label('Play here', sx + 12, sy - 8, '#7bc96f');
+  }
+  if (S.near) {
+    const [sx, sy] = toScreen(S.near.x, S.near.y);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(sx, sy, 8, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (S.selected) {
+    const t = S.selected;
+    const [sx, sy] = toScreen(t.x, t.y);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, r + 5, 0, 7); ctx.stroke();
+  }
+}
+function label(text, x, y, col) {
+  ctx.font = '11px system-ui'; ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  const wdt = ctx.measureText(text).width;
+  ctx.fillRect(x - 2, y - 10, wdt + 4, 13);
+  ctx.fillStyle = col; ctx.fillText(text, x, y);
+}
+
+// Picking: the nearest point within 12 px; else the smallest box, area or outline that holds
+// the point; else the built land's nearest instance (a thing made by a rule, not a row).
+function pick(px, py) {
+  const [wx, wy] = toWorld(px, py);
+  let best = null, bestD = 12;
+  for (const t of S.data.things) {
+    if (!layerOn(t.kind) || !POINT_KINDS.has(t.kind)) continue;
+    const [sx, sy] = toScreen(t.x, t.y);
+    const d = Math.hypot(sx - px, sy - py);
+    if (d < bestD) { bestD = d; best = t; }
+  }
+  if (best) return best;
+  let bestA = Infinity;
+  for (const t of S.data.things) {
+    if (!layerOn(t.kind)) continue;
+    let inside = false, area = Infinity;
+    if (t.shape.type === 'rect') {
+      inside = wx >= t.shape.x0 && wx <= t.shape.x1 && wy >= t.shape.y0 && wy <= t.shape.y1;
+      area = (t.shape.x1 - t.shape.x0) * (t.shape.y1 - t.shape.y0);
+    } else if (t.shape.type === 'box') {
+      const a = -t.yaw * Math.PI / 180, dx = wx - t.x, dy = wy - t.y;
+      const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+      inside = Math.abs(lx) <= t.shape.len / 2 + 4 && Math.abs(ly) <= t.shape.wid / 2 + 4;
+      area = t.shape.len * t.shape.wid;
+    } else if (t.shape.type === 'poly') {
+      inside = inPoly(t.shape.points, wx, wy);
+      area = polyArea(t.shape.points);
+    }
+    if (inside && area < bestA) { bestA = area; best = t; }
+  }
+  return best;
+}
+function inPoly(p, x, y) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
+  }
+  return c;
+}
+function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
+
+const m = v => (v / U).toFixed(2);
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+async function showPicked(t, wx, wy) {
+  const el = document.getElementById('picked');
+  S.near = null;
+  if (t) {
+    S.selected = t;
+    const rows = t.cells.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+    el.innerHTML = `<div><b>${esc(t.name || t.model || t.kind)}</b> <span class="muted">${esc(t.kind)}</span></div>
+      <div class="muted">${esc(t.file)} line ${t.line}${t.editable ? '' : ' (shown, not changed by the editor)'}</div>
+      <div>at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}${t.z ? ', ' + t.z.toFixed(0) : ''} u = ${m(t.x)}, ${m(t.y)} m; yaw ${t.yaw}; scale ${t.scale}</div>
+      <table class="cells">${rows}</table>`;
+    draw();
+    return;
+  }
+  S.selected = null;
+  el.innerHTML = `<span class="muted">No row here. Asking the built land…</span>`;
+  draw();
+  if (!S.data.land) { el.innerHTML = '<span class="muted">No row here, and no built land to ask.</span>'; return; }
+  const n = await api(`/api/near?x=${wx}&y=${wy}&within=${Math.max(64, 14 / S.view.ppu)}`);
+  const g = n.ground || {};
+  const ground = g.height == null ? 'no ground (a hole or off the land)' : `ground ${(g.height / U).toFixed(2)} m, ${esc(g.kind || '?')}${g.zone ? ', ' + esc(g.zone) : ''}`;
+  if (n.model) {
+    S.near = n;
+    const rules = n.rules && n.rules.length ? n.rules.map(esc).join('<br>') : 'a rule the editor cannot name (the generator\'s code)';
+    el.innerHTML = `<div><b>${esc(n.model)}</b> <span class="muted">made by a rule, not a row</span></div>
+      <div>at ${n.x.toFixed(0)}, ${n.y.toFixed(0)}, ${n.z.toFixed(0)} u (${m(n.x)}, ${m(n.y)} m), ${(n.distance / U).toFixed(1)} m from the click; yaw ${n.yaw.toFixed(1)}, scale ${n.scale}</div>
+      <div class="muted">${rules}</div><div>${ground}</div>`;
+  } else {
+    el.innerHTML = `<div class="muted">Nothing placed within reach of the click.</div><div>${ground}</div>`;
+  }
+  draw();
+}
+
+// Mouse: drag pans, wheel zooms about the pointer, a click picks (or sets the spot).
+cv.addEventListener('mousedown', e => { S.drag = { x: e.clientX, y: e.clientY, cx: S.view.cx, cy: S.view.cy, moved: false }; });
+window.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  if (S.drag) {
+    const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y;
+    if (Math.hypot(dx, dy) > 3) S.drag.moved = true;
+    S.view.cx = S.drag.cx - dx / S.view.ppu; S.view.cy = S.drag.cy + dy / S.view.ppu;
+    draw();
+  }
+  const [wx, wy] = toWorld(px, py);
+  document.getElementById('where').textContent = `${wx.toFixed(0)}, ${wy.toFixed(0)} u   ${m(wx)}, ${m(wy)} m   ${(S.view.ppu * U).toFixed(2)} px/m`;
+});
+window.addEventListener('mouseup', e => {
+  if (!S.drag) return;
+  const moved = S.drag.moved; S.drag = null;
+  if (moved) { writeHash(); return; }
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  if (px < 0 || py < 0 || px > r.width || py > r.height) return;
+  const [wx, wy] = toWorld(px, py);
+  if (S.spotMode) { setSpot(wx, wy); return; }
+  showPicked(pick(px, py), wx, wy);
+});
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  const [wx, wy] = toWorld(px, py);
+  const f = Math.exp(-e.deltaY * 0.0015);
+  S.view.ppu = Math.min(4, Math.max(1 / 512, S.view.ppu * f));
+  const [nx, ny] = toWorld(px, py);
+  S.view.cx += wx - nx; S.view.cy += wy - ny;
+  draw(); writeHash();
+}, { passive: false });
+
+async function setSpot(wx, wy) {
+  S.spotMode = false; document.getElementById('bSpot').classList.remove('on'); document.getElementById('hint').style.display = 'none';
+  const yaw = S.spot ? S.spot[3] : 0;
+  const r = await post('/api/spot', { x: wx, y: wy, yaw });
+  if (r.error) { alert(r.error); return; }
+  S.spot = r.spot; draw(); status();
+}
+
+// The view in the URL's hash, so that a place can be come back to and shown to others:
+// #x=..&y=..&ppu=..&pick=X,Y
+function writeHash() {
+  history.replaceState(null, '', `#x=${S.view.cx.toFixed(0)}&y=${S.view.cy.toFixed(0)}&ppu=${S.view.ppu.toPrecision(3)}`);
+}
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('x')) S.view.cx = +h.get('x');
+  if (h.get('y')) S.view.cy = +h.get('y');
+  if (h.get('ppu')) S.view.ppu = +h.get('ppu');
+  return h;
+}
+
+function layersUi() {
+  const kinds = [...new Set(S.data.things.map(t => t.kind))].sort();
+  kinds.push('piece');
+  const el = document.getElementById('layers');
+  el.innerHTML = kinds.map(k => `<label><input type="checkbox" data-k="${esc(k)}" ${layerOn(k) ? 'checked' : ''}><span class="sw" style="background:${KINDS[k] || '#fff'}"></span>${esc(k)}</label>`).join('');
+  el.querySelectorAll('input').forEach(i => i.addEventListener('change', () => { S.layers[i.dataset.k] = i.checked; draw(); }));
+}
+
+function status() {
+  const d = S.data, p = S.job ? S.job.play : d.play;
+  const L = d.land;
+  document.getElementById('zone').textContent = `${d.zone} · ${d.inputs} · slot ${d.slot}`;
+  document.getElementById('status').innerHTML =
+    `<div>Land: ${L ? `<span class="ok">built</span> ${esc(L.hash)}, ${L.instances} instances` : '<span class="bad">not built</span>'}</div>
+     <div>Stack on slot ${p.slot}: ${p.stack ? '<span class="ok">up</span>' : 'down'}; character: ${p.character ? esc(p.character) : '<span class="muted">none yet (made in the client)</span>'}; client: ${p.client ? '<span class="ok">open</span>' : 'closed'}${p.sound ? '' : ' (muted)'}</div>
+     <div>Spot: ${S.spot ? `${S.spot[0].toFixed(0)}, ${S.spot[1].toFixed(0)}, ${S.spot[2].toFixed(0)} u, yaw ${S.spot[3]}` : '<span class="muted">none (Play here, then click)</span>'}</div>`;
+}
+
+function showJob(j) {
+  const name = document.getElementById('jobname'), log = document.getElementById('log');
+  if (!j) { name.textContent = 'Nothing runs.'; log.textContent = ''; return; }
+  name.innerHTML = `${esc(j.name)}: ${j.exit == null ? 'running…' : j.exit === 0 ? `<span class="ok">done</span> in ${j.seconds.toFixed(1)} s` : `<span class="bad">failed (exit ${j.exit})</span> after ${j.seconds.toFixed(1)} s`}`;
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  log.textContent = j.log;
+  if (atBottom) log.scrollTop = log.scrollHeight;
+  if (j.name === 'Check') faultsFrom(j.log);
+  for (const b of ['bBuild', 'bCheck', 'bPlay', 'bStop']) document.getElementById(b).disabled = j.exit == null;
+}
+// A fault's place, when its line carries one: "(X, Y m)" or "at (X, Y) u" or "at X Y".
+function faultsFrom(log) {
+  const out = [];
+  for (const line of log.split('\n')) {
+    if (!line.startsWith('FAULT')) continue;
+    let at = null, mm;
+    if ((mm = /\((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?) m\)/.exec(line))) at = [+mm[1] * U, +mm[2] * U];
+    else if ((mm = /\((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\) u/.exec(line))) at = [+mm[1], +mm[2]];
+    else if ((mm = / at (-?\d{4,}) (-?\d{4,})/.exec(line))) at = [+mm[1], +mm[2]];
+    out.push({ text: line, at });
+  }
+  S.faults = out;
+  const el = document.getElementById('faults');
+  el.innerHTML = out.length ? out.map((f, i) => `<div class="fault" data-i="${i}">${esc(f.text)}</div>`).join('') : '<span class="ok">The check found no fault.</span>';
+  el.querySelectorAll('.fault').forEach(d => d.addEventListener('click', () => { const f = out[+d.dataset.i]; if (f.at) { S.view.cx = f.at[0]; S.view.cy = f.at[1]; S.view.ppu = Math.max(S.view.ppu, 0.2); draw(); writeHash(); } }));
+  draw();
+}
+
+let polling = null;
+async function pollJob() {
+  const r = await api('/api/job');
+  S.job = r; showJob(r.job); status();
+  if (r.job && r.job.exit == null) { polling = setTimeout(pollJob, 1000); }
+  else { polling = null; if (r.job && r.job.name === 'Build' && r.job.exit === 0) load(true); }
+}
+async function run(path, body) {
+  const r = await post(path, body);
+  if (r.error) { alert(r.error); return; }
+  if (!polling) pollJob();
+}
+
+document.getElementById('bBuild').onclick = () => run('/api/build');
+document.getElementById('bCheck').onclick = () => run('/api/check');
+document.getElementById('bPlay').onclick = () => run('/api/play');
+document.getElementById('bStop').onclick = () => run('/api/play/stop');
+document.getElementById('bClose').onclick = async () => { await post('/api/play/close'); const r = await api('/api/job'); S.job = r; status(); };
+document.getElementById('bReload').onclick = async () => { await post('/api/reload'); load(true); };
+document.getElementById('bSpot').onclick = () => {
+  S.spotMode = !S.spotMode;
+  document.getElementById('bSpot').classList.toggle('on', S.spotMode);
+  const hint = document.getElementById('hint');
+  hint.style.display = S.spotMode ? 'block' : 'none';
+  hint.textContent = 'Click on the plan where the character should stand.';
+};
+
+async function load(keepView) {
+  const d = await api('/api/state');
+  if (d.error) { document.getElementById('picked').textContent = d.error; return; }
+  S.data = d; S.spot = d.spot; S.images.clear();
+  if (!keepView) {
+    const h = readHash();
+    if (!h.get('x')) {
+      if (d.land) {
+        const b = d.land.bounds;
+        S.view.cx = (b[0] + b[2]) / 2; S.view.cy = (b[1] + b[3]) / 2;
+        const w = cv.width / devicePixelRatio, hh = cv.height / devicePixelRatio;
+        S.view.ppu = Math.min(w / (b[2] - b[0]), hh / (b[3] - b[1])) * 0.95;
+      } else if (d.things.length) {
+        const xs = d.things.map(t => t.x), ys = d.things.map(t => t.y);
+        S.view.cx = (Math.min(...xs) + Math.max(...xs)) / 2; S.view.cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        S.view.ppu = 1 / 64;
+      }
+    }
+    if (h.get('pick')) {
+      const [x, y] = h.get('pick').split(',').map(Number);
+      const [px, py] = toScreen(x, y);
+      setTimeout(() => showPicked(pick(px, py), x, y), 50);
+    }
+  }
+  layersUi(); status(); showJob(d.job); draw();
+  if (d.job && d.job.exit == null && !polling) pollJob();
+}
+resize();
+load(false);
+</script>
+</body>
+</html>

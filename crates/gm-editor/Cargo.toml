@@ -1,0 +1,16 @@
+[package]
+name = "gm-editor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "GPL-3.0-or-later"
+description = "gamengine land editor: a zone's tables changed by hand in a browser page on this machine, built and played (docs/EDITOR.md)."
+
+[dependencies]
+anyhow = { workspace = true }
+# The built land: its zones, pieces, places, instances and the ground under a point.
+gm-land = { workspace = true }
+# The places' entity text, read as a map's is.
+gm-bsp = { workspace = true }
+serde_json = { workspace = true }

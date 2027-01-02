@@ -1538,6 +1538,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gm-editor"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "gm-bsp",
+ "gm-land",
+ "serde_json",
+]
+
+[[package]]
 name = "gm-hub"
 version = "0.1.0"
 dependencies = [
