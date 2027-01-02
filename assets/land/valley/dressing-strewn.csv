@@ -8,12 +8,15 @@ fields meadow,haystack,9
 fields reaped,cart,1
 fields reaped,scarecrow,1
 fields reaped,sheaf,86
+fields the gate's field,grain_stand,48
+fields the gate's field,grain_strip,20
+fields the gate's reaped field,sheaf,18
 fields vineyard,fence,58
 fields vineyard,scarecrow,1
 fields vineyard,vine_row,120
 haystacks_fields,haystack,11
-rocks_meadows,rock_b,104
-rocks_meadows,rock_small,227
+rocks_meadows,rock_b,102
+rocks_meadows,rock_small,226
 rocks_slopes,boulder,50
 rocks_slopes,crag,16
 rocks_slopes,rock_b,72

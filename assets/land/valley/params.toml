@@ -245,9 +245,13 @@ way_half_m = 2.1                              # as the court's track: the line o
 ways = [
   { key = "the headland way", line_m = [[3114, 3597], [3114, 3788]], why = "from the court's track between the church and the cloister north between the grain and the ploughed field to 6 m short of the north wall" },
   { key = "the cloister's way to the fields", line_m = [[3114, 3670], [2952, 3670], [2943, 3700], [2921, 3733]], why = "along the top of the cloister's north bank and the grain field's south edge, then up the hill's foot to the vineyard's gate" },
+  { key = "the way to the gate's field", line_m = [[2898, 3282], [2930, 3282]], why = "TB-289: outside the gate, from the abbey path between two of its avenue's oaks to the gate's field" },
   { key = "the church's way to the fields", line_m = [[3114, 3646], [3262, 3646], [3266, 3624]], why = "along the foot of the church's north bank by the meadow and down the bank to the pad at the north door (3266, 3614)" },
 ]
 plots = [
+  { key = "the gate's field", rect_m = [2934, 3260, 2987, 3297], kind = "bo_field", why = "TB-289: outside the gate east of the abbey path and its avenue (17 m and more off its oaks), in the abbey meadow (K06): standing grain, the real strip on every edge (the forecourt and the cart track pass its north side)" },
+  { key = "the gate's ploughed field", rect_m = [2934, 3212, 3010, 3252], kind = "bo_soil", why = "TB-289: south of it, turned" },
+  { key = "the gate's reaped field", rect_m = [2834, 3256, 2870, 3300], kind = "bo_rough", why = "TB-289: west of the abbey path between its avenue and the grove: reaped, its stooks standing" },
   { key = "vineyard", rect_m = [2857, 3733, 2930, 3793], kind = "bo_soil", why = "the north-west hill, facing south-east to the sun, 9 deg (305 to 317 m): too steep for the plough and the cart" },
   { key = "grain", rect_m = [2956, 3677, 3027, 3786], kind = "bo_field", why = "north of the cloister, 1 in 15 up to the north: the grain standing" },
   { key = "reaped", rect_m = [3027, 3677, 3106, 3786], kind = "bo_rough", why = "its east part, reaped: the stubble the drier grass of bo_rough (TB-288's tester: on bo_field the stooks stood on a green crop)" },
@@ -257,6 +261,12 @@ plots = [
   { key = "lower meadow", rect_m = [2858, 3606, 2946, 3726], kind = "bo_grass", swathes = { rect_m = [2858, 3640, 2946, 3726], along = "y", every_m = 12.0, width_m = 4.0, kind = "bo_rough" }, why = "west of the cloister, below the vineyard's hill: mown in swathes down to it, three stacks" },
 ]
 rows = [
+  { plot = "the gate's field", model = "grain_strip", rect_m = [2934, 3260, 2936, 3296], along = "y", across_m = 2.0, along_m = 8.0, why = "the real strip on every edge: the side that faces the path" },
+  { plot = "the gate's field", model = "grain_strip", rect_m = [2984, 3260, 2986, 3296], along = "y", across_m = 2.0, along_m = 8.0 },
+  { plot = "the gate's field", model = "grain_strip", rect_m = [2936, 3294, 2984, 3296], along = "x", across_m = 2.0, along_m = 8.0 },
+  { plot = "the gate's field", model = "grain_strip", rect_m = [2936, 3260, 2984, 3262], along = "x", across_m = 2.0, along_m = 8.0 },
+  { plot = "the gate's field", model = "grain_stand", rect_m = [2936, 3262, 2984, 3294], along = "x", across_m = 4.0, along_m = 8.0 },
+  { plot = "the gate's reaped field", model = "sheaf", rect_m = [2836, 3258, 2868, 3298], along = "y", across_m = 8.0, along_m = 8.0, stagger = true, seed = 0x53484542, jitter_m = 1.0 },
   { plot = "vineyard", model = "vine_row", rect_m = [2860, 3741, 2916, 3786], along = "x", across_m = 4.5, along_m = 4.5, why = "ten rows along the hill's foot, as the terraces' (4 m of row every 4.5 m)" },
   { plot = "vineyard", model = "fence", line_m = [[2857.5, 3735], [2928, 3735]], along_m = 2.05, gaps_m = [[2921, 3735, 4]], why = "its south side, the gate where the way comes up; 2.05 m a length: at 2.0 the check's 6 units met the next length's end" },
   { plot = "vineyard", model = "fence", line_m = [[2927, 3736], [2927, 3793]], along_m = 2.05, why = "its east side, up to 1.4 m short of the north wall" },

@@ -2641,6 +2641,10 @@ fn the_house_s_fields_are_worked_land() {
             "bo_grass",
             "the balk between the grain and the headland way",
         ),
+        (2970.0, 3278.0, "bo_field", "the gate's field"),
+        (2970.0, 3230.0, "bo_soil", "the gate's ploughed field"),
+        (2850.0, 3278.0, "bo_rough", "the gate's reaped field"),
+        (2914.0, 3282.0, "bo_yard", "the way to the gate's field"),
     ] {
         assert_eq!(kind_at(b, x, y), want, "{what} at ({x}, {y})");
     }
@@ -2695,6 +2699,9 @@ fn the_house_s_fields_are_worked_land() {
         ("reaped", "cart", 1),
         ("meadow", "haystack", 9),
         ("lower meadow", "haystack", 3),
+        ("the gate's field", "grain_stand", 40),
+        ("the gate's field", "grain_strip", 18),
+        ("the gate's reaped field", "sheaf", 15),
     ] {
         let n = by
             .get(&(plot.to_string(), model.to_string()))

@@ -4756,6 +4756,19 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     plate seen beside it, the tester's words above); planting the strip as dressing rows (no reach: drawn
     to 2.4 km); a new kind for stubble or a mown meadow (every kind is a row of the client's
     compiled wear table: a client change).
+- **Built 2027-01-02 (board card TB-289): a field each side of the path outside the gate.** A
+  newcomer leaves the monastery by the abbey path through its meadow (K06) between the avenue's
+  oaks. By the same `[fields]` rule, two plots on natural ground: east of the avenue the gate's
+  field, standing grain (48 stands of `grain_stand` inside a band of 20 real strips on all four
+  of its edges: the path, the forecourt and the cart track pass beside it) and south of it a
+  ploughed field, a way of packed earth to it
+  from the path between two of the avenue's trees; west of the avenue, between it and the grove,
+  a reaped field, its stubble `bo_rough`, with 18 stooks. Nothing of the wood is cut: the plots lie in the meadow's open
+  ground, 17 m and more off the avenue's trees, and no tree moves (the land's tree counts are
+  the same). The kept views: from the cart track (V37) the wall and the gate stand over the
+  reaped field's stooks, which are 1 m high; from the shrine on the abbey path (V26) the fields
+  lie beyond the rise. No haystack or cart outside the wall: each would stand over a body's eye
+  on the first walk's lines of sight.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
