@@ -124,6 +124,12 @@ ascii = ["body.*.blurb"]
 "quest.*.ask" = 90
 "quest.*.do" = 64
 "quest.*.letter" = 12
+# A quest of another giver (TB-307): its name heads its row on the journey's page; the line at
+# its answer where it lights no letter; the line that sends the player back; the giver's thanks.
+"quest.*.name" = 24
+"quest.*.done" = 60
+"quest.*.back" = 64
+"quest.*.thanks" = 90
 "questsay.*.ask" = 90
 "questions.title" = 28
 "questions.asks" = 28

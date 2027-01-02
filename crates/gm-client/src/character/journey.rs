@@ -214,7 +214,8 @@ fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>, first: 
                 ),
                 None => (w(W::JourneyStateDone).to_string(), Ink::Good),
             },
-            Stands::Open(_) => (
+            // (What to do, or of a quest of parts all in, the way back to its giver.)
+            Stands::Open(_) | Stands::Return => (
                 todo(v.pack, &sheet, passed, &q.key, None).unwrap_or_default(),
                 Ink::Bone,
             ),
@@ -244,11 +245,19 @@ fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>, first: 
         }
         let x = r.x + 32.0 * s;
         let name_ink = if ink == Ink::Off { Ink::Off } else { Ink::Bone };
+        // (Another giver's quest by its own name, and beside it in the quieter ink who gives
+        // it: two quests of one giver must not read alike.)
         let head = match first {
             true => q.cell().map_or("", cell_name),
-            false => find("person", &q.giver, "name").unwrap_or_default(),
+            false => find("quest", &q.key, "name").unwrap_or_default(),
         };
         ui.text(Style::Head, name_ink, x, r.y, head);
+        if !first {
+            let who = find("person", &q.giver, "name").unwrap_or_default();
+            let bx = x + ui.measure(Style::Head, head) + 10.0 * s;
+            let by = r.y + ui.line_of(Style::Head) - ui.line_of(Style::Small) - 2.0 * s;
+            ui.text(Style::Small, Ink::Dim, bx, by, who);
+        }
         ui.text(Style::Small, ink, x, r.y + ui.line_of(Style::Head), &said);
         ui.saw(ui::Seen {
             id: Some(ui::Id::n("sheet.question", i + 1)),

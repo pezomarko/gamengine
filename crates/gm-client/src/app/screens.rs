@@ -279,12 +279,15 @@ impl App {
     /// head, as long as a teacher's line stands; a watchman's by whether the gate nearest
     /// him is open to the character (`hello_open`, `hello_shut`; with no gate on the land,
     /// open once it is bound). A giver of questions says his next (START.md 5, "What
-    /// brother Toma says"), and one he asks is heard on this client from then on.
+    /// brother Toma says"), and one he asks is heard on this client from then on. The zone
+    /// is told whom the player spoke to, whoever it is: a quest's deed is the zone's to judge
+    /// (START.md 5, "Speaking to people").
     fn speak(&mut self, who: u32, role: &str) {
         let gates = self.land.as_ref().map_or(&[][..], |l| l.world.gates());
         let Some(o) = &mut self.online else {
             return;
         };
+        o.net.send_control(FromClient::Talk { to: who });
         let (Some(c), Some(j)) = (&o.client, &o.hud.journey) else {
             return;
         };

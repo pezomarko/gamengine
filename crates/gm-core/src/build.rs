@@ -1262,16 +1262,25 @@ impl ContentPack {
     }
 
     /// Each question carried as an act of the pack's trials (no encounter, its own map), the
-    /// trial the hub writes its answer under: a pass of a trial of the zone's map is the one
-    /// thing a zone may report (`gm-hub` `zones.rs`), and a trial no stage completes pays
-    /// nothing (`ladder.rs`). The loader calls it once the questions are read.
+    /// trial the hub writes its answer under, and each of its parts as one more (TB-307): a
+    /// pass of a trial of the zone's map is the one thing a zone may report (`gm-hub`
+    /// `zones.rs`), and a trial no stage completes pays nothing (`ladder.rs`). The loader
+    /// calls it once the questions are read.
     pub fn carry_quests(&mut self) {
         let acts: Vec<_> = self
             .quests
             .iter()
-            .map(crate::trial::QuestDef::act)
+            .flat_map(crate::trial::QuestDef::acts)
             .collect();
         self.trials.extend(acts);
+    }
+
+    /// Whether `key` is a quest's own act or one of its parts' (the zone reports both as a
+    /// quest's pass, and the words name neither as a trial).
+    pub fn is_quest_act(&self, key: &str) -> bool {
+        self.quests
+            .iter()
+            .any(|q| q.key == key || q.part_roles().iter().any(|r| q.part_key(r) == key))
     }
 
     /// The questions (START.md 5, "Toma's questions, the contract"; CONTENT.md 3.5): a key is
@@ -1297,19 +1306,50 @@ impl ContentPack {
             if self.quests.iter().filter(|o| o.key == q.key).count() > 1 {
                 return Err(err("its key is another question's too".into()));
             }
-            // (Its act as carried, whatever name the words gave it.)
+            // (A speak deed's persons: each a person of the pack, none twice, not the giver.)
+            for (n, role) in q.part_roles().iter().enumerate() {
+                if !self
+                    .creatures
+                    .iter()
+                    .any(|c| c.npc && !c.role.is_empty() && &c.role == role)
+                {
+                    return Err(err(format!(
+                        "it asks to speak to {role:?}, the role of no person of the pack"
+                    )));
+                }
+                if q.part_roles()[..n].contains(role) || *role == q.giver {
+                    return Err(err(format!(
+                        "it asks to speak to {role:?} twice, or to its own giver"
+                    )));
+                }
+            }
+            if matches!(&q.deed, crate::trial::Deed::Speak { to } if to.is_empty()) {
+                return Err(err("it asks to speak to nobody".into()));
+            }
+            // (Its acts as carried, whatever name the words gave them: its answer's, then its
+            // parts'.)
             let unnamed = |t: &crate::trial::TrialDef| crate::trial::TrialDef {
                 name: String::new(),
                 ..t.clone()
             };
-            let carried: Vec<_> = self.trials.iter().filter(|t| t.key == q.key).collect();
-            match carried.as_slice() {
-                [] => return Err(err("it is not carried as a trial of the pack".into())),
-                [act] if unnamed(act) == q.act() => {}
-                _ => {
-                    return Err(err(
-                        "its key is a trial's too: a key is unique among quests and trials".into(),
-                    ));
+            for (n, own) in q.acts().iter().enumerate() {
+                let carried: Vec<_> = self.trials.iter().filter(|t| t.key == own.key).collect();
+                let whose = match n {
+                    0 => "its key".to_string(),
+                    _ => format!("its part's key {}", own.key),
+                };
+                match carried.as_slice() {
+                    [] => {
+                        return Err(err(format!(
+                            "{whose} is not carried as a trial of the pack"
+                        )));
+                    }
+                    [act] if unnamed(act) == *own => {}
+                    _ => {
+                        return Err(err(format!(
+                            "{whose} is a trial's too: a key is unique among quests and trials"
+                        )));
+                    }
                 }
             }
             if q.map.is_empty() {
@@ -1317,11 +1357,10 @@ impl ContentPack {
             }
             // (A map the trials name, theirs and not the questions' own acts: one no zone
             // plays would have every answer refused by the hub.)
-            let quest_act = |key: &str| self.quests.iter().any(|o| o.key == key);
             if !self
                 .trials
                 .iter()
-                .any(|t| t.map == q.map && !quest_act(&t.key))
+                .any(|t| t.map == q.map && !self.is_quest_act(&t.key))
             {
                 return Err(err(format!(
                     "its map {:?} is no map the pack's trials name",
@@ -1361,9 +1400,12 @@ impl ContentPack {
                     )));
                 }
             }
-            let crate::trial::Deed::Cell { against, .. } = &q.deed;
+            let against = match &q.deed {
+                crate::trial::Deed::Cell { against, .. } => against.as_str(),
+                crate::trial::Deed::Speak { .. } => "",
+            };
             if !against.is_empty() {
-                let Some(t) = self.trials.iter().find(|t| &t.key == against) else {
+                let Some(t) = self.trials.iter().find(|t| t.key == against) else {
                     return Err(err(format!(
                         "it is done against {against:?}, which is no trial"
                     )));
@@ -2226,23 +2268,28 @@ mod tests {
                 "toma_body",
                 "toma_second",
                 "toma_weapon",
-                "toma_signature"
+                "toma_signature",
+                "count_brethren"
             ]
         );
         let mut cells: Vec<Cell> = pack.quests.iter().filter_map(|q| q.cell()).collect();
         cells.sort_by_key(|c| Cell::ALL.iter().position(|o| o == c));
         assert_eq!(cells, Cell::ALL);
         let letters: Vec<Option<u8>> = pack.quests.iter().map(|q| q.letter).collect();
-        assert_eq!(letters, [1, 2, 3, 4, 5, 6].map(Some));
+        assert_eq!(
+            letters,
+            [Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), None]
+        );
         // The first three against a Sparring Master, the others against whoever it tells on.
         let against: Vec<&str> = pack
             .quests
             .iter()
             .map(|q| match &q.deed {
                 crate::trial::Deed::Cell { against, .. } => against.as_str(),
+                crate::trial::Deed::Speak { .. } => "",
             })
             .collect();
-        assert_eq!(against, ["yard", "yard", "yard", "", "", ""]);
+        assert_eq!(against, ["yard", "yard", "yard", "", "", "", ""]);
         for q in &pack.quests {
             let carried: Vec<_> = pack.trials.iter().filter(|t| t.key == q.key).collect();
             assert_eq!(carried.len(), 1, "{}", q.key);
@@ -2264,8 +2311,12 @@ mod tests {
         // The change, made to a copy of the fixture whose acts are carried again after it.
         let refused = |change: &dyn Fn(&mut ContentPack)| -> ContentError {
             let mut p = pack.clone();
-            let quests: Vec<String> = p.quests.iter().map(|q| q.key.clone()).collect();
-            p.trials.retain(|t| !quests.contains(&t.key));
+            // (Every quest's acts, its parts' too.)
+            let acts: Vec<String> = (p.trials.iter())
+                .filter(|t| p.is_quest_act(&t.key))
+                .map(|t| t.key.clone())
+                .collect();
+            p.trials.retain(|t| !acts.contains(&t.key));
             change(&mut p);
             p.carry_quests();
             p.validate(rate).expect_err("refused")
@@ -2297,8 +2348,9 @@ mod tests {
         );
         // Whom it is done against: a trial of the pack, of a creature, on the question's map.
         let against = |p: &mut ContentPack, i: usize, to: &str| {
-            let crate::trial::Deed::Cell { against, .. } = &mut p.quests[i].deed;
-            *against = to.into();
+            if let crate::trial::Deed::Cell { against, .. } = &mut p.quests[i].deed {
+                *against = to.into();
+            }
         };
         says(
             refused(&|p| against(p, attack, "no_such")),
@@ -2481,5 +2533,65 @@ mod tests {
         };
         let found = with(&[stranger]).expect_err("no such person");
         assert!(found.reason.contains("the role of no person"), "{found}");
+    }
+
+    /// TB-307: a quest of speaking names persons of the pack, each once and never its own
+    /// giver; each is a part carried as an act of its own (`<key>_<role>`), whose key collides
+    /// with nothing.
+    #[test]
+    fn a_quest_of_speaking_names_persons_and_carries_its_parts() {
+        use crate::trial::{Deed, QuestDef};
+        let rate = TickRate::COMBAT;
+        let pack = test_content::pack(rate);
+        let greet = |key: &str, to: &[&str]| QuestDef {
+            key: key.into(),
+            giver: "prior".into(),
+            deed: Deed::Speak {
+                to: to.iter().map(|r| r.to_string()).collect(),
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        let with = |extra: &[QuestDef]| {
+            let mut p = pack.clone();
+            p.quests.extend_from_slice(extra);
+            p.trials.extend(extra.iter().flat_map(QuestDef::acts));
+            p.validate(rate)
+        };
+        let ok = greet("greet", &["porter", "ciril"]);
+        with(std::slice::from_ref(&ok)).expect("two persons of the pack");
+        let keys: Vec<String> = ok.acts().into_iter().map(|t| t.key).collect();
+        assert_eq!(keys, ["greet", "greet_porter", "greet_ciril"]);
+        assert!(ok.part_done("ciril", &["greet_ciril".into()]));
+        assert!(!ok.part_done("ciril", &["greet_porter".into(), "greet".into()]));
+        let mut carried = pack.clone();
+        carried.quests.push(ok.clone());
+        carried.carry_quests();
+        assert!(carried.is_quest_act("greet_porter") && carried.is_quest_act("greet"));
+        assert!(!carried.is_quest_act("yard"));
+        let fault = |extra: &[QuestDef]| with(extra).expect_err("refused").reason;
+        for (to, says) in [
+            (&["porter", "abbot"][..], "\"abbot\", the role of no person"),
+            (&["porter", "porter"][..], "twice, or to its own giver"),
+            (&["prior"][..], "twice, or to its own giver"),
+            (&[][..], "to nobody"),
+        ] {
+            let found = fault(&[greet("greet", to)]);
+            assert!(found.contains(says), "{to:?}: {found}");
+        }
+        // A part's key that is another quest's: refused.
+        let clash = QuestDef {
+            key: "greet_porter".into(),
+            ..greet("other", &["ciril"])
+        };
+        let found = fault(&[ok.clone(), clash]);
+        assert!(found.contains("unique among quests and trials"), "{found}");
+        // A part whose act was not carried: refused.
+        let mut bare = pack.clone();
+        bare.quests.push(ok.clone());
+        bare.trials.push(ok.act());
+        let found = bare.validate(rate).expect_err("refused").reason;
+        assert!(found.contains("greet_porter is not carried"), "{found}");
     }
 }

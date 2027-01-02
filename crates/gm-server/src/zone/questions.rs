@@ -4,8 +4,15 @@
 //! writes as it writes any trial's. Whoever gives it, a quest is judged by its kind of deed
 //! ([`Run::tells`], an arm a kind); the rest (its map, its opening, once) is every quest's.
 //!
-//! One kind today, the cell's (`Deed::Cell`, brother Toma's six): an answer is the asked cell's
-//! own ability, used by the character's own body; what "used" asks is said cell by cell:
+//! **Speaking to people** (`Deed::Speak`, TB-307): `E` at a person reaches the zone as
+//! `FromClient::Talk` ([`Run::on_talk`]: a living person of the pack within reach of the own
+//! body, or nothing). Each person the quest names is a part, reported as a pass of the part's
+//! own act (`QuestDef::part_key`) exactly as an answer is; with every part on the books,
+//! speaking to the giver answers the quest. Parts count from the moment the quest is open,
+//! whether or not its giver was heard.
+//!
+//! **The cell's deed** (`Deed::Cell`, brother Toma's six): an answer is the asked cell's own
+//! ability, used by the character's own body; what "used" asks is said cell by cell:
 //!
 //! - **The Second move, the Weapon skill, the Signature** (and any cell no line below names):
 //!   an ability that deals damage of its own ([`deals_damage`], read from its row) answers when
@@ -22,14 +29,15 @@
 //!   director takes the step and after it, as the master himself reads it ([`Run::skills_used`]).
 //!
 //! With `against`, the creature is one of that trial's kind (its `creature`: the man in the
-//! practice ground too). A question is asked only on its own map, once its opening trial has
-//! passed, of a body with a hub slot (a character's own), not practising itself, and never again
-//! once answered or while its answer is on its way. A companion's deed is its own body's: nothing
-//! of it reaches here as its commander's.
+//! practice ground too), and a body practising itself answers no cell. A quest is asked only on
+//! its own map, once its opening trial has passed, of a body with a hub slot (a character's
+//! own), and never again once answered or while its answer is on its way. A companion's deed is
+//! its own body's: nothing of it reaches here as its commander's.
 
 use gm_core::build::Sheet;
 use gm_core::trial::{Cell, Deed, QuestDef};
 use gm_core::vocab::{Ability, AreaEffect, Trigger, Verb};
+use gm_net::control::Journey;
 
 use super::*;
 
@@ -69,7 +77,13 @@ enum Told {
         ability: u16,
         master: Option<EntityId>,
     },
+    /// `E` at this person (a living person of the pack, in reach).
+    Spoke { person: EntityId },
 }
+
+/// How far from the own body the zone takes a `Talk` at a person: the client's reach, and a
+/// little for the way the two see positions (the client draws the others a moment behind).
+const TALK_REACH: f32 = NPC_REACH * 1.25;
 
 impl Run {
     /// Before the director takes the step's events and again after it: a character's body
@@ -166,6 +180,30 @@ impl Run {
         }
     }
 
+    /// The role of the person whose body `id` is (a creature of the pack with `npc` and a role).
+    fn person_role(&self, id: EntityId) -> Option<&str> {
+        match self.director.kind_of(id) {
+            gm_ai::BodyKind::Creature { def } => {
+                let def = self.pack.creatures.get(def as usize)?;
+                (def.npc && !def.role.is_empty()).then_some(def.role.as_str())
+            }
+            _ => None,
+        }
+    }
+
+    /// `ClientEvent::Talk`: `E` at the person `to` (TB-307). A deed when `to` is a living person
+    /// of the pack within [`TALK_REACH`] of the own living body; anything else is dropped
+    /// without a word (the client sends it for every person it speaks to).
+    pub(super) fn on_talk(&mut self, id: EntityId, to: EntityId) {
+        let (Some(me), Some(them)) = (self.zone.player(id), self.zone.player(to)) else {
+            return;
+        };
+        let near = (them.mover.mv.origin - me.mover.mv.origin).length() <= TALK_REACH;
+        if me.alive && !me.ghost && them.alive && near && self.person_role(to).is_some() {
+            self.deed(id, Told::Spoke { person: to }, false);
+        }
+    }
+
     /// The creature of the trial a deed is done against (`yard`: `yard_master`; empty: none).
     fn against_creature(&self, against: &str) -> Option<&str> {
         (!against.is_empty())
@@ -174,13 +212,39 @@ impl Run {
             .map(|t| t.creature.as_str())
     }
 
-    /// Whether `told` answers the quest `q` of a body with `sheet`: by its kind of deed, an arm
-    /// a kind (a later kind is one arm here, and its fact a `Told` of its own).
-    fn tells(&self, q: &QuestDef, told: Told, sheet: &Sheet) -> bool {
+    /// What `told` answers of the open quest `q` of a body with `sheet` (`practising` itself)
+    /// whose journey is `journey` and whose reports on their way are `answering`: the quest's
+    /// own key, a part's, or nothing. By its kind of deed, an arm a kind (a later kind is one
+    /// arm here, and its fact a `Told` of its own).
+    fn tells(
+        &self,
+        q: &QuestDef,
+        told: Told,
+        sheet: &Sheet,
+        practising: bool,
+        (journey, answering): (&Journey, &[String]),
+    ) -> Option<String> {
         match &q.deed {
             Deed::Cell { cell, against } => {
                 let held = cell_abilities(&self.pack, sheet, *cell);
-                self.cell_tells(*cell, against, told, &held, sheet)
+                let tells = !practising && self.cell_tells(*cell, against, told, &held, sheet);
+                tells.then(|| q.key.clone())
+            }
+            Deed::Speak { to } => {
+                let Told::Spoke { person } = told else {
+                    return None;
+                };
+                let role = self.person_role(person)?;
+                if role == q.giver {
+                    // Every part on the books, and the giver spoken to: the answer.
+                    let all = to.iter().all(|r| journey.has(&q.part_key(r)));
+                    all.then(|| q.key.clone())
+                } else if to.iter().any(|r| r == role) {
+                    let key = q.part_key(role);
+                    (!journey.has(&key) && !answering.contains(&key)).then_some(key)
+                } else {
+                    None
+                }
             }
         }
     }
@@ -225,15 +289,13 @@ impl Run {
         }
     }
 
-    /// One deed of `body`'s: each quest it answers is reported, whoever gives it (two givers'
-    /// quests of one cell are answered by one deed).
+    /// One deed of `body`'s: each quest it answers, or a part of it, is reported, whoever gives
+    /// it (two givers' quests of one cell are answered by one deed).
     fn deed(&mut self, body: EntityId, told: Told, thrown: bool) {
+        let practising = self.practises_itself(body, thrown);
         let Some(slot) = self.hub_slots.get(&body) else {
             return;
         };
-        if self.practises_itself(body, thrown) {
-            return;
-        }
         let Some(sheet) = self.zone.player(body).map(|p| p.sheet.clone()) else {
             return;
         };
@@ -250,15 +312,15 @@ impl Run {
             .quests
             .iter()
             .filter(open)
-            .filter(|q| self.tells(q, told, &sheet))
-            .map(|q| q.key.clone())
+            .filter_map(|q| self.tells(q, told, &sheet, practising, (journey, &slot.answering)))
             .collect();
         for key in answered {
             self.answer(body, key, told);
         }
     }
 
-    /// A question answered by `body`: reported to the hub once, as a pass of its act. It is
+    /// A question answered by `body`, or a part of one: reported to the hub once, as a pass of
+    /// its act. It is
     /// `answering` until the hub's answer comes (`question_answered`). (Without a hub nothing
     /// is written, as with any pass: a body has a slot only under a hub.)
     fn answer(&mut self, body: EntityId, key: String, told: Told) {
@@ -293,9 +355,9 @@ impl Run {
         }
     }
 
-    /// Whether `key` is a question's.
+    /// Whether `key` is a question's act or one of its parts'.
     pub(super) fn is_question(&self, key: &str) -> bool {
-        self.pack.quests.iter().any(|q| q.key == key)
+        self.pack.is_quest_act(key)
     }
 }
 
@@ -322,12 +384,15 @@ mod tests {
     /// `mode` holding `hands` (right, left), with a hub's slot, the ladder's cells unearned.
     fn a_yard(ground: bool, body: &str, mode: Mode, hands: [&str; 2]) -> (Run, EntityId) {
         let content = gm_content::load_dir(std::path::Path::new(CONTENT), TickRate::COMBAT);
-        a_yard_of(content.expect("content"), ground, body, mode, hands)
+        a_yard_of(content.expect("content"), &[], ground, body, mode, hands)
     }
 
-    /// [`a_yard`] with `content` for the shipped content.
+    /// [`a_yard`] with `content` for the shipped content, and `people` posted beside the
+    /// master and the dummy: a creature's key and how far along x from the spawn, each its
+    /// own encounter of its key's name.
     fn a_yard_of(
         content: ContentPack,
+        people: &[(&str, f32)],
         ground: bool,
         body: &str,
         mode: Mode,
@@ -358,6 +423,8 @@ mod tests {
             post("yard_master", MASTERS, 250.0),
             post("dummy", DUMMIES, -250.0),
         ];
+        let person = |&(key, x): &(&str, f32)| post(key, key, x);
+        world.creature_posts.extend(people.iter().map(person));
         let identity = Identity::generate(&["localhost"]).unwrap();
         let endpoint = quinn::Endpoint::server(
             server_config(&identity).unwrap(),
@@ -779,7 +846,14 @@ mod tests {
         content
             .validate(TickRate::COMBAT)
             .expect("the prior's quests are the pack's");
-        let (mut run, id) = a_yard_of(content, false, "soldier", Mode::Action, ["sword", "shield"]);
+        let (mut run, id) = a_yard_of(
+            content,
+            &[],
+            false,
+            "soldier",
+            Mode::Action,
+            ["sword", "shield"],
+        );
         let attack = cell(&run, id, Cell::Attack)[0];
         let (master, dummy) = (master(&run), dummy(&run));
         run.deeds(&[hit(id, dummy, attack, 0)]);
@@ -805,6 +879,84 @@ mod tests {
             answering(&run, id),
             ["toma_attack", "toma_second", "prior_second"]
         );
+    }
+
+    /// TB-307: a quest of speaking (the prior's, to the porter and to Sveti Ćiril). `E` at a
+    /// person in reach is a part, once, whether or not the giver was heard; a person out of
+    /// reach, a body that is no person and a quest not yet open give nothing; with both parts
+    /// on the books, `E` at the prior answers the quest, and not before.
+    #[tokio::test]
+    async fn speaking_to_people_is_a_quest_s_parts_and_the_giver_answers_it() {
+        let mut content =
+            gm_content::load_dir(std::path::Path::new(CONTENT), TickRate::COMBAT).expect("content");
+        let greet = QuestDef {
+            key: "greet".into(),
+            giver: "prior".into(),
+            deed: Deed::Speak {
+                to: vec!["porter".into(), "ciril".into()],
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        content.trials.extend(greet.acts());
+        content.quests.push(greet);
+        content
+            .validate(TickRate::COMBAT)
+            .expect("the prior's quest is the pack's");
+        let people = [("porter", 120.0), ("ciril", 1500.0), ("prior", -120.0)];
+        let (mut run, id) = a_yard_of(
+            content,
+            &people,
+            false,
+            "soldier",
+            Mode::Action,
+            ["sword", "shield"],
+        );
+        let body = |run: &Run, key: &str| run.director.creatures_of(&run.zone, key)[0].0;
+        let (porter, ciril, prior) = (
+            body(&run, "porter"),
+            body(&run, "ciril"),
+            body(&run, "prior"),
+        );
+        // (The porter and the prior beside the character, Sveti Ćiril far off.)
+        let here = run.zone.player(id).unwrap().mover.mv.origin;
+        for (who, x) in [(porter, 120.0), (prior, -120.0), (ciril, 1500.0)] {
+            run.zone.player_mut(who).unwrap().mover.mv.origin = here + Vec3::X * x;
+        }
+        assert!(run.is_question("greet_porter") && run.is_question("greet"));
+        // Not open before the Yard.
+        run.on_talk(id, porter);
+        assert_eq!(answering(&run, id), NONE, "before the Yard");
+        has_passed(&mut run, id, &["arrival", "yard"]);
+        // Out of reach, and no person: nothing.
+        run.on_talk(id, ciril);
+        run.on_talk(id, dummy(&run));
+        run.on_talk(id, master(&run));
+        assert_eq!(answering(&run, id), NONE);
+        // The porter in reach: his part, once.
+        run.on_talk(id, porter);
+        run.on_talk(id, porter);
+        assert_eq!(answering(&run, id), ["greet_porter"]);
+        run.question_answered(Some(id), "greet_porter", true);
+        assert!(run.hub_slots[&id].journey.has("greet_porter"));
+        run.on_talk(id, porter);
+        assert_eq!(answering(&run, id), NONE, "a part is written once");
+        // The giver with a part still out: nothing.
+        run.on_talk(id, prior);
+        assert_eq!(answering(&run, id), NONE);
+        // Sveti Ćiril come near: his part; then the prior answers the quest.
+        run.zone.player_mut(ciril).unwrap().mover.mv.origin =
+            run.zone.player(id).unwrap().mover.mv.origin + Vec3::X * 150.0;
+        run.on_talk(id, ciril);
+        assert_eq!(answering(&run, id), ["greet_ciril"]);
+        run.question_answered(Some(id), "greet_ciril", true);
+        run.on_talk(id, prior);
+        assert_eq!(answering(&run, id), ["greet"]);
+        run.question_answered(Some(id), "greet", true);
+        run.on_talk(id, prior);
+        assert_eq!(answering(&run, id), NONE, "answered once");
+        assert_eq!(run.report.questions_answered, 3);
     }
 
     /// A question of another map is not answered here (the Weapon skill's is the Dungeon's),
