@@ -4551,9 +4551,10 @@ pub fn pack(rate: TickRate) -> ContentPack {
         },
     ];
     // The house's eight brethren (TB-291, 2027-01-01) and its guests and the host's recruits
-    // (TB-292), the refectory's carter (TB-297) and the infirmary's sick and servant (TB-301):
-    // persons as the porter is, each his own role (and so his own words), the brethren (and the
-    // servant) strikers, the others in their bodies' frames.
+    // (TB-292), the refectory's carter (TB-297), the court's servant and the carter's boy
+    // (TB-351) and the infirmary's sick and servant (TB-301): persons as the porter is, each
+    // his own role (and so his own words), the brethren (and the servants) strikers, the
+    // others in their bodies' frames.
     let [hammer, staff, dagger, greatsword, kick] =
         ["hammer", "staff", "dagger", "greatsword", "kick"].map(|k| id(&pack, k));
     let person = |key: &str, name: &str, frame: ArchetypeFrame, primary| CreatureDef {
@@ -4622,6 +4623,13 @@ pub fn pack(rate: TickRate) -> ContentPack {
         ),
         person("recruit_bow", "Recruit", ArchetypeFrame::Striker, hammer),
         person("carter", "Carter", ArchetypeFrame::Infiltrator, dagger),
+        person("servant", "Servant", ArchetypeFrame::Striker, hammer),
+        person(
+            "carter_boy",
+            "Carter's Boy",
+            ArchetypeFrame::Infiltrator,
+            dagger,
+        ),
         // The infirmary's sick and its servant (TB-301's tester, 2027-01-02).
         person(
             "pilgrim_sick",

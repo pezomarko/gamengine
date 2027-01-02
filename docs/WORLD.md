@@ -4879,6 +4879,35 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   light read as before; the earth's and the plaster's grain is coarser. Rejected: the barn's
   boards twice as wide (33 KB more, but boards a hand wide read as planks from a shed); a
   lightmap scale in a BSPX lump (the engine reads none).
+- **Built 2027-01-02 (board card TB-351): the court's first view alive.** From the Yard's
+  Gateway's mouth (2954, 3423 m, the testers' C1) a newcomer saw one seated pilgrim and nothing
+  that moved ("It feels empty ... no other people, animals, smoke, carts or clutter").
+  - **A servant who walks** (`servant`, a person row; the weaponsmith's look, empty-handed). His
+    post 3 m out of the guest hall's west gable, 4 m south of its door, facing the court; his
+    `stops` the wash trough by the well (2960.5, 3391.5 m, 25 s) and the fire by the Gateway
+    (2960, 3409.5 m, 40 s). 125 m at a walk, a round of 169 to 189 s (his post's time is drawn,
+    20 to 40 s), all of it inside the frame from C1 (107.5 degrees wide, from the camera 3.4 m
+    behind the body) and a third of it within the 28 m a name shows at. All of it lies east of
+    the Yard's street and the church road's bend, the land journey's way: he crosses the church
+    road's east arm, never the way the bot walks. His stops stand on open ground, 3.6 m or more
+    off a way's formation and 5 m off the well's rest spawns; nobody who speaks is within 15 m.
+  - **A fire in the open** on the bank east of the street, 14 m from the mouth and 36 degrees
+    left of its line: the camps' logs (a `gm_prop`, as theirs are: the dressing's check lets a
+    pot stand in its fire, not a fire in its pot), a `gm_flame` of 1.6 (by day it smokes as
+    coals do) and its light, a `camp_tripod` pot over it and a bucket beside it.
+  - **The carter's salt cart** on the bank west of the street, 22 m from the mouth and 37
+    degrees right of its line, its side to the mouth: three sacks on its bed, two barrels and a
+    crate behind it. **The carter's boy** (`carter_boy`, the whelp's body look) sits on the
+    ground at its shafts (`"pose" "sit"`), facing the mouth: 22 m from it, 9.7 m from the
+    pilgrim, nothing within 6.5 m before him. The refectory's carter (TB-297) brought the salt.
+  - Kept: nothing on a way's formation, on the lines from the Gateway to the gate and to the
+    signpost, or before the pilgrim; nothing stands on another; no new model. Only the places,
+    the dressing's rows and the content's two person rows change (the pins of the first build,
+    the lake and the country; the counts: 5 colliders, 9 instances, a prop).
+  - Rejected: the gate and the barn's doors in his round (west of the journey's way: he would
+    cross it twice a round); hens or a dog (the content has no such creature); a `gm_campfire`
+    under the fire (it smokes in full, but it is a rest, and its "Sit and rest" stands beside
+    the servant's stop, where `E` should speak to him).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`

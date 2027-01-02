@@ -147,7 +147,9 @@ pub const FIRST: Counts = Counts {
     // three orchard trees' trunks.
     // One fewer since the porter's lodge is a piece (TB-298, 2027-01-02): its roof's clip box;
     // one fewer each since the masters' shelter, the infirmary and the barn are (TB-299,
-    // TB-301, TB-300): theirs.
+    // TB-301, TB-300): theirs. Five more since the court's first view is alive (TB-351,
+    // 2027-01-02): the boxes of the salt cart, its two barrels and its crate, and of the fire's
+    // logs (a prop).
     unseen: 54049,
     // bo_pine, bo_tree (the pair's), then the valley's nineteen models in `[trees] models`'
     // order (nine more since TB-208: oak_old, ash_old, birch, edge_tree, fir, snag, log_fallen,
@@ -201,7 +203,8 @@ pub const FIRST: Counts = Counts {
     // Since 2027-01-02 (TB-298) no porter_lodge: the lodge is a piece, its model placed
     // nowhere; one quarry_shelter (the quarry's) since the masters' shelter is (TB-299); no
     // infirmary and no monastery_barn since they are (TB-301, TB-300), their models placed
-    // nowhere.
+    // nowhere. Since TB-351 (2027-01-02) the court's salt cart and its fire: camp_tripod 3,
+    // barrel 26, crate 8, bucket 8, cart 9, sack 22.
     instances: &[
         13433, 652, 7366, 4700, 2798, 5031, 999, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
         745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
@@ -241,8 +244,9 @@ pub const FIRST: Counts = Counts {
     // into the arch (TB-57, 2026-12-31), where one stood edge on.
     // Five more since TB-262 (2026-12-31): S14's post and two arms, S6's and S7's Dungeon arms.
     // One more since its follow-up (2027-01-01): S4's Dungeon arm. One more since TB-297
-    // (2027-01-02): S7's Cloister arm.
-    props: 220,
+    // (2027-01-02): S7's Cloister arm. One more since TB-351 (2027-01-02): the court's fire's
+    // logs.
+    props: 221,
 };
 
 /// The reach of the valley's south-west tip about the City's north-east corner tower (W8
@@ -287,7 +291,7 @@ pub const LAKE: Counts = Counts {
     goals: 29,
     spawns: 260,
     // The first build's and the six zones' (the Dungeon's two bays since TB-57).
-    props: 236,
+    props: 237,
     ..FIRST
 };
 
@@ -323,7 +327,7 @@ pub const COUNTRY: Counts = Counts {
     goals: 37,
     spawns: 280,
     // The Dungeon's two bays since TB-57.
-    props: 276,
+    props: 277,
     ..FIRST
 };
 
