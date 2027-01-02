@@ -844,10 +844,10 @@ impl App {
                 &a.renderer.characters,
                 &mut self.scene.entities,
             );
-            // Whose it is, by the shape of a ring at its feet (LOOK.md 13): the own body,
-            // the squad's, the one fought or chosen.
+            // Whose it is, by the shape of a ring at its feet (LOOK.md 13): the squad's, the
+            // one fought or chosen. The own body has none: the view is round it.
             let ring = if body.key == OWN {
-                Some(crate::fx::Ring::Own)
+                None
             } else if self
                 .online
                 .as_ref()

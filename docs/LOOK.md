@@ -1631,9 +1631,11 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   of the board itself (its own post).
 - **The practice ground's racks** (2026-12-25, CLIENT.md 4.5.3) have their name over them the same
   way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
-- **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
-  body one whole gold line, a companion of the own squad a dashed blue one, the body whose
-  plate the HUD shows (3.4) two red lines. It is the only ring at a body's feet: **the ring
+- **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): a
+  companion of the own squad a dashed blue line, the body whose plate the HUD shows (3.4) two
+  red lines, one chosen that is no foe one thin pale line. **The own body has none since
+  2027-01-02** (the director: unnecessary; the view is round it; it was one whole gold line).
+  It is the only ring at a body's feet: **the ring
   of a body's elements inside it went on 2027-01-01** (the director: the HUD has them).
 - **The element beside a name over a head** (2027-01-01, the director: it overflowed its plate)
   is a dot more than the name's capitals, on the name's line, inside the plate's rim at every
