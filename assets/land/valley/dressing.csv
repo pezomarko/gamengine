@@ -1272,3 +1272,15 @@ the herb garden,the garden's bees,beehives,100704,108262,8806,90,1,ground,,,"bet
 the herb garden,the barrow,barrow,100096,110592,9001,200,1,ground,,,"on the walk between beds 6 and 7, its wheel to the south-west (TB-285, 2027-01-01)"
 the herb garden,a basket of herbs,basket,100032,110560,8998,0,1,ground,,,"beside the barrow (TB-285, 2027-01-01)"
 the herb garden,a basket of herbs,basket,99072,109056,8893,0,1,ground,,,"on the walk between beds 2 and 3 (TB-285, 2027-01-01)"
+the church's works,the scaffold,scaffold,102883,114758,9408,180,1,ground,,,"against the south aisle's west front, its face to the court, its ladder at the south end, the mortar tub before its middle bay; 2.6 m south of the door's jamb (TB-290)"
+the church's works,the crane,crane,102666,114378,9408,45,2,ground,,,"the builders' derrick, its boom over the south aisle's south-west corner, a block slung 5 m up; stored at half, placed at 2 (TB-290)"
+the church's works,cut stone,cut_blocks,102746,114522,9408,90,1,ground,,,"the Old Quarry's stone for the front, between the mason and the scaffold (TB-290)"
+the church's works,cut stone,cut_blocks,102758,114442,9408,90,1,ground,,,a second block south of it (TB-290)
+the church's works,cut stone,cut_blocks,102758,114259,9408,75,1,ground,,,at the crane's foot (TB-290)
+the church's works,timber,timber_stack,102320,114144,9408,0,1,ground,,,"squared timber for the roof, behind the carpenter along the pad's west edge (TB-290)"
+the church's works,timber,timber_stack,102387,114141,9408,3,1,ground,,,the second stack beside it (TB-290)
+the church's works,the carpenter's bench,workbench,102301,114400,9408,0,1,ground,,,"at the carpenter's left hand on the pad's west edge, off his front (TB-290)"
+the church's works,the cart,cart,102566,114118,9408,0,1,ground,,,"the cart that brought the timber, its shafts to the east (TB-290)"
+the church's works,lime,sack,102758,114669,9408,25,1,ground,,,lime for the mortar at the scaffold's south end (TB-290)
+the church's works,lime,sack,102768,114640,9408,100,1,ground,,,(TB-290)
+the church's works,a bucket,bucket,102813,114723,9408,0,1,ground,,,by the mortar tub (TB-290)

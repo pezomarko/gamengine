@@ -3090,6 +3090,28 @@ Made as 14.6l's, opaque and one-sided in flat colours; the pack is 166 of 176 (1
 
 **Bytes**: the pack is 166 models, desktop 8,331,960 and phone 144 models 7,125,641.
 
+### 14.6o The builders' yard at the church (2027-01-02, board card TB-290)
+
+The story has the Templars burn the church's roof this winter and the prior set the brethren
+building; the mason and the carpenter stand before the west front. Two models by `scenery.py`
+for their yard, of the kits' sheets (timber, bark, planks, stone) rather than flat colours: a
+yard's timber reads by its grain. The crane and the cut stone are the Old Quarry's (14.6e).
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `timber_stack`: squared beams 5 m long along the model's Y, five, four and three in three layers on three dark bearers, two boards on top, fresh sawn (paler than old wood), their sawn ends darker; 0.96 m high | 492, 128 | 18,453 / 18,180 | its box (shadowed) |
+| `scaffold`: a mason's scaffold against a wall, two rows of pole standards 1.4 m apart along 6 m of it (the model's Y), ledgers, putlogs into the wall and a deck of three planks at 2, 4 and 6 m, a rail over each deck, braces zigzag across its face (+X), a ladder to the first deck at its +Y end, two dressed blocks on that deck, a mortar tub with a hoe before its middle bay; the wall 0.9 m behind the origin; 7 m high | 808, 256 | 49,065 / 48,854 | one clip over its poles and decks to its top, the monastery's cap over that (WORLD.md 16) |
+
+- Not detail: both show on a phone.
+- Rejected: a new model for the cut stone (the quarry's `cut_blocks` is the same stone, and
+  the yard's stone comes from there); a flat-coloured scaffold (poles of one colour on a 64
+  atlas read as pipes).
+
+- Seen end on, beams of one tone read as a pile of ashlar (the first bake, orange, as bricks):
+  each sawn end is its own thin face a shade darker.
+
+**Bytes**: the pack is 168 models of 176, desktop 8,399,478 and phone 146 models 7,192,675.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

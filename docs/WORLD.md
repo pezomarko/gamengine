@@ -4408,6 +4408,29 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: both sides in full (the west front's lower half hidden from the court); a fourth
     row north-west for the church-to-cloister stretch (the court's dressing's, TB-290); rows by
     hand in `dressing.csv` (no keep, and they would not follow the way if it moved).
+- **Built 2027-01-02 (board card TB-290): the builders' yard at the church.** The story has the
+  Templars burn the church's roof this winter and the prior set the brethren building, and the
+  mason and the carpenter stand on the church's pad before the south part of its west front
+  (TB-292: (3203, 3580) facing the front, (3199, 3572) facing the roof). `dressing.csv` (12 rows,
+  "the church's works") dresses their yard on the pad west of x 3212 and south of y 3584: a
+  scaffold against the south aisle's west front (y 3583 to 3589; its north end 2.6 m south of the
+  door's jamb), the Old Quarry's crane with its mast in the yard and its boom over the aisle's
+  south-west corner, three of the quarry's cut blocks, two stacks of squared timber and the
+  carpenter's bench along the pad's west edge behind and beside him, the cart that brought the
+  timber, lime in sacks and a bucket by the scaffold (the two new models: CONTENT.md 14.6o).
+  - Kept clear: the road's end and the apron before the door; each builder's front within 6.5 m
+    (the player's place to speak: the nearest thing 6.9 m before the mason, the crane's mast
+    9.6 m to the carpenter's right); the court's sight of the door and V12's (the things stand
+    south of the lines from the court's eye, from where the way leaves the court and from V12 to
+    the door's jambs; the scaffold's north end 1.4 m south of the court's and 0.3 m of V12's). A
+    body walks between the mason and the stone, past the crane's foot, and along the pad's
+    west edge north of the timber.
+  - Against the Leap (the monastery's rule, TB-242): the scaffold's poles and decks are one clip
+    to its top (7 m), and `boxes.csv` caps it and the crane's mast (12 m) with clips to 704
+    units over the pad, the height of the church's own roof clips.
+  - Rejected: the yard on the church's north side (the hand-over's first thought; the builders
+    stand at the west front); a crane inside the church's piece (the piece's bounds begin at
+    x 3212); a new model for the cut stone.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
