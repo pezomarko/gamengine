@@ -6419,11 +6419,18 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   between walls 120 apart leave at least 44 on one side, and a body of 32 gets by), **and
   before its mouth it reaches 24 and 48 units** (with his middle 48 before it his body's edge
   is 32 before it, less than another needs to come out beside him). It is asked of the
-  middle of his body (in a way or before its mouth), and whether one of the body's four sides
-  that is not against a wall is in a way: of the middle alone it misses a body half in a door
-  of a thin wall (the kitchen's wall is 16 units thick, and the steps before the mouth pass
-  over the door from a spot under a unit outside it: where a walker coming out of the door
-  first stands in the next cell of the grid, the wall's face lying on a cell's edge). So the
+  middle of his body and of each of its four corners that is not against a wall, each in a
+  way or before its mouth, a corner up to 40 units from his body's edge (steps of 20 and 40:
+  the reach is what his body leaves). Of the middle alone it misses a body half in a door of a
+  thin wall (the kitchen's wall is 16 units thick, and the steps before the mouth pass over
+  the door from a spot under a unit outside it: where a walker coming out of the door first
+  stands in the next cell of the grid, the wall's face lying on a cell's edge), and a body of
+  which only an edge is in the door's line: the tester found him standing 145 s 65 units
+  before the kitchen's door for a player in it (his edge 34 units before its face, over its
+  lowest 17 units, where his middle's steps ended on the wall or 2 units short), and her walk
+  in along the door's middle held by him. Corners asked with the middle's steps (up to 64
+  from his middle) flagged his passage stop (40 units from his edge to the 3 m south door,
+  32 free on either side of him) and left three clear cells in his kitchen. So the
   kitchen's 2 m door and the cloister's 3 m south door are ways he does not stand in, and the
   4 m screens passage is not: he stops and turns to a player there as before. It is not the
   companions' question (docs/COMPANIONS.md, "At rest nobody shuts a narrow way"), which is a
@@ -6437,10 +6444,11 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   (`GM_LAND=DIR cargo test -p gm-ai --lib where_the_land -- --ignored --nocapture`, each
   point let down to where a body stands): of the three rounds' stops one shuts a way, the
   cook's post, 27 units south of the kitchen's work table and 56 north of its south wall (a
-  gap of 83; a row of the land, for whoever moves the post or the table); of the straight
-  lines between his stops 22 points of 60 do (the south door and 48 units either side, the
-  gaps of 83 and 95 round the work table, one point in the wall beside the kitchen's door,
-  which the line crosses); of the gardener's none, of the carpenter's 2 of 46 by his post.
+  gap of 83; a row of the land: session A moves it to 95312 114808, where nothing shuts); of
+  the straight lines between his stops 24 points of 60 do (the south door and 48 units
+  either side, the gaps of 83 and 95 round the work table, one point in the wall beside the
+  kitchen's door, which the line crosses; with the post moved, 24 of 58); of the gardener's
+  none, of the carpenter's 3 of 46 by his post.
   So he stops for a player in the kitchen as before except in the gaps round the work table,
   where he walks on. With a player within his reach (the same
   `people::faces`) he stands and turns to her at a stop, wherever the land put it, and on his
