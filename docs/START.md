@@ -862,6 +862,33 @@ Rejected: a rule in the client of whom to tell (bytes, and the zone knows the qu
 a counter on the hub (a table of its own, where an act per part needs none); counting only after
 the giver was heard (the walk a newcomer made before would be done for nothing).
 
+*Carrying a thing (2027-01-02, card TB-308; the gardener's "Herbs for the infirmary").* The kind
+`carry`: a row names the person the thing goes to (`carry = "infirmarian"`). What holds:
+
+- **The thing is a part of the quest, not an item in the bag**: taking it is the part
+  `<key>_taken`, written by the hub as every part is; handing it over answers the quest. No
+  grant, no item row, no icon. Nothing is lost by dying, leaving the zone or logging out: the
+  part is on the books. The words make the basket felt.
+- While the quest is open, **`E` at the giver takes the thing**: he says the quest's `ask` as
+  he gives it, so hearing and taking are one `E`. With it taken, **`E` at the receiver answers
+  the quest** and he says its `thanks`; without it he says his own `hello`, and so does the
+  giver once he has given it. The taking is one rule in the zone (`Run::takes`), whoever or
+  whatever gives the thing: TB-309 adds a place, and a receiver who is the giver himself.
+- **What a player sees**: the giver's mark while the quest is open and not taken; the
+  receiver's mark while the thing is on its way to him (`quests::waits` answers for him too:
+  somebody here has something for you to do); under the objective the giver's block with the
+  quest's `do` before it is taken and its `back` (where to carry it) after; at the answer its
+  `done`; on the other givers' page the row by its name.
+- **The block under the objective follows the quest being worked on**, for every quest: it is
+  the quest heard last or advanced last, whichever came later (a part written, a brother greeted
+  or the basket taken, makes its quest the one under the objective; `quests::advanced`). Until
+  then a word with brother Toma took the count of the brethren off the objective (the tester's
+  judgement of TB-307).
+
+Rejected: a real item, with the hub's grant and hand-in, an item's row and picture, and rules for
+selling, dropping, trading and dying with a thing that is a quest's (the plan's second round,
+with the rewards).
+
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
 every table and test of the seven reads as before). The pack carries it to the hub, the zones and

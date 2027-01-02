@@ -671,7 +671,12 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   quest's key is: carried once, as its act, a key nobody else's. `against` is a cell's
   deed's, and a row that names both `cell` and `speak` is refused. The words of a quest that
   lights no letter add `done` (the line at its answer), and a quest of parts `back` and
-  `thanks`; a giver of quests has `person.<role>.done`.
+  `thanks`; a giver of quests has `person.<role>.done`. *(2027-01-02, TB-308: the kind
+  `carry`.)* `carry = "infirmarian"` (`Deed::Carry`): the person a thing goes to, a person of
+  the pack and not the giver. Its one part is the thing taken, the act `<key>_taken`
+  (`gm_core::trial::TAKEN`, `QuestDef::parts`); `QuestDef::back_to` names whom the quest
+  waits for once its parts are in (the giver, or this receiver). One of `cell`, `speak` and
+  `carry` a row.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
