@@ -214,7 +214,18 @@ pub enum Deed {
     /// (START.md 5, "Toma's questions, the contract"), done against a creature of the trial
     /// `against` (`yard`: a Sparring Master); `against` empty: whoever the cell tells on.
     Cell { cell: Cell, against: String },
+    /// Speaking to each of these persons (roles, `CreatureDef::role`), in any order: each is
+    /// a part, written under an act of its own ([`QuestDef::part_key`]); with every part in,
+    /// speaking to the giver answers the quest (TB-307).
+    Speak { to: Vec<String> },
+    /// Carrying a thing to the person `to` (a role): the thing is taken (a part,
+    /// [`TAKEN`]: today from the giver, spoken to), and speaking to `to` with it answers the
+    /// quest (TB-308). The thing is the part on the books, not an item in the bag.
+    Carry { to: String },
 }
+
+/// The part a carry deed's thing is taken by: `<key>_taken`.
+pub const TAKEN: &str = "taken";
 
 impl QuestDef {
     /// The trial its pass is written under: an act of its map, which no encounter's
@@ -231,7 +242,56 @@ impl QuestDef {
     pub fn cell(&self) -> Option<Cell> {
         match self.deed {
             Deed::Cell { cell, .. } => Some(cell),
+            Deed::Speak { .. } | Deed::Carry { .. } => None,
         }
+    }
+
+    /// Its parts' names, each written under
+    /// `<key>_<name>`: a speak deed's roles in the row's order, a carry deed's one [`TAKEN`];
+    /// none for a deed of one act.
+    pub fn parts(&self) -> Vec<&str> {
+        match &self.deed {
+            Deed::Cell { .. } => Vec::new(),
+            Deed::Speak { to } => to.iter().map(String::as_str).collect(),
+            Deed::Carry { .. } => vec![TAKEN],
+        }
+    }
+
+    /// Whom the quest waits for once its parts are all in: the giver, or a carry deed's
+    /// receiver.
+    pub fn back_to(&self) -> &str {
+        match &self.deed {
+            Deed::Carry { to } => to,
+            _ => &self.giver,
+        }
+    }
+
+    /// The key a part's pass is written under: `<key>_<role>` (TB-307), an act of the pack's
+    /// trials as its answer's is, so that the hub keeps a quest's progress with no table of
+    /// its own.
+    pub fn part_key(&self, role: &str) -> String {
+        format!("{}_{role}", self.key)
+    }
+
+    /// Whether the part of `role` is among `passed` (a journey's), without making its key.
+    pub fn part_done(&self, role: &str, passed: &[String]) -> bool {
+        let of = |p: &String| {
+            p.strip_prefix(self.key.as_str())
+                .and_then(|r| r.strip_prefix('_'))
+                == Some(role)
+        };
+        passed.iter().any(of)
+    }
+
+    /// The trials it is carried by: its answer's act, then each part's.
+    pub fn acts(&self) -> Vec<TrialDef> {
+        let part = |name: &str| TrialDef {
+            key: self.part_key(name),
+            ..self.act()
+        };
+        std::iter::once(self.act())
+            .chain(self.parts().into_iter().map(part))
+            .collect()
     }
 }
 

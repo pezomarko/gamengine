@@ -828,6 +828,67 @@ Rejected: an "optional" flag (every quest is optional by this contract); a page 
 (the three quests to come have a giver each: three pages of one row); one question a cell for the
 whole table (the prior could never ask of a cell Toma asks of).
 
+*Speaking to people, and a quest's parts (2027-01-01, card TB-307; prior Dobrovit's "Count my
+brethren").* Speaking to a person was the client's alone; now the zone hears of it. What holds:
+
+- **`E` at a person who speaks** says what it said before and also tells the zone whom
+  (`FromClient::Talk`, PROTOCOL.md 70), for every such person: the client keeps no rule of
+  which people matter. The zone takes it as a deed only when the entity is a living person of
+  the pack (an `npc` with a role) within 1.25 times the client's reach of the character's own
+  living body (the two see positions a moment apart), and drops anything else without a
+  word; it takes at most four a second from one connection, in the bucket of the screens'
+  requests.
+- **The kind `speak`**: a row names the persons to greet, by role. Each is **a part**, done in
+  any order, reported and written exactly as an answer is, under an act of its own,
+  `<key>_<role>`: the hub keeps the progress with no table of its own, and the zone and the
+  client read it from the journey's `passed`. With every part on the books, `E` at the giver
+  answers the quest. Parts count from the moment the quest is open (its `after` passed),
+  whether or not the giver was heard; nobody is given a part he did not do.
+- **What a giver says**, for every giver: while none of his quests is open he says his
+  `hello` if he has one (the prior goes on sending newcomers to the dummies), and what he
+  said before if he has none (Toma); an open quest not finished: its `ask`, again while its
+  parts are in work; every part in: `E` answers it and he says its `thanks`; after that,
+  `person.<role>.done`.
+- **What a player sees**: under the objective, "Prior Dobrovit asks" and the quest's `do`
+  with its count (`{done}` of `{max}`); every part in, its `back` line; the journey tab's
+  page the same, and "Done" at the answer. On that page another giver's quest is headed by a
+  name of its own (`quest.<key>.name`, asked by the words check of every quest with no cell),
+  the giver's name beside it in the quieter ink: headed by the giver alone, two quests of one
+  giver read alike (the tester's judgement of TB-306 in the game). The mark over the giver while the quest is open
+  and not heard, and again when every part is in and he waits. At the answer a line as at
+  one of Toma's, the quest's own `done` in place of a letter's.
+
+Rejected: a rule in the client of whom to tell (bytes, and the zone knows the quests); parts as
+a counter on the hub (a table of its own, where an act per part needs none); counting only after
+the giver was heard (the walk a newcomer made before would be done for nothing).
+
+*Carrying a thing (2027-01-02, card TB-308; the gardener's "Herbs for the infirmary").* The kind
+`carry`: a row names the person the thing goes to (`carry = "infirmarian"`). What holds:
+
+- **The thing is a part of the quest, not an item in the bag**: taking it is the part
+  `<key>_taken`, written by the hub as every part is; handing it over answers the quest. No
+  grant, no item row, no icon. Nothing is lost by dying, leaving the zone or logging out: the
+  part is on the books. The words make the basket felt.
+- While the quest is open, **`E` at the giver takes the thing**: he says the quest's `ask` as
+  he gives it, so hearing and taking are one `E`. With it taken, **`E` at the receiver answers
+  the quest** and he says its `thanks`; without it he says his own `hello`, and so does the
+  giver once he has given it. The taking is one rule in the zone (`Run::takes`), whoever or
+  whatever gives the thing: TB-309 adds a place, and a receiver who is the giver himself.
+- **What a player sees**: the giver's mark while the quest is open and not taken; the
+  receiver's mark while the thing is on its way to him (`quests::waits` answers for him too:
+  somebody here has something for you to do); under the objective the giver's block with the
+  quest's `do` before it is taken and its `back` (where to carry it) after; at the answer its
+  `done`; on the other givers' page the row by its name.
+- **The block under the objective follows the quest being worked on**, for every quest: it is
+  the quest heard last or advanced last, whichever came later (a part written, a brother greeted
+  or the basket taken, makes its quest the one under the objective; `quests::advanced`). Until
+  then a word with brother Toma took the count of the brethren off the objective (the tester's
+  judgement of TB-307).
+
+Rejected: a real item, with the hub's grant and hand-in, an item's row and picture, and rules for
+selling, dropping, trading and dying with a thing that is a quest's (the plan's second round,
+with the rewards).
+
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
 every table and test of the seven reads as before). The pack carries it to the hub, the zones and

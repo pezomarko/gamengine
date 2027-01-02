@@ -4551,8 +4551,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
         },
     ];
     // The house's eight brethren (TB-291, 2027-01-01) and its guests and the host's recruits
-    // (TB-292): persons as the porter is, each his own role (and so his own words), the
-    // brethren strikers in their one look, the others in their bodies' frames.
+    // (TB-292) and the refectory's carter (TB-297): persons as the porter is, each his own
+    // role (and so his own words), the brethren strikers in their one look, the others in
+    // their bodies' frames.
     let [hammer, staff, dagger, greatsword, kick] =
         ["hammer", "staff", "dagger", "greatsword", "kick"].map(|k| id(&pack, k));
     let person = |key: &str, name: &str, frame: ArchetypeFrame, primary| CreatureDef {
@@ -4620,6 +4621,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             dagger,
         ),
         person("recruit_bow", "Recruit", ArchetypeFrame::Striker, hammer),
+        person("carter", "Carter", ArchetypeFrame::Infiltrator, dagger),
     ];
     pack.creatures.extend(people);
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {
@@ -4771,6 +4773,38 @@ pub fn pack(rate: TickRate) -> ContentPack {
         quest("toma_weapon", Cell::Spell, "gate", "", "dungeon", 5),
         quest("toma_signature", Cell::Signature, "rite", "", "town", 6),
     ];
+    // Prior Dobrovit's count of his eight brethren (TB-307).
+    let brethren = [
+        "krsevan",
+        "stjepan",
+        "gardener",
+        "cook",
+        "sacristan",
+        "infirmarian",
+        "mason",
+        "carpenter",
+    ];
+    pack.quests.push(QuestDef {
+        key: "count_brethren".into(),
+        giver: "prior".into(),
+        deed: Deed::Speak {
+            to: brethren.map(String::from).to_vec(),
+        },
+        after: "yard".into(),
+        map: "town".into(),
+        letter: None,
+    });
+    // The gardener's basket for the infirmarian (TB-308).
+    pack.quests.push(QuestDef {
+        key: "herbs".into(),
+        giver: "gardener".into(),
+        deed: Deed::Carry {
+            to: "infirmarian".into(),
+        },
+        after: "yard".into(),
+        map: "town".into(),
+        letter: None,
+    });
     pack.carry_quests();
     // GEAR.md 7: the two-handers are heavy blows. (The bow drew on an arrow stack for a
     // day, 2026-10-16; its draw costs stamina and nothing else since GEAR.md 11,

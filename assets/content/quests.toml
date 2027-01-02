@@ -17,20 +17,30 @@
 #   letter   which of the cloister's six letters an answer lights (1 Az to 6 Jest), each once
 #            in the table; none: it lights none
 #
-# The deed that answers it is named by the field of its kind, one a row. One kind today:
+# The deed that answers it is named by the field of its kind, one a row:
 #
 #   cell     the cell's own ability, used by the character's own body so that it tells
 #            (START.md 5): attack, second, guard, skill (the body skill), spell (the weapon
 #            skill), signature. One giver asks one quest a cell; two givers may ask of one.
 #   against  with `cell`: whom the deed is done against, a trial whose creature it must be
 #            (`yard`: a Sparring Master; none: whoever the cell tells on)
+#   speak    the persons to speak to (`E` at each), by role, each a person of the pack, none
+#            twice and never the giver (TB-307). Each is a part, in any order, written as a
+#            pass of its own act `<key>_<role>`; with every part in, speaking to the giver
+#            answers the quest.
 #
-# A later kind of deed is a field of its own in place of `cell`, with what it names beside it
-# (to speak to people, a list of roles; to carry a thing, the person it goes to; to take a
-# thing, the place), and one arm in the zone's judging and one in the client's lines.
+#   carry    the person a thing is carried to, by role, a person of the pack and not the giver
+#            (TB-308). Speaking to the giver takes the thing (a part, the act `<key>_taken`;
+#            the thing is that part on the books, no item in the bag); with it taken, speaking
+#            to this person answers the quest.
+#
+# A later kind of deed (to take a thing at a place) is a field of its own, with what it names
+# beside it, and one arm in the zone's judging and one in the client's lines.
 #
 # Their words are the family `quest` of `assets/words/en.toml` (WORDS.md 4): `ask` and `do`
-# for every row, `letter` for a row that lights one.
+# for every row, `letter` for a row that lights one and `done` (the line at its answer) for one
+# that lights none; a quest of parts also `back` (under the objective once every part is in)
+# and `thanks` (what the giver says at its answer).
 
 # Brother Toma's six, one for each cell of the bar (2026-12-30).
 [[quest]]
@@ -80,3 +90,22 @@ cell = "signature"
 after = "rite"
 map = "town"
 letter = 6
+
+# Prior Dobrovit's count of his brethren (TB-307, 2027-01-01): greet the house's eight, each at
+# his office, then speak to him again. Open after the Yard, as every quest of the house.
+[[quest]]
+key = "count_brethren"
+giver = "prior"
+speak = ["krsevan", "stjepan", "gardener", "cook", "sacristan", "infirmarian", "mason", "carpenter"]
+after = "yard"
+map = "town"
+
+# The gardener's basket of herbs for the infirmary (TB-308, 2027-01-02): taken from him in the
+# herb garden, carried across the precinct to the infirmarian's porch. One basket, nothing to
+# count. Open after the Yard.
+[[quest]]
+key = "herbs"
+giver = "gardener"
+carry = "infirmarian"
+after = "yard"
+map = "town"

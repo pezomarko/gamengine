@@ -429,7 +429,8 @@ true`, for a still `npc` alone (the pack refuses it on any other): the zone hold
 kneel, `anim::KNEEL`, as a scene holds its cast, and he turns to nobody, where every other
 person turns to the player before him (WORLD.md 16, "A person who stands at his post").
 Rejected: seating him as the Sparring Master sits, which every client has drawn as the rest
-pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)*
+pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)* *(2027-01-02, TB-339: the land's block says the same for one post,
+`"pose" "kneel"` or `"pose" "sit"`, WORLD.md 16, "A person who sits".)*
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -663,7 +664,20 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   the table. The words: `ask` and `do` for every row, `letter` for a row that lights one (the
   words check: `Missing` where it lights one, `Orphan` where it lights none). Rejected: an
   "optional" flag (START.md 5: every quest is optional), and `cell` and `letter` kept required
-  with stand-in values for a quest that has neither.
+  with stand-in values for a quest that has neither. *(2027-01-01, TB-307: the kind `speak`.)*
+  `speak = ["krsevan", ...]` in place of `cell` (`Deed::Speak`): the persons to greet, each a
+  person of the pack (`npc` with that role), none twice and never the giver, at least one.
+  Each is a part carried as an act of its own, `<key>_<role>` (`QuestDef::acts`,
+  `ContentPack::carry_quests`; `is_quest_act` says a quest's act or a part's), held as a
+  quest's key is: carried once, as its act, a key nobody else's. `against` is a cell's
+  deed's, and a row that names both `cell` and `speak` is refused. The words of a quest that
+  lights no letter add `done` (the line at its answer), and a quest of parts `back` and
+  `thanks`; a giver of quests has `person.<role>.done`. *(2027-01-02, TB-308: the kind
+  `carry`.)* `carry = "infirmarian"` (`Deed::Carry`): the person a thing goes to, a person of
+  the pack and not the giver. Its one part is the thing taken, the act `<key>_taken`
+  (`gm_core::trial::TAKEN`, `QuestDef::parts`); `QuestDef::back_to` names whom the quest
+  waits for once its parts are in (the giver, or this receiver). One of `cell`, `speak` and
+  `carry` a row.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
@@ -685,7 +699,9 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   and `pilgrim_veteran` (the veteran, a colossus), all empty-handed; `recruit_spear` (the brute, a colossus, a spear), `recruit_sword` (the
   whelp, an infiltrator, a sword) and `recruit_bow` (the huntress, a striker, a bow). A
   newcomer of one of those bodies wears the same look: nothing else is there to wear
-  without a new cast row.
+  without a new cast row. 2027-01-02 (TB-297): `carter`, a guest at table in the cloister's
+  refectory, in the thiefman's look (the man in charcoal with two belts, an infiltrator),
+  empty-handed; a body's look no person wore before.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

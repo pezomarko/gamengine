@@ -8,9 +8,124 @@
 //! players make a handful of distances a tick.
 
 use glam::Vec3;
+use gm_core::rng::Rng;
+use gm_core::tick::Tick;
 use gm_core::vocab::EntityId;
 
 use crate::sense::Body;
+
+/// A stop of a person who walks round his stops (TB-295, docs/WORLD.md 16, "A person who
+/// walks"): where he goes, the way he faces there (his post's way where none is given) and
+/// how long he stands there in seconds (drawn from the zone's seed where none is given).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stop {
+    pub at: Vec3,
+    pub yaw: Option<f32>,
+    pub secs: Option<u16>,
+}
+
+/// How fast a person walks, in units a second: a man's walk, 1.5 m/s (the clips draw
+/// anything from 31 to 172 as a walk).
+pub(super) const WALK_SPEED: f32 = 48.0;
+
+/// How near a stop he has come to it, in units.
+pub(super) const AT_STOP: f32 = 24.0;
+
+/// The share of his speed (`max_speed`) a walking person wishes for, by how fast he goes
+/// (`speed`): twice a walk's below a walk, a walk's at it. A walk's wish alone never gets him
+/// past 7 units a second on land: there the mover's friction is always the doubled one of a
+/// leading edge over a drop (its probe starts in the ground, and gm-land's trace answers that
+/// with a fraction of 1), and at so small a wish it takes more each tick than he gains.
+pub(super) fn pace(speed: f32, max_speed: f32) -> f32 {
+    let want = match speed < WALK_SPEED {
+        true => 2.0 * WALK_SPEED,
+        false => WALK_SPEED,
+    };
+    want / max_speed.max(1.0)
+}
+
+/// How long he stands at a stop with no time of its own: 20 to 40 seconds.
+const STANDS_S: (f32, f32) = (20.0, 40.0);
+
+/// How long he walks toward a stop he does not reach before he goes on to the next.
+const GIVES_UP_S: u32 = 60;
+
+/// How much ground beyond his farthest stop is held for a person's round on land, in units
+/// (8 m: room to step round somebody in his way).
+pub(super) const ROUND_MARGIN: f32 = 256.0;
+
+/// A person going round his stops, from the first (his post) to the last and round again.
+pub(super) struct Round {
+    stops: Vec<Stop>,
+    /// The stop he goes to, or stands at.
+    at: usize,
+    /// Standing there until this tick; `None` while he is on his way.
+    until: Option<Tick>,
+    /// The ticks he has walked toward `at`.
+    walked: u32,
+    rng: Rng,
+}
+
+/// What a person going round does this tick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Doing {
+    /// On his way to this place.
+    Walk(Vec3),
+    /// Standing at a stop, facing its way (his post's where it has none).
+    Stand(Option<f32>),
+}
+
+impl Round {
+    /// A round over `stops` (at least two), for the body `id` of a zone seeded `seed`. He
+    /// stands at his post, the first stop, first.
+    pub(super) fn new(stops: Vec<Stop>, seed: u64, id: EntityId) -> Round {
+        Round {
+            stops,
+            at: 0,
+            until: None,
+            walked: 0,
+            rng: Rng::new(seed ^ u64::from(id).rotate_left(32) ^ 0x70e5),
+        }
+    }
+
+    /// The farthest a stop is from `post`, in units.
+    pub(super) fn reach(&self, post: Vec3) -> f32 {
+        let far = self.stops.iter().map(|s| (s.at - post).truncate().length());
+        far.fold(0.0, f32::max)
+    }
+
+    /// The stops, in order.
+    pub(super) fn stops(&self) -> &[Stop] {
+        &self.stops
+    }
+
+    /// What he does this tick, standing at `pos` at tick `now` of a zone of `hz` ticks a
+    /// second: on his way until he is at the stop (or has walked toward it long enough to
+    /// give it up), then standing his time there, then on to the next. Not asked while a
+    /// player stops him: his standing time runs on, his walking time does not.
+    pub(super) fn step(&mut self, pos: Vec3, now: Tick, hz: u32) -> Doing {
+        let stop = &self.stops[self.at];
+        if let Some(until) = self.until {
+            if gm_core::sim::tick_delta(now, until) < 0 {
+                return Doing::Stand(stop.yaw);
+            }
+            self.at = (self.at + 1) % self.stops.len();
+            (self.until, self.walked) = (None, 0);
+            return Doing::Walk(self.stops[self.at].at);
+        }
+        let there = (stop.at - pos).truncate().length() <= AT_STOP;
+        if there || self.walked >= GIVES_UP_S * hz {
+            let secs = match stop.secs {
+                Some(secs) => f32::from(secs),
+                None => self.rng.range_f32(STANDS_S.0, STANDS_S.1),
+            };
+            self.until = Some(now.wrapping_add((secs * hz as f32) as Tick));
+            return Doing::Stand(stop.yaw);
+        }
+        self.walked += 1;
+        Doing::Walk(stop.at)
+    }
+}
 
 /// How near a player stands for a person to turn to him: the reach `E` speaks to a person
 /// at (`gm_net::control::NPC_REACH`, 160 units; this crate does not see `gm-net`).
@@ -106,6 +221,62 @@ mod tests {
         assert_eq!(faces(&[a, b], at, Some(1)), Some(a), "the one he faces");
         let gone = (1, Vec3::new(REACH + 1.0, 0.0, 0.0));
         assert_eq!(faces(&[gone, b], at, Some(1)), Some(b));
+    }
+
+    /// TB-295: he stands his time at his post, the first stop, then walks to the next,
+    /// stands there, and so round again; a stop he does not reach is given up after a minute
+    /// of walking; the times not given are drawn from the seed, 20 to 40 seconds.
+    #[test]
+    fn a_round_stands_at_each_stop_and_goes_on() {
+        let hz = 64;
+        let stop = |x: f32, secs: Option<u16>| Stop {
+            at: Vec3::new(x, 0.0, 0.0),
+            yaw: Some(90.0),
+            secs,
+        };
+        let mut round = Round::new(vec![stop(0.0, Some(2)), stop(500.0, Some(1))], 7, 3);
+        assert_eq!(round.reach(Vec3::ZERO), 500.0);
+        let post = Vec3::ZERO;
+        assert_eq!(round.step(post, 0, hz), Doing::Stand(Some(90.0)));
+        assert_eq!(round.step(post, 2 * hz - 1, hz), Doing::Stand(Some(90.0)));
+        let next = Vec3::new(500.0, 0.0, 0.0);
+        assert_eq!(
+            round.step(post, 2 * hz, hz),
+            Doing::Walk(next),
+            "his time is up"
+        );
+        assert_eq!(
+            round.step(Vec3::new(300.0, 0.0, 0.0), 2 * hz + 1, hz),
+            Doing::Walk(next)
+        );
+        let there = Vec3::new(490.0, 5.0, 0.0);
+        assert_eq!(round.step(there, 3 * hz, hz), Doing::Stand(Some(90.0)));
+        assert_eq!(
+            round.step(there, 4 * hz, hz),
+            Doing::Walk(post),
+            "round again"
+        );
+        // A stop he never reaches: a minute of walking, then he stands there as if arrived.
+        let mut stuck = Round::new(vec![stop(0.0, Some(1)), stop(9000.0, None)], 7, 3);
+        stuck.step(post, 0, hz);
+        let mut t = hz;
+        while stuck.step(post, t, hz) != Doing::Stand(Some(90.0)) && t < 100 * hz {
+            t += 1;
+        }
+        assert_eq!(t, hz + 60 * hz + 1, "given up after a minute of walking");
+        // Drawn times: 20 to 40 s, the same for the same seed and body.
+        let drawn = |seed: u64| {
+            let mut r = Round::new(vec![stop(0.0, None), stop(500.0, None)], seed, 3);
+            r.step(post, 0, hz);
+            let mut t = 1;
+            while r.step(post, t, hz) != Doing::Walk(next) {
+                t += 1;
+            }
+            t
+        };
+        assert!((20 * hz..=40 * hz).contains(&drawn(7)), "{}", drawn(7));
+        assert_eq!(drawn(7), drawn(7));
+        assert_ne!(drawn(7), drawn(8));
     }
 
     /// Only a living player is one to turn to: not a creature, not a companion, not the dead.

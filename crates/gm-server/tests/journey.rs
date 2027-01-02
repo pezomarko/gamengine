@@ -551,7 +551,7 @@ fn stages_and_answers<'a>(
     content: &ContentPack,
     trials: &'a [String],
 ) -> (Vec<&'a str>, Vec<&'a str>) {
-    let question = |t: &&str| content.quests.iter().any(|q| q.key == *t);
+    let question = |t: &&str| content.is_quest_act(t);
     trials
         .iter()
         .map(String::as_str)

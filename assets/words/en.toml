@@ -1596,6 +1596,7 @@ a = "prior Dobrovit"
 line = "The prior of the house. He built its church."
 prompt = "Talk to prior Dobrovit"
 hello = "Welcome to the monastery. Newcomers begin at those dummies."
+done = "You know the house now. Go in peace."
 
 # The house's eight brethren (TB-291, 2027-01-01; docs/story/content/PEOPLE.md 6), each at his
 # office's place: Krševan and Stjepan are the story's, with lines of their own from it; the others
@@ -1621,13 +1622,14 @@ a = "the gardener"
 line = "One of the brethren. He keeps the herb garden."
 prompt = "Talk to the gardener"
 hello = "Sage for the throat, rue for the eyes. Walk on the paths, not the beds."
+done = "The infirmary has what it needs. Keep to the paths."
 
 [person.cook]
 name = "Cook"
 a = "the cook"
 line = "One of the brethren. He cooks for the house and keeps its fishpond."
 prompt = "Talk to the cook"
-hello = "No meat in Lent. The pond feeds the house until Easter."
+hello = "The fire is never let out. No meat in Lent: the pond feeds the house until Easter."
 
 [person.sacristan]
 name = "Sacristan"
@@ -1702,6 +1704,13 @@ a = "an archer"
 line = "New to the king's host. She is learning the bow."
 prompt = "Talk to the archer"
 hello = "The Templars passed my village. I am here to learn what to do next time."
+
+[person.carter]
+name = "Carter"
+a = "a carter"
+line = "A guest of the house. He brought its salt and waits for his flour."
+prompt = "Talk to the carter"
+hello = "Salt up from the marsh, flour back down. The brothers feed whoever brings the salt."
 
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
@@ -2152,6 +2161,31 @@ line = "The Rite is performed at its altar."
 name = "Cloister"
 the = "the cloister"
 line = "Covered walks round a garden court."
+
+[place.refectory]
+name = "Refectory"
+the = "the refectory"
+line = "The brethren's hall, where they eat together."
+
+[place.kitchen]
+name = "Kitchen"
+the = "the kitchen"
+line = "The brethren's bread and pots are made ready at its hearth."
+
+[place.cellar]
+name = "Cellar"
+the = "the cellar"
+line = "Brother Stjepan keeps the house's wine and cheese here."
+
+[place.storeroom]
+name = "Storeroom"
+the = "the storeroom"
+line = "Grain, salt and flour for the kitchen next door."
+
+[place.chapter_house]
+name = "Chapter House"
+the = "the chapter house"
+line = "The brethren meet here each morning before the prior's seat."
 
 [place.mill]
 name = "Mill"
@@ -3066,6 +3100,27 @@ letter = "Dobro"
 ask = "The Rite woke {ability} in your weapon. Do you know what woke? Use it."
 do = "Use {ability}, your signature. A miss is no answer."
 letter = "Jest"
+
+# Prior Dobrovit's count (TB-307, 2027-01-01; working text): the story's own sentence, then what
+# he asks. A quest of another giver has a name of its own, the line at its answer (`done`), the
+# line that sends the player back (`back`) and the giver's thanks.
+[quest.count_brethren]
+name = "Count My Brethren"
+ask = "I had nine brethren. I have eight. Greet each where he works, then come back to me."
+do = "Brethren greeted: {done} of {max}."
+back = "Return to prior Dobrovit."
+thanks = "Eight. Then the house still stands. Thank you."
+done = "You have greeted all of the prior's brethren."
+
+# The gardener's basket of herbs for the infirmarian (TB-308, 2027-01-02; working text): the
+# basket is the part taken, no item in the bag, so the words make it felt.
+[quest.herbs]
+name = "The Infirmary's Herbs"
+ask = "The infirmarian is short of sage and rue. Take him this basket, and keep to the paths."
+do = "Take the basket of herbs from the gardener."
+back = "Carry the basket of herbs to the infirmarian."
+thanks = "Sage and rue, and fresh. The Yard's cracked heads will thank you."
+done = "The infirmarian has his herbs."
 
 # His own sentence for an ability, in place of `ask`, where he has one: the key is the ability's.
 # Optional rows: an ability that is renamed keeps its sentence ({ability} is its name), and one
