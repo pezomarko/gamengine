@@ -388,6 +388,12 @@ impl Sound {
         self.send_master();
     }
 
+    /// The air's own volume, 0 to 100, under the master (SOUND.md 3.2's `ambience`). A dump
+    /// that keeps the air has it at this volume, as it has the music at the music's.
+    pub fn set_ambience(&mut self, ambience: u8) {
+        self.air.set_volume(ambience);
+    }
+
     fn send(&mut self, c: Command) {
         #[cfg(not(target_arch = "wasm32"))]
         {

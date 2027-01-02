@@ -578,6 +578,19 @@ sound" box), on the settings page as a slider and a box, applied at once, saved 
 other settings are (CLIENT.md 8). A muted game still counts its cues (the report of 7
 says what *would* be heard).
 
+`ambience` (since 2027-01-02; 0–100, default 60; its gain `(ambience / 100)²`, so 0.36 or
+-8.9 dB to begin with) is the air's own volume under the master: over the bed, the things'
+loops and their one-shots (3.3: a fire's pops, a forge's blows, a bell), not over the cues of
+bodies and blows and not over the music, which has its own (MUSIC.md 10.2). On the settings
+page beside the volume, by the same steps; applied at once (a loop goes to it over its
+voice's 0.1 s line), saved and read the same in a browser. At 0 the air is silent: no loop is
+told, no one-shot started, and its voices are free; the things' clocks run on, so turning it
+up rings no bell that was due meanwhile. Why: the director, playing (2027-01-02), heard "a
+constant white noise kind of sound in town", and had nothing to turn down but the whole game.
+The default and the curve are the lead's numbers, for an ear to say last. Rejected: the kinds'
+own numbers lowered (they are the composer's balance, place against place; the volume keeps
+it).
+
 ### 3.3 The air of a place (2026-12-25, the composer's AIR.md 9)
 
 `gm-client/src/sound/air.rs`, on the numbers of `gm-model/src/sound/air.rs`. Nothing of it is
@@ -597,7 +610,7 @@ and a bell rings by the world's clock.
   land** (since 2026-12-26; WORLD.md 2.4) the zone the body stands in names it the same way,
   its `gm_ambience` read as a map's word from the frame the body is in the zone
   (`Sound::air_named`, in a browser too since 2026-12-27, which until then heard the map
-  name's air on all of a land: the Town's `murmur,wind` in the open valley; the log says each
+  name's air on all of a land: the Town's air, then `murmur,wind`, in the open valley; the log says each
   one named): the valley's `vale` is that kind, `wind` and `murmur,wind` the kinds
   of those names, as on a map. Only the kinds change at a zone's edge (over the voices' 0.1 s
   line); the land's places are read as a map's (its map of nothing: their boxes, the pieces'
@@ -705,13 +718,15 @@ and a bell rings by the world's clock.
 - **A change of place** comes over the air voices' own line (0.1 s): at a welcome the map's
   kinds come in, a zone left takes every air voice out over 8 ms (`Quiet`, 3), a voice let go
   or left is taken again only once it has gone quiet.
-- **Muting the game mutes the air** (it is under the master); it has no setting of its own.
+- **Muting the game mutes the air** (it is under the master). Its own volume is `ambience`
+  (3.2, since 2027-01-02; until then it had none): every level named here is the air's at
+  `ambience = 100`, and a dump that keeps the air (`GM_DUMP_AIR=1`) has it at the setting.
 
 **What a place names** (`gm-bsp/src/air.rs`; BUILDING.md's vocabulary):
 
 | Where | Key | Values |
 |---|---|---|
-| a map's worldspawn | `gm_ambience` | a kind, `none`, or kinds with commas, each whole; a map that says nothing goes by its name (`town` is `murmur,wind`, `dungeon` `drone`, any other `wind`: v1's rule) |
+| a map's worldspawn | `gm_ambience` | a kind, `none`, or kinds with commas, each whole; a map that says nothing goes by its name (`town` is `town`, `dungeon` `drone`, any other `wind`: v1's rule) |
 | a `gm_area` | `ambience`, `ambience_band` | the kind inside its box; the units of depth inside it over which it comes in (512, 16 m, when left out) |
 | a `gm_flame` of `size` 1.5 or more | (none) | sounds as a fire (a torch's is 1) |
 | a `gm_forge` | (none) | sounds as a forge |
@@ -724,9 +739,15 @@ nearest of its four sides (its floor and ceiling bound it and do not fade it), e
 under it is multiplied by `1 - w` and its own kind added at `w`. Because the weights come from
 where the body stands, a body that stops on a line hears the mixture hold. The kinds and
 weights make one bed, so a loop two kinds share never stops and starts: its gain and pitch
-slide. **Today's three maps** name today's three kinds (2026-12-25): the town `murmur,wind`,
-the dungeon `drone`, the arena `wind`; so they sound as places of their kind, at v1's levels,
-without the pumping; the test room says nothing and is `wind` by its name. No area of them
+slide. **Today's three maps** name their kinds: the dungeon `drone` and the
+arena `wind` (2026-12-25: v1's levels without the pumping), and the town `town` since
+2027-01-02 (-33.2 LUFS: the wind kept off, people somewhere near). Until then the town said
+`murmur,wind`, v1's two loops whole: at -26.3 LUFS the loudest air of any map, both of them
+filtered noise, and heard as a constant hiss; rejected: the two kept and turned down (the
+composer had already drawn a town's air). Measured in the client's own
+dumps at the spawn (offline, `GM_DUMP_AIR=1`, 28 s, master in full): -27.3 LUFS before, -34.4
+as `town`, -43.3 at the `ambience` of 60 a player begins with. The test room says nothing and
+is `wind` by its name. No area of them
 names an air yet (the composer's design names places of the land: AIR.md 4). A kind's name no
 row has is silent and logged (a map check that refuses it is proposed, not built). **The
 kinds are a table in code** (`gm_model::sound::air::KIND`, eighteen rows), not content: moving

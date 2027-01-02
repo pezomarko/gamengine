@@ -179,9 +179,9 @@ mod tests {
         );
     }
 
-    /// SOUND.md 3.3, as the built maps say it (2026-12-25): today's three places name today's
-    /// three kinds, which sound as they did (the town `murmur,wind`, the dungeon `drone`, the
-    /// arena `wind`); the test room says nothing and goes by its name.
+    /// SOUND.md 3.3, as the built maps say it: the town `town` (since 2027-01-02; `murmur,wind`
+    /// before it), the dungeon `drone`, the arena `wind`; the test room says nothing and goes
+    /// by its name.
     #[test]
     fn the_built_maps_name_their_air() {
         let said = |name: &str| {
@@ -191,7 +191,7 @@ mod tests {
             );
             Bsp::load(std::path::Path::new(&path)).unwrap().air()
         };
-        assert_eq!(said("town").kinds.as_deref(), Some("murmur,wind"));
+        assert_eq!(said("town").kinds.as_deref(), Some("town"));
         assert_eq!(said("dungeon").kinds.as_deref(), Some("drone"));
         assert_eq!(said("arena").kinds.as_deref(), Some("wind"));
         assert_eq!(said("test_room"), MapAir::default());

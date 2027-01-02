@@ -401,6 +401,9 @@ fn differs(was: &Told, is: &Told) -> bool {
 pub struct Air {
     /// A dump without the air (what the gate measures: SOUND.md 7) tells nothing.
     off: bool,
+    /// The player's own gain over all of it, the bed, the things' loops and their one-shots
+    /// (SOUND.md 3.2's `ambience`): 1 is the composer's levels, 0 no air at all.
+    volume: f32,
     /// The kinds the map names, each whole (`murmur,wind`: both at 1), and the word that
     /// named them (the same word again changes nothing: an offline land says its zone's
     /// every frame).
@@ -435,6 +438,7 @@ impl Air {
     pub fn new(off: bool) -> Air {
         Air {
             off,
+            volume: 1.0,
             kinds: Vec::new(),
             said: String::new(),
             rooms: Vec::new(),
@@ -455,13 +459,20 @@ impl Air {
         }
     }
 
+    /// The air's own volume (SOUND.md 3.2): 0 to 100, its gain `(ambience / 100)^2`. The
+    /// loops that sound go to it over their voices' line (`RAMP_SECS`), from the next frame.
+    pub fn set_volume(&mut self, ambience: u8) {
+        let v = f32::from(ambience.min(100)) / 100.0;
+        self.volume = v * v;
+    }
+
     /// The air of a map by its name, until the map says it (SOUND.md 3.3): today's three
     /// places' kinds.
     pub fn by_name(&mut self, map: &str) {
         let name = map.rsplit('/').next().unwrap_or(map);
         let name = name.strip_suffix(".bsp").unwrap_or(name);
         self.named(match name {
-            "town" => "murmur,wind",
+            "town" => "town",
             "dungeon" => "drone",
             "" => "none",
             _ => "wind",
@@ -659,6 +670,7 @@ impl Air {
         self.bed(&here);
         let bed = self.wants.len();
         self.things_loops(l, SLOTS - bed);
+        self.turned_down();
         self.assign();
         self.shots(l, dt, free);
         let used = self.holds.iter().filter(|h| h.is_some()).count() as u32;
@@ -678,6 +690,18 @@ impl Air {
                 "air-at\t{kinds}\t{}\t-\t-\tair\t{used}\t{:.1}\t{:.1}\t{:.1}",
                 l.yaw, l.pos.x, l.pos.y, l.pos.z
             ));
+        }
+    }
+
+    /// The player's own volume over what is wanted of the loops. At nothing none is wanted:
+    /// what was held goes out over its line, and the voices are free.
+    fn turned_down(&mut self) {
+        if self.volume <= 0.0 {
+            self.wants.clear();
+        }
+        for (_, told) in self.wants.iter_mut() {
+            told.left *= self.volume;
+            told.right *= self.volume;
         }
     }
 
@@ -1040,7 +1064,13 @@ impl Air {
         lo + ((self.draw() * n) as u8).min(hi - lo)
     }
 
+    /// A thing's one-shot, at the player's own volume of the air. (With the air at nothing the
+    /// things' clocks still run, so that turning it up does not ring every bell at once.)
     fn cue(&mut self, cue: Cue, pitch: f32, left: f32, right: f32, t: &Placed) {
+        if self.volume <= 0.0 {
+            return;
+        }
+        let (left, right) = (left * self.volume, right * self.volume);
         HEARD.cues.fetch_add(1, Ordering::Relaxed);
         self.out.push(Command::AirCue {
             cue,

@@ -1392,7 +1392,7 @@ pub const KINDS: usize = 18;
 
 pub static KIND: [Kind; KINDS] = [
     // Today's three names, at today's levels: wind as the game has it (the arena, any map
-    // that says it), -28.4 LUFS; the crowd (the town map says `murmur,wind`), -30.4; the
+    // that says it), -28.4 LUFS; the crowd (one of the old town's two), -30.4; the
     // dungeon's air, -27.8.
     kind("wind", [Some([0.2555, 1.0, 6.0]), None, None, None, None]),
     kind("murmur", [None, None, Some([0.3301, 1.0, 2.0]), None, None]),
