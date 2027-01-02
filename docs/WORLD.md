@@ -5032,6 +5032,18 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     (12 to 20%): a gain in the look, but the cover's check and the client's hiding of the land's
     own instances of a cover model (the gardens' 21 flowering bushes) would change for it: a
     card of its own, with a new plant of the pack as the other way.
+  - 2027-01-01 (board card TB-263): the flowering bush grown over the ferns, the woods' shrubs at
+    eye height. `bush_flowers` (1.6 m at scale 1; grown at 0.9 to 1.3, 1.4 to 2.1 m tall) on
+    `bo_forest` at 0.012 a square metre, with no collider as the rest. The content's check takes a
+    model the cover grows when it is a detail model or one that stops nobody (`blocks = false`,
+    its boxes a shadow's only), and a model of the table that `keeps_land` keeps the land's own
+    instances drawn: the Green's hedge and the gardens' 21 flowering bushes stay (the client
+    hid every land instance of a model it grows). Lines clear at 60 m 12 to 20% (15 to 22% with
+    the ferns alone, the median line 12.5 to 16.5 m). The client: native +1,728 bytes, WebGPU wasm
+    +1,170 raw and +559 packed (1,110,005 of 1,114,112), WebGL +1,125 raw, +97 packed. The
+    fourteen eyes' 99th frame (integrated GPU, the lower of two passes, load 0.5 to 2.4) within
+    -0.4 to +0.7 ms of the ferns alone, 3.4 ms or more under the morning before the forest (E09,
+    11.97 against 15.42 ms); inside the wood +0.11 ms at F04 and +0.05 at F03w.
   - The woods' rocks to their table (the count's 5 a hectare; 5.6 since TB-208): `rocks_woods`
     draws with a chance of 0.22 a cell of 16 m (0.25 before), 1,973 rocks of the woods (794
     `rock_b`, 1,179 `rock_small`; 2,219 before), 5.0 a hectare of the forest's 394.9; the valley

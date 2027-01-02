@@ -680,7 +680,9 @@ fn the_forest_at_eye_height_by_its_trunks_bushes_and_ferns() {
     // a fern stands over the eye only on ground that rises, and the cover grows to 40 m, so
     // the land's 0.17 to 0.24 becomes 0.15 to 0.22 (the median line 15 to 23 m).
     const LAND_60: [f64; 2] = [0.15, 0.45];
-    const GROWN_60: [f64; 2] = [0.12, 0.40];
+    // Since the flowering bush grows over the ferns (TB-263, 2027-01-01), 1.4 to 2.1 m at 0.012 a
+    // square metre: 0.12 to 0.20 (the median line 12.5 to 16.5 m).
+    const GROWN_60: [f64; 2] = [0.08, 0.40];
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let vg = b.vground.as_ref().unwrap();
