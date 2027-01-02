@@ -4474,7 +4474,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             spares: 0.0,
         },
         // The monastery's people (TB-216), persons as the porter is: Sveti Ćiril at the
-        // church's altar (a caster's frame, as his look), the prior, one of the brethren.
+        // church's altar (a caster's frame, as his look), the prior.
         CreatureDef {
             key: "ciril".into(),
             name: "Sveti Ćiril".into(),
@@ -4533,36 +4533,50 @@ pub fn pack(rate: TickRate) -> ContentPack {
             might: 1.0,
             spares: 0.0,
         },
-        CreatureDef {
-            key: "monk".into(),
-            name: "Monk".into(),
-            build: Build {
-                mode: Mode::Action,
-                body: None,
-                frame: ArchetypeFrame::Striker,
-                attributes: Attributes::flat(5),
-                aspects: Aspects::NONE,
-                primary: id(&pack, "hammer"),
-                secondary: id(&pack, "kick"),
-                guard: None,
-                actives: vec![],
-            },
-            health: 100,
-            stagger_threshold: 0,
-            sight: 0.0,
-            leash: 0.0,
-            boss: false,
-            scale: 1.0,
-            respawn_s: 0,
-            loot: None,
-            still: true,
-            npc: true,
-            role: "monk".into(),
-            wears: [String::new(), String::new(), String::new()],
-            might: 1.0,
-            spares: 0.0,
-        },
     ];
+    // The house's eight brethren (TB-291, 2027-01-01): persons as the porter is, each his own
+    // role (and so his own words), in the brethren's one look.
+    let (hammer, kick) = (id(&pack, "hammer"), id(&pack, "kick"));
+    let brother = |key: &str, name: &str| CreatureDef {
+        key: key.into(),
+        name: name.into(),
+        build: Build {
+            mode: Mode::Action,
+            body: None,
+            frame: ArchetypeFrame::Striker,
+            attributes: Attributes::flat(5),
+            aspects: Aspects::NONE,
+            primary: hammer,
+            secondary: kick,
+            guard: None,
+            actives: vec![],
+        },
+        health: 100,
+        stagger_threshold: 0,
+        sight: 0.0,
+        leash: 0.0,
+        boss: false,
+        scale: 1.0,
+        respawn_s: 0,
+        loot: None,
+        still: true,
+        npc: true,
+        role: key.into(),
+        wears: [String::new(), String::new(), String::new()],
+        might: 1.0,
+        spares: 0.0,
+    };
+    let brethren = [
+        brother("krsevan", "Brother Krševan"),
+        brother("stjepan", "Brother Stjepan"),
+        brother("gardener", "Gardener"),
+        brother("cook", "Cook"),
+        brother("sacristan", "Sacristan"),
+        brother("infirmarian", "Infirmarian"),
+        brother("mason", "Mason"),
+        brother("carpenter", "Carpenter"),
+    ];
+    pack.creatures.extend(brethren);
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {
         key: key.into(),
         name: format!("Trial of the Warden: the {role}"),
