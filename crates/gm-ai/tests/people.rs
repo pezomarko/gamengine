@@ -279,6 +279,139 @@ fn a_round_on_land_has_its_ground_held() {
     );
 }
 
+/// TB-346: a wall across x 400..416 (16 thick, as the cloister kitchen's) with a door of 2 m
+/// in it (y -32..32), and the porter given a round through it: his post at x 100, where he
+/// stands a second, and a stop at x 800. Neither stop shuts a way.
+fn through_a_door() -> (Scene, EntityId) {
+    let mut world = BoxWorld::floor();
+    world.push(
+        Vec3::new(400.0, -800.0, 0.0),
+        Vec3::new(416.0, -32.0, 256.0),
+    );
+    world.push(Vec3::new(400.0, 32.0, 0.0), Vec3::new(416.0, 800.0, 256.0));
+    let spawn = Spawn {
+        origin: CAMP,
+        yaw: 0.0,
+        team: 1,
+    };
+    let mut zone = Zone::new(RATE, 1, vec![spawn], common::content());
+    let post = CreatureSpawn {
+        creature: "porter".into(),
+        encounter: "porter".into(),
+        origin: at(100.0),
+        yaw: 0.0,
+    };
+    let director = Director::new(&mut zone, &world, "dungeon", &[CAMP], &[post], 1);
+    let mut scene = Scene {
+        rate: RATE,
+        world,
+        zone,
+        director,
+        events: Vec::new(),
+        news: Vec::new(),
+    };
+    let person = scene.director.creatures_of(&scene.zone, "porter")[0].0;
+    let round = vec![stop(at(100.0), 0.0, 1), stop(at(800.0), 0.0, 60)];
+    let (zone, world) = (&scene.zone, &scene.world);
+    let in_a_way = scene.director.walk_rounds(zone, world, vec![(0, round)]);
+    assert_eq!(in_a_way, [], "no stop of his shuts a way");
+    (scene, person)
+}
+
+fn origin(scene: &Scene, id: EntityId) -> Vec3 {
+    scene.zone.player(id).unwrap().mover.mv.origin
+}
+
+/// The yaw from `from` to `to`, in degrees.
+fn yaw_to(from: Vec3, to: Vec3) -> f32 {
+    (to.y - from.y).atan2(to.x - from.x).to_degrees()
+}
+
+/// Steps until the person's x is `x` or more (at most 20 s).
+fn walk_to(scene: &mut Scene, person: EntityId, x: f32) {
+    let mut t = 0;
+    while scene.x(person) < x && t < 20 * RATE.hz() {
+        scene.step(&[]);
+        t += 1;
+    }
+    assert!(
+        scene.x(person) >= x,
+        "he walked to {x}: {}",
+        scene.x(person)
+    );
+}
+
+/// TB-346: a player stands beyond a door of 2 m, and he comes within her reach (160) while he
+/// walks through it. He does not stand in the door for her (he would shut it to her and to
+/// everybody else), but walks on until his body is clear of it and of its mouth, and there he
+/// stands, turned to her.
+#[test]
+fn a_walker_stands_for_a_player_only_clear_of_a_door() {
+    let (mut scene, person) = through_a_door();
+    let player = scene.human(2500.0, 0, 0);
+    // 4.5 m beyond the wall and 2 m aside: he comes within her reach in the doorway.
+    let her = Vec3::new(560.0, 60.0, 24.0);
+    scene.zone.player_mut(player).unwrap().mover.mv.origin = her;
+    walk_to(&mut scene, person, 300.0);
+    scene.run(6.0, &[]);
+    let stood = origin(&scene, person);
+    scene.run(1.0, &[]);
+    let now = origin(&scene, person);
+    assert!((now - stood).length() < 2.0, "standing: {now} from {stood}");
+    assert!(
+        now.x - 16.0 > 416.0 + 32.0,
+        "his body clear of the door and of its mouth: {now}"
+    );
+    assert!((her - now).length() <= 160.0, "within her reach: {now}");
+    let yaw = scene.zone.player(person).unwrap().mover.yaw;
+    assert!(apart(yaw, yaw_to(now, her)) < 2.0, "turned to her: {yaw}");
+    let told = |e: &DirectorEvent| matches!(e, DirectorEvent::Encounter { .. });
+    assert!(!scene.news.iter().any(told), "nobody is told of a fight");
+}
+
+/// TB-346: a player steps into the far mouth of the door, head-on, while he is in it: he cannot
+/// go on, and he does not push or wait in the door: he gives way, back the way he came until
+/// his body is clear of the door, and stands there turned to her. She stays there 20 s, and he
+/// stands clear all the while, not pacing to and fro between the ends. When she has gone he
+/// takes up his round through the door to his next stop.
+#[test]
+fn a_walker_gives_way_in_a_door_and_stands_clear() {
+    let hz = RATE.hz();
+    let (mut scene, person) = through_a_door();
+    let player = scene.human(2500.0, 0, 0);
+    walk_to(&mut scene, person, 396.0);
+    let me = origin(&scene, person);
+    let her = Vec3::new(me.x + 44.0, me.y, 24.0);
+    scene.zone.player_mut(player).unwrap().mover.mv.origin = her;
+    scene.run(10.0, &[]);
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for _ in 0..20 * hz {
+        scene.step(&[]);
+        let x = scene.x(person);
+        (lo, hi) = (lo.min(x), hi.max(x));
+    }
+    assert!(hi - lo < 4.0, "standing, not pacing: x {lo} to {hi}");
+    assert!(
+        hi + 16.0 < 400.0 - 32.0,
+        "his body clear of the door and of its mouth: x {hi}"
+    );
+    let now = origin(&scene, person);
+    let yaw = scene.zone.player(person).unwrap().mover.yaw;
+    assert!(apart(yaw, yaw_to(now, her)) < 2.0, "turned to her: {yaw}");
+    // She goes: the way is free, and he walks through the door to his stop.
+    scene.stand(player, 2500.0);
+    let mut t = 0;
+    while scene.x(person) < 800.0 - 24.0 && t < 30 * hz {
+        scene.step(&[]);
+        t += 1;
+    }
+    assert!(
+        scene.x(person) >= 800.0 - 24.0,
+        "at his next stop: {}",
+        scene.x(person)
+    );
+}
+
 /// TB-339: a person posted seated (the land's `pose` `sit`) is held seated from the first
 /// tick on the seat under his post (a bench's top, 18 units over the floor: neither floating
 /// nor sunk), faces his post's way whoever comes, and walks nowhere though he has a round.
