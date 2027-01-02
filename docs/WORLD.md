@@ -4317,7 +4317,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   people's table. Each z is where a body let down on the built land comes to rest, 16 u over it.
   - Brother Krševan at the writing room's door: the cloister's north walk, 1.25 m before the
     north range, between two piers (seen from the slype through the arcade); the garth's monk
-    moved there.
+    moved there. Moved 8.5 m east along the walk by TB-292 (below).
   - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
     slype, facing the way up from the rings.
   - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
@@ -4329,28 +4329,86 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - The infirmarian by the infirmary's porch, 4 m north of its door, facing the court and the
     gate (the court's monk moved there); the mason and the carpenter at the church's works, 5 and
     8 m south of the south aisle (the west door's monk moved there), where TB-290's builders' yard
-    is to stand round them.
+    is to stand round them. Moved before the west front by TB-292 (below).
   - Kept clear: the journey's way (the Gateway to the gate, the church road, the nave's axis),
     every way's formation, the doors' gaps, the dummies. Only `land.gmlm` moves (the places, +163
     bytes); no tile, tree or count.
   - Rejected: a brother left in the court and at the west door beside the eight (the story has
     eight; the court keeps the porter and the infirmarian, and the guest hall's pilgrims are
     TB-292's); the sacristan south of the axis or on the dais.
+- **Built 2027-01-01 (board card TB-292): people where a newcomer walks.** The tester of TB-291
+  stood a newcomer at the walk's six eyes (the first spawn, the court, inside the gate, the
+  church's door, the nave, the garth): the people named in those frames went from 3 to 1, since
+  a name shows only within 28 m with the head in sight and the three monks had left the court,
+  the church's door and the garth for offices outside those frames. Six persons of their own
+  (`docs/CONTENT.md` 3.5) and three moves:
+  - Three pilgrims: one in the outer court, 14 m west of its well and 15 m south-west of the
+    signpost (out of the rest place's spawns), 21 m before the court's eye and 11 m off the way
+    from the Gateway to the gate; one before the church's west door where TB-216's monk stood;
+    one in the nave's first pew north of the axis (the church's local 448, 104), 6 m from a body
+    just come in.
+  - Three recruits of the king's host by the Yard's west wall beside its benches (training local
+    -48, 52; -47, 44; -48, 36), watching the Sparring Master's bouts from behind him and off his
+    front: 50 m from the Yard's street, the dummies and the way to them, the range's line and the
+    rack, and out of the first frame. They stand 8 m apart: the client speaks to the first person
+    within 5 m of the body, not the nearest (a client fault, told to its session), so no two
+    people who speak stand within 6.5 m of each other.
+  - The mason and the carpenter before the west front's south part (3203, 3580 and 3199, 3572),
+    in sight from the church road's last 80 m and from the church's door, 12 and 18 m off the
+    road's end and 14 m or more south of the apron's axis; south of the aisle the pad's bank hid
+    them from the road.
+  - Brother Krševan 8.5 m east along the north walk (3002.5, 3633.25), between the piers at x
+    3000 and 3004: seen whole through the arcade, 24.4 m from a body entering the garth, inside
+    that frame.
+  - Only `land.gmlm` moves (the places); no tile, tree or count.
+  - Rejected: the pilgrims at the guest hall's doors (outside every eye of the walk); the
+    recruits on the rings' terrace (the masters' bouts) or by the rack (the journey's way).
 - **Built 2027-01-01 (board cards TB-285, TB-286): the herb garden planted.** The owner, having
   played the start: the zone "feels empty, can we add some crops there". `dressing.csv` (483 rows
   more, at its end) plants six of the garden's eight beds with the first two crop models
   (`cabbage_row`, `herb_row`: CONTENT.md 14.6l), herbs and cabbages by turns from the south (beds
-  1, 3, 5 herbs; 2, 4, 6 cabbages; 7 and 8 are kept for the crops of the card's second part).
+  1, 3, 5 herbs; 2, 4, 6 cabbages; 7 and 8 were kept for the crops of the card's second part).
   - A bed holds four rows along it, 2.5 and 0.83 m either side of its middle line, each of
-    four-metre lengths end to end from 2 m short of the bed's east end; rows by turns shifted half
-    a plant and turned about (so a herb row's order runs the other way beside its neighbour). A
-    row's foot is its bed's top (`boxes.csv` z1): 449 lengths, 81,809 triangles in all.
+    four-metre lengths end to end; rows by turns turned about (so a herb row's order runs the
+    other way beside its neighbour). A row's foot is its bed's top (`boxes.csv` z1). First 449
+    lengths, 81,809 triangles, from 2 m short of the east end; since the beds' steps (below) the
+    whole bed.
   - **The beds' west ends lie under the slope.** The ground rises to the north-west across the
     garden, and at the west ends it stands over the beds' tops: by up to about 0.4 m on beds 1
     to 4 and 0.5 to 1.1 m on beds 5 to 8 (measured by a body set down on the land as built). A row
-    there would stand in the ground, so each row begins where the ground is at or under its bed's
-    top along the whole row (the first 2 to 34 m of a row stay bare, the north rows longest).
-    The beds' boxes and the ground are as they were; raising the west ends is not this card's.
+    there would stand in the ground, so each row began where the ground is at or under its bed's
+    top along the whole row (the first 2 to 34 m of a row stayed bare, the north rows longest).
+  - **The beds stepped down the slope** (the same day, TB-285's second part, the orchestrator's
+    word: a bed a third bare reads as unfinished). Each bed is cut into lengths of 8 m from its
+    west end; a length's top is the bed's own, or where the ground under it stands higher (at the
+    bed's north edge, over the length and 2 m beyond its ends) 6 units over that ground;
+    neighbouring lengths whose tops lie within 7 units of each other are one box at the higher,
+    so no step is lower than 0.22 m. `boxes.csv`'s 8 beds become 26 boxes (`bed N (length K of
+    M)`; the ground is as it was): the west ends rise 0.44 to 1.4 m in one to three steps, and
+    all beds but bed 4 rise 0.13 to 0.6 m along the rest, where their north edges stood within
+    6 units of their tops or over them. A body set down 0.6 m inside each bed's edges every 4 to 8 m, 240
+    places, stands on the bed's top at every one. The rows run each bed's whole length, every
+    four-metre length on one of its lengths at that length's top, and beds 7 and 8, the two
+    beside the way, take herbs and cabbages too until their own crops are made: 704 lengths,
+    128,128 triangles. The solids' counts (18 more) and the pins move; V12 sees the beds' west
+    ends stepped up, whole, at its left, the pond, the church and its tower as before.
+  - **Beds 7 and 8 their own crops** (the same day, with the models of CONTENT.md 14.6n). Bed 7:
+    two rows of beans on poles, 1.75 m either side of its middle line, the whole bed (44 lengths).
+    Bed 8, the one nearest the way: standing grain over its west 56 m (strips 2 m across, four
+    side by side, 8 m end to end: 28), its east 32 m reaped, 29 stooks in three rows 3 m apart,
+    and the scarecrow at the standing grain's east edge on the bed's middle line, facing the way
+    (its post a clip). On the walks a barrow and a basket by the beans' east end and a basket
+    between beds 2 and 3 (`detail`, their feet on the walks' ground). Beds 1 to 6 keep their
+    rows (528 lengths). All of it stands on the beds' tops as stepped (each length of a row or a
+    strip on one of a bed's lengths). The frame with all of it (as above, load 10 to 16): M05
+    7.24 and 7.31 ms, M01 7.22 and 7.25, the middle of the way (M03) 7.93 and 8.04, M04 10.01
+    and 10.10: 0.1 ms or less at every eye, the median at most 0.2 ms more (M05).
+  - **The way sees it.** The tester's measure of a newcomer's round inside the wall (TB-284's
+    `empty.py`, 928 m; nothing placed and nobody within 30 m): 33.5% and a longest stretch of
+    189 m on `main` (the court to the church), 25.0% and 121 m with the garden whole (the church
+    to the cloister; the court to the church keeps 110 m empty beyond the garden, the orchard's
+    to fill, TB-287). From the church road at the garden's west gate and from the round's cut
+    across its north-west corner the rows show over the low wall.
   - 32 reeds (`detail`) in the fishpond's margins, 1.2 to 1.9 m in from its edge on the wading
     shelf, their feet 0.5 m under the water, in nine clumps; two hives (`detail`) between the
     garden's south wall and bed 1, their entrances to the beds.
@@ -4367,6 +4425,47 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     and keep 3 m off every solid, a bed among them); rows across the beds (four times the
     lengths for the same ground); planting the buried west ends over the ground (the plants would
     float where the ground falls away).
+- **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
+  the court to the church was 189 m of open grass; the early design gave the house an orchard of
+  about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
+  `precinct_orchard`) plants rows parallel to `roads.precinct_church` from where it leaves the
+  court (3030, 3445) to the church's pad (3190, 3588), 11.5, 20.5 and 29.5 m either side of its
+  centre line, a place every 8 m along: `orchard_tree` at 1.0 + 0.2 d0 (placed at 2.0 to 2.4:
+  4.6 to 5.5 m tall), each where the trees' keep lets it stand (as the monastery garden's, on the
+  monastery's level ground too; 4 m off every solid and piece; 6 m off the way's formation: a
+  first row at 9.5 m was refused whole by that keep, 11.5 m stands), outside the
+  training ground's two terraces and 6 m, and outside the sights it keeps open, each an eye and
+  its target's two ends and 2 m beside: from the court's eye (TB-284's E02) and from the way
+  where it leaves the court to the church's west front, and from V12 to the front and to the bell
+  tower. 81 trees: three rows on the way's north-west side along its whole length, and on its
+  south-east side only its first 60 m, by the garden's north-west corner. Beyond, the court's
+  sight of the west front runs 13 to 29 m south-east of the way, and trees of 5 m there would
+  hide the front's lower half and its door from the court; the planted garden is the walk's
+  other side (the orchestrator's word: the one-sided orchard).
+  - **The forest's count** (above): the valley places 39,927 things (39,846 before), the
+    growth 33,708 (33,627), `orchard_tree` 1,002 (921), 81 more trunks among the colliders; of
+    the line of 44,000 and the zone's 65,536. It is growth of the clearings, outside the forest;
+    no forest rule changes.
+  - The round inside the wall (TB-284's `empty.py`): 3.7% of its 928 m with nothing placed and
+    nobody within 30 m (25.0% before; 33.5% on `main` before the garden), its longest empty
+    stretch 34 m, between the church and the cloister from (3094, 3605) to (3062, 3612): the
+    orchard's outer row reaches the church-to-cloister stretch (121 m before) from the south.
+    The court-to-church stretch is closed.
+  - Seen: from the court's eye E02 the frame changes by a speck of 7 by 3 pixels (the west front
+    and its door as before); V12 by a strip of 115 by 27 pixels at its left edge (the beds, the
+    pond, the church and its tower as before); from the middle of the way (M03) the rows stand
+    on the left, the church ahead, the garden on the right.
+  - The frame (the integrated GPU, 1920x1080, 600 frames turning, the lower 99th of two passes,
+    the land without the orchard and with it in turn, load 6 to 12): the middle of the way (M03)
+    9.88 and 9.26 ms, the church's door (M04) 11.01 and 10.82, V12 (M05) 7.29 and 7.32, the first
+    spawn facing east (M01) 7.28 and 7.30: inside the noise; the median at M03 0.2 to 0.5 ms more
+    (5.53 and 5.59 against 6.08 and 5.75). A tree is its full model only within seven of its
+    heights (about 32 m), its far crown beyond.
+  - A test holds it (`the_precinct_orchard_keeps_its_way_and_its_sights`): every tree an orchard
+    tree more than 9 m from the way, none in a sight, three in four on the way's north-west side.
+  - Rejected: both sides in full (the west front's lower half hidden from the court); a fourth
+    row north-west for the church-to-cloister stretch (the court's dressing's, TB-290); rows by
+    hand in `dressing.csv` (no keep, and they would not follow the way if it moved).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
@@ -4781,7 +4880,9 @@ counted like this, each number a mean that the rule clumps round:
   lit letters a row each and the other 26 grouped by neighbouring piers; and the lintel,
   the slab, the altar's front and the year stone); 2 kept back: 160. (Until the Glagolitic
   sheet was written this line said 14 stones and 157.)
-  A land's instances name a model by one byte, so 256 is the format's end.
+  A land's instances name a model by one byte, so 256 is the format's end. 2027-01-01: 176, by
+  the architect for the New Year plan's crops, the builders' yard and the writing room
+  (CONTENT.md 14.6m); 160 in the pack that day.
 
 Rejected: today's recipe at a lower density over the whole forest (156 a hectare at the cap: a
 thin wood everywhere, and the understorey's triangles, 900 to 1,368 a bush, are the dearest
@@ -5825,6 +5926,42 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
+  director gives him a yaw a tick (`director/people.rs`). He turns to the nearest living
+  player within the reach `E` speaks at (160 units, `NPC_REACH`), at half a turn a second
+  (the simulation takes a body's yaw from its frame as it is, so the pace is the director's;
+  a mind turns at 720), and keeps the one he faces while that one stays within reach, so
+  that a second player as near does not turn him to and fro; with nobody near he turns back
+  to his post's way. Companions and creatures are nobody to turn to; a dummy, still and no
+  person, faces its post. The turn is the zone's: every player sees the same, no message
+  says it and the client pays nothing. Its cost: the players are collected once a tick and
+  each person looks at those alone. Measured with `land_minds_cost`'s valley (sixteen lent
+  squads, the valley's 29 posts, 93 bodies, 30 s a run, release, the build before and the
+  build after run by turns at a load of 23 to 28, Ryzen 9 9950X): the director's tick mean
+  790 and 801 us before, 761 and 852 after (medians 623, 652; 633, 675), the same within
+  the machine's noise. Rejected: a turn each client draws for itself (bytes in the browser
+  build, and two players would see a man face two ways); the mind's pace (720 a second
+  reads as a needle).
+  A person whose row says `kneels = true` (the sacristan, TB-291) turns to nobody: from the
+  first tick the director holds him in the kneel as a scene holds its cast (`Zone::stage`
+  with `anim::KNEEL`, once; the stance every client is sent), on the floor under his post
+  and facing its way. Held so, he is still solid to every body, his name and `E` are as any
+  person's (the client's), minds do not see him, and a scene takes only its own cast and
+  lets go of its own alone; where one of its marks falls on him, that mark is taken for not
+  free, as with anybody standing there. Rejected: seating him as the Sparring Master sits
+  (SKILLS.md 2), which every client draws as the rest since 2026-12-26 (LOOK.md 13.15); the
+  kneel at an altar drawn by each client, gone since that day. *(2027-01-02)* The name over a
+  seated or kneeling body, the words said over it and the numbers over its head stand 28
+  units lower than a standing man's, as a crouched one's stand 22 lower (`crouch_drop_of`):
+  the sacristan's hung a head over him. Seen so, a kneeling man's name is drawn only where
+  his head can be seen, as anybody's: from before the sacristan the pew before him hides it.
+  The sacristan kneels in the church at his post (TB-291's, 385 units from the altar's
+  point); the Rite's scene played at that altar takes its own cast and leaves him on his
+  knees, through it and after.
+  The brethren's look (`monk`) has an idle of its own: empty-handed, arms folded into the
+  sleeves (`anims.toml`, a row of the look for `hold = "empty"`); one who holds a tool
+  stands in the tool's stance as anybody does. A look's row cannot tell one brother from
+  another who holds the same: the empty-handed stand alike.
 - **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
   role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
   stays his shop), within the smith's reach, shows its line over its head for as long as the
@@ -5837,7 +5974,12 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   stands over the person as the teacher's does). *(2027-01-01, TB-294)* Beside an altar that
   would refuse the Rite (a stage before it not passed) the person comes first, so Sveti Ćiril
   greets a newcomer at the church's altar; the altar is offered once the Rite can be begun
-  (START.md 3.2).
+  (START.md 3.2). *(2027-01-02, TB-326)* Of two or more in reach, the one the body faces
+  (within 45 degrees of its way, the most faced of them), else the nearest, where the first
+  in the list was taken before: with two in reach `E` often spoke to the one behind. The
+  prompt, `E` and a click on a person go through the one choice (`speaker_in_reach`,
+  `one_faced`), so they agree; a click asks for the one clicked. Rejected: the nearest alone
+  (a player turned to a man 4 m off would hear the one at his elbow behind him).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the

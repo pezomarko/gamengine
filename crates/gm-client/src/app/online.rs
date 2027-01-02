@@ -1069,14 +1069,22 @@ fn combo_counted(
     }
 }
 
-/// How far a body's head is lower than standing (MODES.md 3.5): by its record's flag.
-fn crouch_drop_of(e: &gm_net::client::RenderEntity) -> f32 {
-    if e.flags & gm_net::snapshot::flags::CROUCHED != 0 {
+/// How far a body's head is lower than standing: crouched, by its record's flag (MODES.md
+/// 3.5); seated or on his knees, by its stance (TB-293: the kneeling sacristan's name and
+/// words hung a head over him). What stands over a head follows it down.
+pub(crate) fn crouch_drop_of(e: &gm_net::client::RenderEntity) -> f32 {
+    if gm_core::sim::anim::sits(e.anim) {
+        SEATED_DROP
+    } else if e.flags & gm_net::snapshot::flags::CROUCHED != 0 {
         gm_core::sim::CROUCH_DROP
     } else {
         0.0
     }
 }
+
+/// How much lower a seated or kneeling head is than a standing one, in units: the kneel
+/// lowers the body by about four fifths of its hips' height (gm-model's pose).
+const SEATED_DROP: f32 = 28.0;
 
 /// A land's gate's sentence (`said.gate_<key>`; docs/WORLD.md, "A gate that opens by the
 /// journey"): the words table finds no `said` row by its key at run time, so each gate's is

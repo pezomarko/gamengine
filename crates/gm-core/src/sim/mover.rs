@@ -74,8 +74,9 @@ pub mod anim {
     /// Getting up from it, for the `STAND_MS` that takes: still seated in every rule
     /// ([`sits`]), and seen to rise by everybody.
     pub const RISE: u8 = 17;
-    /// On the knees before an altar (LOOK.md 13.14). No zone says it yet: a client draws
-    /// whoever sits before an altar so, and a scene may name it.
+    /// On the knees (LOOK.md 13.14). Only the zone says it: a scene names it for its cast
+    /// (the rite), and the director holds a person whose row `kneels` in it (docs/WORLD.md
+    /// 16). Whoever sits down at an altar by himself rests (`SIT`).
     pub const KNEEL: u8 = 18;
 
     /// A body the rules hold to be seated: down, or not yet up.
