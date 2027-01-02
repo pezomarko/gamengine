@@ -977,7 +977,8 @@ fn an_element_over_a_head_is_inside_its_name_s_plate() {
         let input = UiInput::default();
         let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
         let row = tags();
-        let placed = place_tags(&ui, view_of(size), row.iter().collect(), false, &[], &[]);
+        let row = row.iter().collect();
+        let placed = place_tags(&ui, view_of(size), row, false, &[], &[], &[]);
         let marked: Vec<_> = placed.iter().filter(|p| p.tag.element.is_some()).collect();
         assert!(!marked.is_empty());
         let (side, capitals) = (element_side(&ui), ascent(&ui, Style::Small));
