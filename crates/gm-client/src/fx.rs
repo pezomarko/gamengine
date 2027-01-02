@@ -2796,11 +2796,10 @@ fn struck(mesh: &mut FxMesh, s: &Struck, eye: Vec3) {
 }
 
 /// Whose a body is, as the ring round its feet says by its shape as well as its colour
-/// (START.md 7.1: colour is never the only sign).
+/// (START.md 7.1: colour is never the only sign). The own body has none (its gold line went on
+/// 2027-01-02, the director: the view is round it, it needs no sign).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ring {
-    /// The own body: one whole line, gold.
-    Own,
     /// One of the own squad: a dashed line, blue.
     Ally,
     /// The one fought: two lines, red.
@@ -2814,10 +2813,6 @@ pub enum Ring {
 pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
     let at = feet + Vec3::Z * 0.6;
     match ring {
-        Ring::Own => {
-            let ink = [0.95, 0.78, 0.35, 0.9];
-            mesh.sector(at, (0.0, 360.0), (16.0, 17.6), ink, ink);
-        }
         Ring::Ally => {
             let ink = [0.45, 0.70, 1.0, 0.9];
             for k in 0..12 {
@@ -4586,7 +4581,6 @@ mod tests {
             }
             fx.draw(eye, &mut mesh);
             fx.end();
-            side_ring(&mut mesh, Vec3::new(0.0, -280.0, 0.0), Ring::Own);
             side_ring(&mut mesh, Vec3::new(-60.0, 80.0, 0.0), Ring::Ally);
             side_ring(&mut mesh, Vec3::new(100.0, 50.0, 0.0), Ring::Foe);
             let feet = [
