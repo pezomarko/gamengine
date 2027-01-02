@@ -2160,6 +2160,16 @@ name = "Kitchen"
 the = "the kitchen"
 line = "The brethren's bread and pots are made ready at its hearth."
 
+[place.cellar]
+name = "Cellar"
+the = "the cellar"
+line = "Brother Stjepan keeps the house's wine and cheese here."
+
+[place.storeroom]
+name = "Storeroom"
+the = "the storeroom"
+line = "Grain, salt and flour for the kitchen next door."
+
 [place.mill]
 name = "Mill"
 the = "the mill"

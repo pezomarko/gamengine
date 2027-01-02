@@ -4319,7 +4319,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     north range, between two piers (seen from the slype through the arcade); the garth's monk
     moved there. Moved 8.5 m east along the walk by TB-292 (below).
   - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
-    slype, facing the way up from the rings.
+    slype, facing the way up from the rings. Moved into his cellar by TB-297 (below).
   - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
     its wall from the church road; the cook at the fishpond's north-west corner, seen past the
     garden's south-west corner.
@@ -4429,7 +4429,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     walk and the garth, into the refectory from the walk, down its aisle and back, into the
     kitchen and out at the south door (gm-core's mover at 64 and 20 ticks a second, never held,
     never in anything), and of 1,914 drops over the piece 1,904 stand on its floor and go off it
-    (the rest come to rest on a table, a bench, the hearth or the dais).
+    (the rest come to rest on a table, a bench, the hearth or the dais; with the west range, 2,091 of 2,101).
   - Two named places, `kitchen` and `refectory` (`place.*` words), each a `gm_area` before the
     cloister's with the church's air (`hall`, the band 96 units, under half the rooms' 256), its
     fog and the holy music: the corner names the room a body walks into.
@@ -4446,6 +4446,33 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     door from outside straight into the refectory (the passage keeps the way to the garth clear
     of its tables); benches on both sides of the tables (the aisle to 2.7 m, for a house of eight);
     a lower ceiling (the roof's underside is the room's at no cost; the beams give it scale).
+- **Built 2027-01-02 (board card TB-297, its second room): the west range the cellar and the
+  storeroom, brother Stjepan in his cellar.** The west range stood as two closed boxes either
+  side of the slype ("the stores"). Both are rooms now, in the cloister's piece as the south
+  range's (`cloister.csv`; walls 1 m thick, the roof's flat underside the ceiling at 7 m):
+  - **The cellar**, north of the slype (x -928..-672, y 96..608, 8 by 16 m): its door from the
+    slype (3 by 4 m), two windows west over the track to the slype; the casks along the west
+    wall in three stacks of nine, crates and sacks along the north wall, a table of cheeses and
+    one of jugs on the east wall, three lamps.
+  - **The storeroom**, south of it across the slype (x -928..-672, y -640..-96): its door from the
+    slype facing the cellar's, a back door into the kitchen (2 by 3.5 m, through the south
+    range's north wall), two windows west; grain sacks and crates along the west wall, salt and
+    flour barrels, crates and a table of the kitchen's stores on the east wall, two lamps. From
+    the kitchen's back door a body looks through the storeroom and across the slype into the
+    cellar.
+  - Brother Stjepan the cellarer stands in his cellar (the piece's local -784, 288; land 2975.5,
+    3625), facing its door: seen through it from the slype, 9 m. TB-291 stood him 4 m outside the
+    range; his post's z is a body's rest on the cellar's floor and 16 units, as every post's.
+  - Clip rows fill the four windows through the wall (a Leap reaches their sills). Two named
+    places, `cellar` and `storeroom`, as the kitchen's. The walk: in by the slype, through the
+    cellar's door to its north end and back, across into the storeroom, down it through the
+    kitchen's back door and back, out by the slype (64 and 20 ticks a second, never held).
+  - Bytes: the cloister's `.bsp` and `.lit` from 325,892 and 280,280 to 408,964 and 303,272 (606,172 to 712,236); no model
+    new to the valley (the casks, crates and sacks are the land's, the table and the cheese the
+    refectory's). `areas` +2; the pins of the first build, the lake and the country move.
+  - Rejected: one cellar of both parts (the slype between them is the way in from the west and
+    stays open); a door from the cellar onto the west walk (the cellar would be a way round the
+    slype).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

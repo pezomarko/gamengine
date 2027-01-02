@@ -34,6 +34,28 @@
 }
 {
 "classname" "gm_area"
+"key" "cellar"
+"origin" "95200 116064 9824"
+"size" "256 512 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "storeroom"
+"origin" "95200 115344 9824"
+"size" "256 544 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
@@ -319,8 +341,8 @@
 "classname" "gm_creature"
 "creature" "stjepan"
 "encounter" "stjepan"
-"origin" "94912 116032 9480"
-"angle" "225"
+"origin" "95216 116000 9480"
+"angle" "270"
 }
 {
 "classname" "gm_creature"

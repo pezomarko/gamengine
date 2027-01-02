@@ -1222,8 +1222,10 @@ mod tests {
         // opened (2027-01-02, TB-297): its walls with five windows and a door each way, the
         // kitchen's and the refectory's inner walls, the doors' frames, the hearth and its
         // chimney, the dais, six beams and four clips (the windows, the hood); the kitchen's
-        // and the refectory's things, their lamps and the two at the south door.
-        assert_eq!((t.brushes.len(), t.things.len()), (116, 142));
+        // and the refectory's things, their lamps and the two at the south door. The west
+        // range opened (the same day): the cellar's and the storeroom's walls with two windows
+        // each and a door from the slype, the kitchen's back door, two clips; their things.
+        assert_eq!((t.brushes.len(), t.things.len()), (137, 227));
         let lit = t.things.iter().filter(|e| e.when.is_some()).count();
         assert_eq!(lit, 12, "six letters, plain and lit, each by its question");
         let t = table("church");
@@ -1370,17 +1372,22 @@ mod tests {
     }
 
     #[test]
-    fn the_cloister_s_refectory_holds_its_tables_its_kitchen_fire_and_its_lamps() {
-        // 2027-01-02, TB-297: the south range's kitchen, screens passage and refectory.
+    fn the_cloister_s_rooms_hold_their_tables_fire_stores_and_lamps() {
+        // 2027-01-02, TB-297: the south range's kitchen, screens passage and refectory; the
+        // west range's cellar and storeroom.
         let text = generate(&table("cloister")).unwrap();
-        // The kitchen's fire and fourteen wall lamps (the kitchen's, the passage's, two at
-        // the south door, ten in the refectory), each a flame and its light.
-        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 15);
-        assert_eq!(text.matches("\"classname\" \"light\"").count(), 15);
-        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 14);
-        // Two rows along the walls, the high table and the kitchen's: 24 tables, 23 benches.
-        assert_eq!(text.matches("\"model\" \"table\"").count(), 24);
+        // The kitchen's fire and nineteen wall lamps (the kitchen's, the passage's, two at
+        // the south door, ten in the refectory, three in the cellar, two in the storeroom),
+        // each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 20);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 20);
+        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 19);
+        // The refectory's two rows along the walls and its high table, the kitchen's, the
+        // cellar's two and the storeroom's one: 27 tables; the refectory's 23 benches.
+        assert_eq!(text.matches("\"model\" \"table\"").count(), 27);
         assert_eq!(text.matches("\"model\" \"bench\"").count(), 23);
+        // The cellar's casks in three stacks of nine, the storeroom's six, the kitchen's two.
+        assert_eq!(text.matches("\"model\" \"barrel\"").count(), 35);
         for want in [
             "\"classname\" \"gm_flame\"\n\"origin\" \"-904 -800 40\"\n\"size\" \"1.4\"",
             "\"model\" \"campfire_logs\"",
@@ -1586,6 +1593,26 @@ mod tests {
             [-576.0, -1150.0],
         ];
         println!("{}", walk("cloister", &refectory, 2.0));
+        // The cellar and the storeroom (the same day): in by the slype, through the cellar's
+        // door to its north end and back, across the slype into the storeroom, down it
+        // through the kitchen's back door into the kitchen, back, and out by the slype.
+        let stores = [
+            [-1150.0, 0.0],
+            [-800.0, 0.0],
+            [-784.0, 130.0],
+            [-800.0, 500.0],
+            [-784.0, 130.0],
+            [-800.0, 0.0],
+            [-784.0, -130.0],
+            [-800.0, -400.0],
+            [-800.0, -600.0],
+            [-800.0, -700.0],
+            [-800.0, -600.0],
+            [-784.0, -130.0],
+            [-800.0, 0.0],
+            [-1150.0, 0.0],
+        ];
+        println!("{}", walk("cloister", &stores, 2.0));
         // The church: in at the west door, up the nave and through the crossing and the
         // choir, up the dais's three steps to the altar's foot (the Rite's goal is at x
         // 2,464), back to the crossing, out at the north door; in at it again and out at the
