@@ -102,6 +102,13 @@ const ONE_SHUTS: f32 = 120.0;
 /// beside him.
 const BEFORE_THE_MOUTH: [f32; 2] = [24.0, 48.0];
 
+/// How far before the mouth of such a way a corner of his body shuts it, in units: up to 40 from
+/// his body's edge, a body's width and a quarter (in the tester's R3 the cook's edge stood 34
+/// units before the kitchen door's face, his body over its lowest 17 units). Steps of 20 and 40
+/// from the corners, with 24 and 48 from the middle, leave no spot within 40 of his edge from
+/// which a door in a wall 16 thick is passed over.
+const FROM_THE_EDGE: [f32; 2] = [20.0, 40.0];
+
 /// Whether `at` is in a way a person who walks shuts (TB-346): two walls FACING each other across
 /// it less than [`ONE_SHUTS`] apart: along one of four axes, each trace ends on a wall that the
 /// axis meets square on (within 25 degrees: every pair of walls has an axis so near its own)
@@ -125,13 +132,13 @@ fn in_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
 /// How square on an axis meets a wall for the wall to be across it: the cosine of 25 degrees.
 const SQUARE: f32 = 0.9;
 
-/// Whether his middle at `at` is in such a way or before its mouth ([`BEFORE_THE_MOUTH`], in
-/// eight ways, where nothing stands between).
-fn in_or_before_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
+/// Whether `at` is in such a way or before its mouth by `steps` (in eight ways, where nothing
+/// stands between): his middle's [`BEFORE_THE_MOUTH`], a corner's [`FROM_THE_EDGE`].
+fn in_or_before_a_way(world: &dyn CollisionWorld, at: Vec3, steps: &[f32]) -> bool {
     in_a_way(world, at)
         || (0..8).any(|i| {
             let dir = yaw_vectors(i as f32 * 45.0).0;
-            BEFORE_THE_MOUTH.iter().any(|off| {
+            steps.iter().any(|off| {
                 let by = at + dir * *off;
                 world.trace(Hull::Point, at, by).fraction >= 1.0 && in_a_way(world, by)
             })
@@ -141,7 +148,7 @@ fn in_or_before_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
 /// Whether the body of a person who walks, standing at `at`, shuts a way to one more body
 /// (TB-346): his middle or one of his body's four corners that is not against a wall is in a
 /// way or before its mouth ([`in_or_before_a_way`]): the reach before a mouth is what his body
-/// leaves, measured from its edge. Of the middle alone it misses a body half in a door of a thin
+/// leaves, measured from its edge ([`FROM_THE_EDGE`]). Of the middle alone it misses a body half in a door of a thin
 /// wall: beyond the 2 m door of the cloister's kitchen, whose wall is 16 units thick, the steps
 /// before the mouth (straight and aslant) pass over the door from a spot less than a unit
 /// outside it, and a body there stands 15 units in the doorway. It is where a walker coming out
@@ -161,9 +168,10 @@ fn in_or_before_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
 fn body_shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
     let corner = |(x, y): (f32, f32)| at + Vec3::new(x, y, 0.0) * HALF_BODY;
     let corners = [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)].map(corner);
-    in_or_before_a_way(world, at)
+    in_or_before_a_way(world, at, &BEFORE_THE_MOUTH)
         || corners.into_iter().any(|c| {
-            world.trace(Hull::Point, at, c).fraction >= 1.0 && in_or_before_a_way(world, c)
+            world.trace(Hull::Point, at, c).fraction >= 1.0
+                && in_or_before_a_way(world, c, &FROM_THE_EDGE)
         })
 }
 
@@ -578,7 +586,7 @@ mod tests {
             "before its mouth"
         );
         assert!(
-            !in_or_before_a_way(&world, at(416.5, 10.0)),
+            !in_or_before_a_way(&world, at(416.5, 10.0), &BEFORE_THE_MOUTH),
             "the middle alone: out of it"
         );
         assert!(
@@ -587,7 +595,7 @@ mod tests {
         );
         for (x, y) in [(351.0, -31.0), (351.0, 31.0), (465.0, -31.0), (465.0, 31.0)] {
             assert!(
-                !in_or_before_a_way(&world, at(x, y)),
+                !in_or_before_a_way(&world, at(x, y), &BEFORE_THE_MOUTH),
                 "the middle alone at {x} {y}"
             );
             assert!(
