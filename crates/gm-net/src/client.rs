@@ -8,11 +8,12 @@ use glam::Vec3;
 use gm_core::build::Sheet;
 use gm_core::collide::{Aabb, Composite};
 use gm_core::fixture::{FixtureWorld, Fixtures, Now};
+use gm_core::matrix::Derived;
 use gm_core::sim::{
     Action, Company, GuardState, Input, Mover, Nearby, other_side, step_mover, tick_delta,
 };
 use gm_core::status::{StatusSlot, Statuses};
-use gm_core::tick::TickRate;
+use gm_core::tick::{TickRate, ms_ticks};
 use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::vocab::{EntityId, Status};
 
@@ -25,6 +26,18 @@ pub const PREDICTION_RING: usize = 128;
 pub const SNAPSHOT_RING: usize = 64;
 /// Reconciliation tolerances (PROTOCOL.md 7.2).
 pub const POS_TOLERANCE: f32 = 2.0;
+/// Stamina and focus come in whole points, rounded: the zone has no more and no less than
+/// this beside its word.
+const POOL_ROUNDING: f32 = 0.5;
+/// Further from the word than this a pool was changed by something the prediction did not
+/// know of (a blocked blow): it is put to the word and the frames since are replayed.
+const POOL_TOLERANCE: f32 = 1.5;
+/// So many points of corrections one way are no rounding: the forecast of what the zone
+/// alone gives (`zone_gives`) is wrong.
+const GIFT_ASTRAY: f32 = 0.75;
+/// A rest that gives more than was forecast began to deepen earlier than was thought: by
+/// this much at a time.
+const DEEPER_MS: u32 = 1250;
 pub const VEL_TOLERANCE: f32 = 16.0;
 /// Interpolation delay (PROTOCOL.md 7.3).
 /// The own clock and the zone's (PROTOCOL.md 7.1). The margin a snapshot tells is 1 while
@@ -240,6 +253,17 @@ pub struct ClientState {
     pub tick: u32,
     pub mover: Mover,
     ring: VecDeque<(u32, Input, Mover)>,
+    /// The own rest is forecast to deepen (SKILLS.md 2.1) as one that nothing disturbs
+    /// since its start or this frame tick, whichever came later. The zone alone knows who
+    /// of the party rests and who fought whom: where its word differs, this moves.
+    calm_from: u32,
+    /// The ground is taken for friendly (SKILLS.md 2.2): a zone at the town's rate is,
+    /// unless its keeper said otherwise, and no other; the zone's words put it right.
+    soothed: bool,
+    /// What the zone's words have put right of the own ST and MP, points, since the body
+    /// began or ended a rest, which is `rested`.
+    astray: [f32; 2],
+    rested: bool,
     frames: VecDeque<InputFrame>,
     snapshots: VecDeque<Snapshot>,
     pub newest_tick: u32,
@@ -317,6 +341,32 @@ fn hull_of(bits: u16) -> Hull {
     }
 }
 
+/// Whether a predicted pool is another than the zone's whole points say.
+fn pool_differs(predicted: f32, word: u16) -> bool {
+    (word as f32 - predicted).abs() > POOL_TOLERANCE
+}
+
+fn later(a: u32, b: u32) -> u32 {
+    if tick_delta(a, b) > 0 { a } else { b }
+}
+
+/// What the zone alone gives of ST and MP in frame `now`, beside what `step_mover` does, as
+/// the client forecasts it: the zone's `Player::rest`. A rest's depth (SKILLS.md 2.1), or
+/// what friendly ground gives a body that does not rest (2.2, `ClientState::soothed`).
+fn zone_gives(m: &mut Mover, d: &Derived, (calm_from, soothed): (u32, bool), now: u32, dt: f32) {
+    let rests = m.rests_from(dt).filter(|from| tick_delta(now, *from) >= 0);
+    let Some(rests) = rests else {
+        if soothed && tick_delta(now, calm_from) >= 0 {
+            m.soothe(d, now, dt);
+        }
+        return;
+    };
+    let shared = tick_delta(now, later(calm_from, rests)) + 1;
+    if shared > 0 {
+        m.deepen(d, gm_core::sim::deep_rest(shared as f32 * dt), now, dt);
+    }
+}
+
 impl ClientState {
     pub fn new(my_id: EntityId, rate: TickRate, sheet: Sheet) -> ClientState {
         let mover = Mover::spawn(Vec3::ZERO, 0.0, &sheet);
@@ -327,6 +377,10 @@ impl ClientState {
             tick: 0,
             mover,
             ring: VecDeque::with_capacity(PREDICTION_RING),
+            calm_from: 0,
+            soothed: rate == TickRate::TOWN,
+            astray: [0.0; 2],
+            rested: false,
             frames: VecDeque::with_capacity(MAX_FRAMES),
             snapshots: VecDeque::with_capacity(SNAPSHOT_RING),
             newest_tick: 0,
@@ -563,6 +617,8 @@ impl ClientState {
                 },
                 &mut self.actions,
             );
+            let calm = (self.calm_from, self.soothed);
+            zone_gives(&mut self.mover, &self.sheet.derived, calm, self.tick, dt);
         } else {
             self.mover.yaw = input.yaw;
             self.mover.pitch = input.pitch;
@@ -832,6 +888,11 @@ impl ClientState {
         let was_alive = self.own_alive;
         let prev_health = self.own_health;
         self.own_health = own.health.map_or(self.own_health, |h| h as i32);
+        if self.own_health < prev_health && self.synced {
+            // Hurt: no rest deepens for `REST_MS`, and then from its start.
+            let quiet = ms_ticks(gm_core::sim::REST_MS, self.rate.dt());
+            self.calm_from = last_input_tick.wrapping_add(quiet);
+        }
         self.own_alive = own.flags & flags::ALIVE != 0;
         self.own_anim = own.anim;
         if self.own_anims.len() < 64 {
@@ -922,8 +983,14 @@ impl ClientState {
             m.mv.jump_held = own.flags & flags::JUMP_HELD != 0;
             // Resources and statuses are the server's (block costs, enemy debuffs); a script
             // the server interrupted is dropped; a broken block is released.
-            m.stamina = own_state.stamina as f32;
-            m.focus = own_state.focus as f32;
+            // (A pool whose own word agrees keeps its fraction: put to the whole point
+            // because of the other, or of a status, it fell back by up to one.)
+            if pool_differs(m.stamina, own_state.stamina) {
+                m.stamina = own_state.stamina as f32;
+            }
+            if pool_differs(m.focus, own_state.focus) {
+                m.focus = own_state.focus as f32;
+            }
             // The firearms' rounds are the zone's too (MODES.md 3.8); a reload the zone
             // does not see is dropped, one it sees and we do not runs on its word.
             if let Some(g) = own_state.guns {
@@ -1014,6 +1081,9 @@ impl ClientState {
 
         let (m, replay_from) = match idx {
             Some(i) => {
+                if self.synced && !respawned {
+                    self.near_pools(i, own_state);
+                }
                 let predicted = self.ring[i].2;
                 let dpos = (server_pos - predicted.mv.origin).length();
                 let dvel = server_vel.map_or(0.0, |v| (v - predicted.mv.velocity).length());
@@ -1021,8 +1091,8 @@ impl ClientState {
                 // Resources, statuses, scripts and guards the server changed without moving
                 // us (a blocked hit's stamina, a Bleed, a landed parry) are adopted and
                 // replayed too; they are not position corrections and are not counted.
-                let soft = (own_state.stamina as f32 - predicted.stamina).abs() > 1.0
-                    || (own_state.focus as f32 - predicted.focus).abs() > 1.0
+                let soft = pool_differs(predicted.stamina, own_state.stamina)
+                    || pool_differs(predicted.focus, own_state.focus)
                     || predicted.statuses.mask() != own.status
                     || (own.flags & flags::SCRIPT == 0) != predicted.script.is_none()
                     || (own.flags & flags::GUARDING != 0) != (predicted.guard == GuardState::Block)
@@ -1148,6 +1218,64 @@ impl ClientState {
         self.drop_acked(last_input_tick);
     }
 
+    /// Bring the own ST and MP to where the zone's whole points at frame `ring[i]` allow
+    /// them, by no more than that asks: a hair a word, where waiting until they were a
+    /// point apart made the bar leap by it. It is a sum's difference, so the frames since
+    /// have it too and nothing is replayed. What it comes to says whether the forecast of
+    /// what the zone gives is right.
+    fn near_pools(&mut self, i: usize, word: &OwnState) {
+        let (at, _, m) = self.ring[i];
+        let by = [(m.stamina, word.stamina), (m.focus, word.focus)].map(|(have, word)| {
+            let over = have - word as f32;
+            if over.abs() > POOL_TOLERANCE {
+                return 0.0;
+            }
+            over.clamp(-POOL_ROUNDING, POOL_ROUNDING) - over
+        });
+        if by != [0.0; 2] {
+            let most = [self.sheet.derived.stamina, self.sheet.derived.focus];
+            let rest = self.ring.range_mut(i..).map(|(_, _, m)| m);
+            for m in rest.chain([&mut self.mover]) {
+                m.stamina = (m.stamina + by[0]).clamp(0.0, most[0].max(m.stamina));
+                m.focus = (m.focus + by[1]).clamp(0.0, most[1].max(m.focus));
+            }
+        }
+        self.weigh_gifts(&m, at, by);
+    }
+
+    /// The forecast of what the zone alone gives (`zone_gives`), after its word at frame
+    /// `at` moved the pools `by`. Of a rest: the zone gives less, so it is not deep and may
+    /// deepen from now; or it gives more, so it has been deepening for longer. Of a body
+    /// that does not rest and does nothing: the ground is friendly, or it is not.
+    fn weigh_gifts(&mut self, m: &Mover, at: u32, by: [f32; 2]) {
+        let dt = self.rate.dt();
+        let rests = m.rests_from(dt).filter(|from| tick_delta(at, *from) >= 0);
+        let idle = m.script.is_none() && m.guard == GuardState::None;
+        let quiet = tick_delta(at, self.calm_from) >= 0;
+        if rests.is_some() != self.rested || (rests.is_none() && !(idle && quiet)) {
+            self.rested = rests.is_some();
+            self.astray = [0.0; 2];
+            return;
+        }
+        for (sum, by) in self.astray.iter_mut().zip(by) {
+            *sum += by;
+        }
+        let less = self.astray.iter().any(|sum| *sum < -GIFT_ASTRAY);
+        let more = self.astray.iter().any(|sum| *sum > GIFT_ASTRAY);
+        if !less && !more {
+            return;
+        }
+        self.astray = [0.0; 2];
+        self.calm_from = match rests {
+            None => {
+                self.soothed = !less;
+                return;
+            }
+            Some(_) if less => at.wrapping_add(1),
+            Some(rests) => later(self.calm_from, rests).wrapping_sub(ms_ticks(DEEPER_MS, dt)),
+        };
+    }
+
     /// Re-run the ring from index `from` starting at state `m`; the result is the new mover.
     fn replay_from(&mut self, world: &dyn CollisionWorld, from: usize, mut m: Mover) {
         let solids = self.solids();
@@ -1186,6 +1314,8 @@ impl ClientState {
                 },
                 &mut sink,
             );
+            let calm = (self.calm_from, self.soothed);
+            zone_gives(&mut m, &self.sheet.derived, calm, tick, dt);
             self.ring[j].2 = m;
             self.stats.replayed_ticks += 1;
         }
@@ -1939,6 +2069,41 @@ mod tests {
         assert_eq!(c.mover.cooldowns[now], 9999);
         let cooling = c.mover.cooldowns.iter().filter(|&&t| t == 9999).count();
         assert_eq!(cooling, 1, "the cooldown is with its ability alone");
+    }
+
+    /// The zone's whole points put the prediction right by what they must and no more: a
+    /// pool that agrees keeps its fraction when the other one is set, and one within a
+    /// point is moved to the nearest the rounding allows, with nothing replayed.
+    #[test]
+    fn a_pool_is_moved_no_further_than_the_zone_s_whole_points_ask() {
+        let world = BoxWorld::floor();
+        let mut c = client(1);
+        let at = own_state(Vec3::new(0.0, 0.0, 24.0), Vec3::ZERO, true, true);
+        let mut s = snap(10, 0, 0, vec![at]);
+        (s.own.stamina, s.own.focus) = (3, 5);
+        c.on_snapshot(&world, &s.encode(None)).unwrap();
+        c.local_tick(&world, Input::default());
+        let set = |c: &mut ClientState, focus: f32| {
+            c.ring[0].2.focus = focus;
+            c.mover.focus = focus;
+        };
+        set(&mut c, 5.4);
+        // A blocked blow took two points of ST: that is set, and MP stays.
+        let mut s = snap(11, 0, c.tick, vec![at]);
+        (s.own.stamina, s.own.focus) = (1, 5);
+        c.on_snapshot(&world, &s.encode(None)).unwrap();
+        assert_eq!((c.mover.stamina, c.mover.focus), (1.0, 5.4));
+        // MP a little under what the zone's 6 can be, and a little over its 5.
+        for (tick, had, word, has) in [(12, 5.25, 6, 5.5), (13, 5.75, 5, 5.5)] {
+            set(&mut c, had);
+            let replayed = c.stats.replayed_ticks;
+            let mut s = snap(tick, 0, c.tick, vec![at]);
+            (s.own.stamina, s.own.focus) = (1, word);
+            c.on_snapshot(&world, &s.encode(None)).unwrap();
+            assert_eq!(c.mover.focus, has);
+            assert_eq!(c.stats.replayed_ticks, replayed);
+        }
+        assert_eq!(c.stats.corrections, 0);
     }
 
     #[test]

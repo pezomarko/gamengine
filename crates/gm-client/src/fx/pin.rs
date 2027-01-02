@@ -539,15 +539,12 @@ fn flash() -> Vec<FxVertex> {
     as_verts(&lit)
 }
 
-/// The rings at a body's feet: whose it is, and its elements (one, two, none).
+/// The ring at a body's feet: whose it is.
 fn rings() -> Vec<FxVertex> {
     let mut mesh = FxMesh::default();
     let feet = Vec3::new(-60.25, 80.5, 3.0);
     for ring in [Ring::Own, Ring::Ally, Ring::Foe, Ring::Chosen] {
         side_ring(&mut mesh, feet, ring);
-    }
-    for aspects in [1, 2, 4, 8, 16, 32, 0b11, 0b10_0100, 0b11_1111, 0] {
-        aspect_ring(&mut mesh, feet + Vec3::X * aspects as f32, 73.4, aspects);
     }
     mesh.verts
 }
@@ -653,7 +650,8 @@ fn cases() -> Vec<(&'static str, Vec<FxVertex>)> {
 /// before, 27,072 and 105,720, was the wedge's strike and the arc at the chest).
 /// The area was taken again on 2027-01-01, when its disc on the floor became dust and sparks along
 /// its edge (LOOK.md 13.14; 638,064 vertices before). The join of that day gave the slash
-/// `slim = 0.4`: as many vertices in "slash, every shape", at other places.
+/// `slim = 0.4`: as many vertices in "slash, every shape", at other places. The same day the
+/// rings lost the nine of a body's elements (576 vertices each of the 6,552 before).
 const PINNED: [(&str, usize, u64); 13] = [
     ("slash", 6_102, 17_030_777_686_508_809_055),
     ("slash, every shape", 17_586, 3_631_596_582_194_876_521),
@@ -663,7 +661,7 @@ const PINNED: [(&str, usize, u64); 13] = [
     ("area and burst", 615_552, 13_557_458_857_949_312_673),
     ("spark", 9_600, 12_881_431_615_291_740_131),
     ("flash", 27, 9_778_474_845_447_562_063),
-    ("rings", 6_552, 6_745_304_022_537_880_261),
+    ("rings", 1_368, 16_210_229_113_645_474_334),
     ("marks", 720, 9_658_868_504_253_100_781),
     ("shadows", 288, 15_526_662_935_654_025_505),
     ("room's edge", 2_928, 4_187_930_215_388_799_390),

@@ -486,7 +486,9 @@ wire changed.
    every `MoveSelf` are part of the predicted mover state and replay deterministically. Attacks,
    projectiles, areas and statuses put on us by others are the server's: the own block's
    resources and statuses replace the predicted ones at the acknowledged frame before the
-   replay (a status's `remaining` is re-anchored to the client's frame clock), a cleared `script
+   replay (stamina and focus are whole points, rounded: since 2027-01-01 a prediction within a
+   point and a half is moved to the nearest the rounding allows, in every frame since and with
+   no replay, and one within half a point stands; a status's `remaining` is re-anchored to the client's frame clock), a cleared `script
    running` flag drops a predicted script the server interrupted, a cleared `guarding` flag
    releases a broken block, and a cleared `parry` flag closes a parry window the server resolved
    (a landed parry ends at once, with no whiff recovery). A cooldown's end is not in the own

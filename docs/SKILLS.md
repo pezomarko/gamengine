@@ -64,9 +64,15 @@ increase".
   deepens again from the start.
 - Core: `Player::rest_shared` (seconds), `Player::rest` in the zone; the zone's step asks
   each tick which parties have a person who does not rest. The mover gives ST and MP the
-  rest's own rate, which a client predicts; what the depth adds is the zone's, as HP is,
-  and a client takes it as it takes a blocked blow's stamina (a soft correction, not
-  counted). No change on the wire.
+  rest's own rate, which a client predicts; what the depth adds (`Mover::deepen`) is the
+  zone's, as HP is. No change on the wire.
+- Client (2027-01-01: the director saw the bars fill "erratically, especially when
+  shifts to faster replenish"): it forecasts the depth with the zone's own rule, as of a rest
+  nothing disturbs, begun anew `REST_MS` after a wound. Until then it knew only the rest's own
+  rate, and took the remainder once it was a whole point behind: a leap of 1.4 MP of 9. Who
+  of the party stands, and a fight between people, it is not told: where the zone's words put
+  ST or MP right by more than 0.75 of a point one way, the forecast starts the five seconds
+  over, or has the rest 1.25 s deeper (`ClientState::weigh_gifts`). The bars: LOOK.md 3.1.
 - The sheet's line of "Health while resting" says it: "Sit for three seconds and health
   returns, faster the longer your whole party rests."
 
@@ -105,8 +111,9 @@ and while not sitting also".
   village.
 - Core: `Player::friendly`, set by `Zone::set_friendly`; the server tells it once a second
   for every person (`Run::friendly_ground`, `ZoneWorld::friendly_at`). A companion and a
-  creature are not told, and have none. On the wire nothing changed: HP is the zone's, and
-  ST and MP reach a client as the deep rest's do.
+  creature are not told, and have none. On the wire nothing changed: HP is the zone's. Since
+  2027-01-01 a client forecasts the ST and MP (`Mover::soothe`): it takes a zone at the
+  town's rate for friendly and no other, until the zone's words say otherwise.
 - The sheet says it: "Mana returns while you sit; in a town also on your feet."
 
 Tests: `gm-core` (twenty seconds on one's feet, ten of them walking, give the rest's own

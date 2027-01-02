@@ -1743,6 +1743,7 @@ dclick "Aldric"               the same, twice
 hover "sword  slash +2.0%"    the pointer over it, and left there (a tooltip after 150 ms)
 drag "sword  slash +2.0%" weapon   a press on the first, moved over frames, let go on the second (LOOK.md 2.4)
 drag "kit ×3  heals 30, used with F" "bar 8"   the same onto a cell of the item bar (ITEMS.md 6.1)
+drag #pose.joint.chest by -90 -30   a press on it, moved by so many pixels over frames, let go (LOOK.md 6.9)
 expect "Aldric"               some text on the screen contains it
 expect image item/sword       a picture by its key was drawn (an icon in a slot, a portrait)
 say at the characters         print `ui-script: at the characters`

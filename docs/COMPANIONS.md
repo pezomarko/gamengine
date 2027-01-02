@@ -314,6 +314,26 @@ picture. So:
   (Whether a place shuts a way is the dearest thing a follower asks of the map, up to 224 sweeps
   beside a wall. Each keeps the answer a place while the place is on the same spot and the same
   doors and chests stand; section 14.)
+- **By a small room, and never through a wall** (2027-01-02, board card TB-342). A room under
+  132 u across (the land's porter's lodge is 3.75 m inside, 120 u) is a narrow way by the rule
+  above: nobody rests in it, and the squad waits by its door, where he sees it. Two faults of
+  the follow are cured. One with no place that passes kept the last one it had wherever it lay:
+  in the lodge the tank's place ahead fell beyond the precinct wall, and it walked out round by
+  the gate to stand there, 154 u from him through two walls. It keeps that place now only while
+  he can see it (a line from his eye to its; in the air or on a ledge as before). And one with
+  no place stood still within 220 u of him through a wall: out of his sight, with a way to him
+  on the grid, it now comes to within 100 u of him, and at rest the rule above places it (the
+  nearest spot that shuts no way, now also within 220 u of him: one still coming along the
+  cloister's screens passage took the kitchen off it, 12 m from him in the refectory; such a
+  spot may be out of his sight, and the party panel's "at your side" is by distance). **What a room of the land needs for a squad to come in**: a door that
+  holds a cell of the grid (cells of 32 u, their centres at 16 units past a multiple of 32; a
+  body stands on a centre only, so a clear opening of 64 u, frame and open leaf included,
+  always holds one; `gm-tools land nav DIR --probe "OUTSIDE;INSIDE"` shows a nearest node for
+  both points and a way), and 132 u clear across to rest inside. The lodge's open leaf stood in
+  its only column of cells: no mind could walk in at all. Rejected: a squad resting in a narrow
+  room he stands in (what the shrine's alcove forbids; telling a dead end from a way in costs
+  more sweeps a pick), a lower `NARROW` (it moves every passage of 120 to 131 u), and preferring
+  a spot in his sight when it steps aside (it stood in the shrine's way in again).
 - **A squad appears beside and behind** (0, -150; -80, 120; -80, -120), facing as he does, at the
   entry and when one is back on its feet.
 
