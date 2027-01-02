@@ -4631,6 +4631,16 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     m), facing the altar; he stood in the row behind it. The widow is 14.5 m from him.
   - Rejected: the carter at the refectory's table and a writer at a desk seated (the pose reads
     as a man on a bench with open ground before him, not at a table).
+  - **Moved 2027-01-02 (board card TB-343): the pilgrim and his bench to the Gateway.** By the
+    well he sat 42 m from the Yard's Gateway's mouth (2954, 3423 m), behind the signpost on
+    the mouth's line, where no name shows (28 m): the first view of the court still read empty.
+    His bench now stands 14 m before the mouth, west of the Yard's street on the bank below the
+    Yard (land 2945, 3412 m, its foot 9011 u), 26 degrees right of the mouth's line through the
+    signpost, and he sits on it facing the mouth (51 degrees). The well keeps its south-east
+    bench. The nearest speaker is 30 m off, the well's rest spawns 19 m; nothing stands within
+    6.5 m before him. Rejected: a second guest (a person row, its words and the content's
+    bundle, for the same view); a bench east of the street (45 degrees off the mouth's line, at
+    the frame's edge).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
