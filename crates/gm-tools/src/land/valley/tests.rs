@@ -549,9 +549,23 @@ fn the_precinct_orchard_keeps_its_way_and_its_sights() {
         .iter()
         .filter(|r| r.rule == "precinct orchard")
         .collect();
+    // And off the worn track to the cloister drawn after it (TB-338; the cure of 2027-01-02).
+    let track = v.pts(&["court_ways", "track_m"]).unwrap();
+    let track_off = v
+        .f64(&["scatter", "precinct_orchard", "track_off_m"])
+        .unwrap();
     let (mut left, mut near) = (0, f64::MAX);
     for r in &orchard {
         assert_eq!(t.models[r.model].key, "orchard_tree");
+        let off = track
+            .windows(2)
+            .map(|w| super::trees::to_segment(r.at, w[0], w[1]))
+            .fold(f64::MAX, f64::min);
+        assert!(
+            off > track_off,
+            "an orchard tree {off:.2} m from the track to the cloister at {:?}",
+            r.at
+        );
         let (d, w) = way
             .windows(2)
             .map(|w| (super::trees::to_segment(r.at, w[0], w[1]), w))

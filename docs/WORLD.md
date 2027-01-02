@@ -4689,6 +4689,12 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: a new way or a trodden line for the cloister (the ground's rules: a road
     reshapes it; a kind line is code); posts on the road's north-west side (the orchard's rows);
     lighting the lanterns (they stand unlit by day, as the Green's).
+- **Cured 2027-01-02 (TB-288's branch): the orchard off the worn track.** The orchard's rule was
+  made before TB-338 drew the worn track to the cloister (`[court_ways] track_m`), and a trunk
+  stood 0.76 m from the track's line, inside its half width, between its points (3180, 3598)
+  and (3147, 3603.5). `[scatter] precinct_orchard` keeps every trunk more than `track_off_m`
+  (4 m: the track's half width of 2.1 m, a trunk's reach and a hand) off the track's line: the
+  orchard's 81 trees are 78 (`the_precinct_orchard_keeps_its_way_and_its_sights` holds it).
 - **Built 2027-01-02 (board card TB-338): a path under the feet wherever a post leads.** The
   court's level area took its kind (`bo_rough`) over every way that crossed it: the church road
   from the gate to east of the well (90 m), the foot of the Yard's street that a newcomer walks

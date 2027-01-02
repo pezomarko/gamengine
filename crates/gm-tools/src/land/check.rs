@@ -141,7 +141,9 @@ pub const FIRST: Counts = Counts {
     // house's fields (TB-288, 2027-01-02): the fences' 58 clips, the scarecrows' posts and
     // their two caps, the twelve haystacks' and the two carts' boxes, five meadow rocks fewer.
     // Two fewer since the gate's fields (TB-289): the rocks of the abbey meadow's plots.
-    unseen: 54056,
+    // Three fewer since the orchard keeps off the worn track to the cloister (TB-288's cure):
+    // three orchard trees' trunks.
+    unseen: 54053,
     // bo_pine, bo_tree (the pair's), then the valley's nineteen models in `[trees] models`'
     // order (nine more since TB-208: oak_old, ash_old, birch, edge_tree, fir, snag, log_fallen,
     // oak_giant, lime_giant),
@@ -184,14 +186,15 @@ pub const FIRST: Counts = Counts {
     // the outer court's doors and well (TB-290): trough 6, crate_big 9, barrel 24, crate 7,
     // bucket 7, bench 14, cart 6, sack 19, and woodpile 4 after workbench; the church road
     // and the way to the cloister (TB-290): lantern_post 22, bench 15, and wayside_cross 2
-    // after woodpile. Since TB-288 (2027-01-02) the house's fields in the precinct's north
+    // after woodpile. Three orchard trees fewer since the orchard keeps off the worn track to the
+    // cloister (TB-288's cure, 2027-01-02: 78 of the precinct orchard's places). Since TB-288 (2027-01-02) the house's fields in the precinct's north
     // strip, by their rule: haystack 12, cart 2, fence 58, grain_strip 42, sheaf 86,
     // scarecrow 2, vine_row 120 more, and grain_stand 200 after vine_row; two rock_b and
     // five rock_small fewer (the meadows' rocks leave the plots). Since TB-289 the gate's
     // fields outside the wall: grain_strip 20, sheaf 18, grain_stand 48 more; two rock_b and
     // one rock_small fewer.
     instances: &[
-        13433, 652, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
+        13433, 652, 7366, 4700, 2798, 5031, 999, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
         745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
         11, 9, 24, 2, 7, 972, 4, 4, 7, 22, 15, 8, 19, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
         3, 1, 2, 1, 2, 1, 4, 2, 2046, 248, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1,
@@ -249,10 +252,10 @@ pub const LAKE: Counts = Counts {
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models; and the first build's TB-242 clips (and the
     // forest's, TB-207, and its clumps', TB-208, as the first build's).
-    unseen: 62428,
+    unseen: 62425,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13433, 9017, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
+        13433, 9017, 7366, 4700, 2798, 5031, 999, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
         745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
         11, 9, 24, 2, 7, 972, 4, 4, 7, 22, 15, 8, 19, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
         3, 1, 2, 1, 2, 1, 4, 2, 2046, 248, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1,
@@ -288,11 +291,11 @@ pub const COUNTRY: Counts = Counts {
     // 17).
     solids: 11_232,
     // With the first build's TB-242 clips and its forest (TB-207, TB-208).
-    unseen: 117899,
+    unseen: 117896,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13433, 64478, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
+        13433, 64478, 7366, 4700, 2798, 5031, 999, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
         745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
         11, 9, 24, 2, 7, 972, 4, 4, 7, 22, 15, 8, 19, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
         3, 1, 2, 1, 2, 1, 4, 2, 2046, 248, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1,
