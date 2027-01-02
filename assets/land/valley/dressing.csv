@@ -1284,3 +1284,27 @@ the church's works,the cart,cart,102566,114118,9408,0,1,ground,,,"the cart that 
 the church's works,lime,sack,102758,114669,9408,25,1,ground,,,lime for the mortar at the scaffold's south end (TB-290)
 the church's works,lime,sack,102768,114640,9408,100,1,ground,,,(TB-290)
 the church's works,a bucket,bucket,102813,114723,9408,0,1,ground,,,by the mortar tub (TB-290)
+the monastery's court,a bench by the well,bench,94624,108304,8960,322,1,ground,,,"south-east of the well, 9 m from it, off its rest place's spawns; along its round (TB-290)"
+the monastery's court,a bench by the well,bench,94352,108208,8960,90,1,ground,,,"south of the well, 9 m from it, off its spawns and 10 m off the church road (TB-290)"
+the monastery's court,the wash trough,trough,94662,108512,8960,0,1,ground,,,"the wash trough east of the well, 8 m from it, 7 m off the church road (TB-290)"
+the monastery's court,a bucket,bucket,94678,108451,8960,0,1,ground,,,by the wash trough (TB-290)
+the monastery's court,a bench under the lime,bench,94416,107152,8960,328,1,ground,,,"under the court's lime, south-east of its trunk (TB-290)"
+the porter's lodge,a bench by the door,bench,92704,106774,8960,90,1,ground,,,against the lodge's north wall west of its door (TB-290)
+the porter's lodge,a barrel,barrel,92854,106781,8960,0,1,ground,,,east of the lodge's door (TB-290)
+the porter's lodge,firewood,woodpile,92594,106678,8962,180,1,ground,,,"against the lodge's west gable, its log ends to the west (TB-290)"
+the guest hall,firewood,woodpile,95186,107402,8960,180,1,ground,,,"against the west gable north of its door, the log ends to the court (TB-290)"
+the guest hall,a barrel,barrel,95181,107178,8960,0,1,ground,,,south of the west door (TB-290)
+the guest hall,a barrel,barrel,95184,107149,8960,0,1,ground,,,(TB-290)
+the guest hall,a sack,sack,95178,107117,8960,30,1,ground,,,(TB-290)
+the guest hall,a crate,crate,95184,107078,8960,8,1,ground,,,(TB-290)
+the guest hall,sacks,sack,96045,107533,8888,70,1,ground,,,by the north door (TB-290)
+the guest hall,sacks,sack,96070,107542,8887,10,1,ground,,,(TB-290)
+the guest hall,a cart,cart,96176,107712,8887,80,1,ground,,,"unloaded by the north door, its shafts to the north (TB-290)"
+the infirmary,firewood,woodpile,92144,108080,8947,0,1,ground,,,"against the east wall between two buttresses south of the door, the log ends to the court (TB-290)"
+the infirmary,firewood,woodpile,92144,108240,8952,0,1,ground,,,the next bay north (TB-290)
+the infirmary,a bench for the sick,bench,92147,108723,8967,0,1,ground,,,"against the east wall between two buttresses north of the door, behind the infirmarian (TB-290)"
+the barn,sacks of grain,sack,92544,111462,9118,20,1,ground,,,north of the north great door (TB-290)
+the barn,sacks of grain,sack,92547,111491,9119,80,1,ground,,,(TB-290)
+the barn,a cart,cart,92595,111040,9107,90,1,ground,,,"along the barn's east wall between its great doors, its shafts to the north (TB-290)"
+the barn,a barrel,barrel,92544,110643,9090,0,1,ground,,,south of the south great door (TB-290)
+the barn,a crate,crate_big,92550,110598,9088,15,1,ground,,,(TB-290)

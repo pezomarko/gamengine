@@ -1629,6 +1629,22 @@ boxes = [
   { solid = "clip", mins = [-25, -100, 0], maxs = [25, 100, 224] },
 ]
 
+[woodpile]
+source = ["fp:T_Trim_Cloth_BaseColor", "fp:T_Trim_Furniture_BaseColor", "mv:T_WoodTrim_BaseColor", "sn:Bark_NormalTree"]
+licence = "CC0-1.0"
+place = "firewood stacked against a wall (TB-290: the court's buildings): split logs 2.3 m along the model's Y, 1.25 m high on two rails, their ends to the front (+X) and the back, a post at each corner, a cover of two boards; the back 0.45 m behind the origin (-X); any wall; it stops a body"
+triangles = 828
+texture = 128
+bytes = 23982
+etc_bytes = 23397
+cutout = false
+mins = [-18, -44, 0]
+maxs = [18, 44, 51]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-14, -39, 0], maxs = [14, 39, 48] },
+]
+
 [beacon]
 source = ["fp:T_Trim_Metal_BaseColor", "sn:Bark_NormalTree"]
 licence = "CC0-1.0"

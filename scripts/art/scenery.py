@@ -1356,6 +1356,41 @@ def scaffold():
     return p
 
 
+def woodpile():
+    """Firewood split and stacked against a wall (TB-290: the court's buildings): a stack 2.3 m
+    long along the model's Y, 0.84 m deep and 1.25 m high on two log rails, the log ends to the
+    front (+X) and the back, a post at each corner and a cover of two boards over it sloping to
+    the front; the back at the model's -X, 0.45 m behind the origin."""
+    p = [box((-1.15, -0.42, 0.12), (1.15, 0.42, 1.36), WHITE, tint=flat(48, 36, 26))]
+    for y in (-0.25, 0.25):
+        p.append(rod((-1.3, y, 0.07), (1.3, y, 0.07), 0.07, BARK, n=6, **LOG))
+    for x in (-1.24, 1.24):
+        for y in (-0.38, 0.38):
+            p.append(box((x - 0.05, y - 0.05, 0.0), (x + 0.05, y + 0.05, 1.52 - 0.1 * (y < 0)), WOOD_DARK))
+    # The cover: two boards from the back (1.55 m) to the front (1.42 m), the ends over the posts.
+    for x0, x1 in ((-1.36, 0.0), (0.0, 1.36)):
+        p.append(box((x0, -0.55, 0.0), (x1, 0.55, 0.035), PLANK, turn=(7, 0, 0), move=(0.0, 0.0, 1.49)))
+    # The log ends: seven courses, a hexagon each, proud of the core's faces front and back,
+    # no two alike in size or tone.
+    tones = ((1.3, 1.16, 0.92), (1.18, 1.02, 0.8), (1.38, 1.24, 1.0), (1.1, 0.96, 0.78))
+    k = 0
+    for row_i in range(7):
+        z = 0.22 + 0.165 * row_i
+        off = 0.0 if row_i % 2 == 0 else 0.09
+        n = 13 if row_i % 2 == 0 else 12
+        for i in range(n):
+            x = -1.08 + off + 0.18 * i
+            r = 0.078 + 0.012 * ((k * 7) % 5) / 4.0
+            tint = tones[(k * 5 + row_i) % 4]
+            turn = 17.0 * ((k * 3) % 4)
+            for y, sgn in ((-0.425, 1), (0.425, -1)):
+                pts = [(x + r * math.cos(math.radians(turn + sgn * 60 * j)), y,
+                        z + r * math.sin(math.radians(turn + sgn * 60 * j))) for j in range(6)]
+                p.append(panel(pts, WOOD, 0, 2, tint=tint))
+            k += 1
+    return p
+
+
 def beacon():
     """A watch tower's beacon: an iron basket 1.2 m square on four legs, filled with split
     logs laid crosswise on a bed of coals, raised so that it stands over the tower's parapet
@@ -1511,6 +1546,8 @@ def valley_things(model):
     # The builders' yard at the church (TB-290).
     model('timber_stack', timber_stack(), foot=(0.0, 0.0), texture=128, **near)
     model('scaffold', scaffold(), foot=(0.0, 0.0), **near)
+    # The court's firewood against its buildings (TB-290).
+    model('woodpile', woodpile(), foot=(0.0, 0.0), texture=128, **near)
     # The watch posts.
     model('beacon', beacon(), foot=(0.0, 0.0), texture=128, **near)
     # The camps.

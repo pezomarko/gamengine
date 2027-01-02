@@ -1299,8 +1299,9 @@ fn the_dressing_stands_where_its_table_says() {
     // bed's whole length and all eight beds are planted (TB-285); 629 lengths and things
     // since beds 7 and 8 have beans and grain, the grain's stooks and scarecrow, and the walks a
     // barrow and two baskets (TB-285). 12 more since the builders' yard at the church (TB-290,
-    // 2027-01-02): the scaffold, the crane, cut stone, timber, a bench, a cart, lime, a bucket.
-    assert_eq!(rows.len(), 1285);
+    // 2027-01-02): the scaffold, the crane, cut stone, timber, a bench, a cart, lime, a bucket;
+    // 24 more since the outer court is dressed (TB-290): benches, a trough, firewood, stores.
+    assert_eq!(rows.len(), 1309);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

@@ -3112,6 +3112,21 @@ yard's timber reads by its grain. The crane and the cut stone are the Old Quarry
 
 **Bytes**: the pack is 168 models of 176, desktop 8,399,478 and phone 146 models 7,192,675.
 
+### 14.6p The court's firewood (2027-01-02, board card TB-290)
+
+The outer court's buildings read as used from outside by what stands at their doors: the
+kits' barrels, sacks, crates and benches, and firewood, which no model was.
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `woodpile`: split logs stacked against a wall, 2.3 m along the model's Y and 1.25 m high on two log rails, seven courses of log ends to the front (+X) and the back, each a hexagon of the timber sheet in one of four tones, a post at each corner, a cover of two boards sloping to the front; its back 0.45 m behind the origin | 828, 128 | 23,982 / 23,397 | its box to the cover (shadowed) |
+
+- The log ends are faces proud of a dark core, not logs: a stack of 88 round logs was over
+  the 1,500 triangles.
+- Rejected: stacks of `log_seat` (a campfire's seat on two stones reads as a seat).
+
+**Bytes**: the pack is 169 models of 176, desktop 8,423,460 and phone 147 models 7,216,072.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

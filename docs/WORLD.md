@@ -4431,6 +4431,25 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: the yard on the church's north side (the hand-over's first thought; the builders
     stand at the west front); a crane inside the church's piece (the piece's bounds begin at
     x 3212); a new model for the cut stone.
+- **Built 2027-01-02 (board card TB-290): the outer court dressed.** A newcomer comes down the
+  Yard's street into the court and looks round: the court had a well, a signpost and its lime.
+  `dressing.csv` (24 rows) makes each building read as used from outside, with the kits' things
+  and the court's firewood (`woodpile`, CONTENT.md 14.6p), each against its building's wall:
+  - By the well: two benches 9 m from it (south-east and south) and a wash trough with a bucket
+    8 m east, all off its rest place's spawns (within 5.5 m of it) and 7 m or more off the church
+    road, which bends 6 m north-west of the well and runs past its west side to the gate; a bench
+    under the court's lime.
+  - The porter's lodge: a bench against its front west of its door, a barrel east of it, firewood
+    on its west gable. The guest hall: firewood on its west gable north of its door, barrels, a
+    sack and a crate south of it; sacks and a cart by its north door. The infirmary: firewood in
+    the two bays between the buttresses south of its east door, a bench in the bay north of it
+    behind the infirmarian. The barn: sacks and barrels at its two great doors, a cart along its
+    wall between them on the lane to the Yard.
+  - Nothing on a way's formation (the dressing's check), in a door's gap, on the pilgrim's front
+    or on the line from the Yard's Gateway to the gate; nothing stands on another (the monastery's
+    rule: the benches, barrels, crates, carts and woodpiles are low wide tops; no cap is needed).
+  - Rejected: the wash trough and a bench on the well's west side (on the church road's
+    formation); a haystack at the barn (the Yard has three; the barn's things stand at its doors).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
