@@ -112,6 +112,10 @@ impl App {
             return Some(prompt);
         }
         self.session.hub.as_ref()?;
+        if let Some((_, key)) = self.take_in_reach() {
+            let word = |field| find("quest", &key, field).unwrap_or_default();
+            return Some(at(word("at"), word("take").to_string()));
+        }
         if let Some(does) = self.altar_first() {
             return Some(at("", w(does).to_string()));
         }
@@ -137,6 +141,26 @@ impl App {
         // (A stall's sentence names whose it is: it needs no name before it.)
         Self::stall_in_reach(self.online.as_ref())
             .map(|s| at("", say(W::UseStall, &[("name", s.owner.as_str().into())])))
+    }
+
+    /// A place where the thing of a quest heard on this client is taken, open and not taken
+    /// yet, in the own body's reach by the stall's rule (START.md 5, "Taking a thing at a
+    /// place"; TB-309): the map's `gm_goal` of its place, by its number, and the quest's key.
+    fn take_in_reach(&self) -> Option<(u8, String)> {
+        let o = self.online.as_ref()?;
+        let (c, pack, j) = (
+            o.client.as_ref()?,
+            o.pack.as_ref()?,
+            o.hud.journey.as_ref()?,
+        );
+        let goals = &self.hud_kept.marks.goals;
+        let heard = |k: &str| (self.settings.taught).had(&self.opts.name, &crate::quests::heard(k));
+        pack.quests.iter().filter(|q| heard(&q.key)).find_map(|q| {
+            let place = crate::quests::to_take(pack, &c.sheet, &j.passed, q)?;
+            let reach = |g: &&gm_bsp::Goal| g.key == place && self.in_reach([g.origin].into_iter());
+            let i = goals.iter().position(|g| reach(&g))?;
+            Some((i as u8, q.key.clone()))
+        })
     }
 
     /// What `E` does at an altar in reach, where the altar comes before a person: always, but
@@ -219,6 +243,10 @@ impl App {
             self.screens.lessons.washed();
         } else if let Some((fixture, _)) = self.fixture_prompt() {
             self.use_fixture(fixture);
+        } else if let Some((place, _)) = self.take_in_reach() {
+            if let Some(o) = &mut self.online {
+                o.net.send_control(FromClient::Take { place });
+            }
         } else if self.altar_first().is_some() {
             self.ask_altar();
         } else if self.rack_in_reach() && self.owner().is_some() {
@@ -288,6 +316,7 @@ impl App {
             return;
         };
         o.net.send_control(FromClient::Talk { to: who });
+        o.hud.spoke = None;
         let (Some(c), Some(j)) = (&o.client, &o.hud.journey) else {
             return;
         };
@@ -297,7 +326,8 @@ impl App {
             if let Some(key) = asked {
                 let mark = crate::quests::heard(&key);
                 self.settings.taught.learn(&self.opts.name, &mark);
-                o.hud.asked = Some(key);
+                crate::quests::now_on(&mut o.hud.asked, key);
+                o.hud.spoke = Some(role.to_string());
             }
             o.hud.said = Some((who, line, Instant::now()));
             return;
@@ -1621,6 +1651,7 @@ impl App {
         }
         let hub_pack = self.screens.front.as_ref().and_then(|f| f.pack());
         let marks = &self.hud_kept.marks;
+        let heard = self.settings.taught.of(&self.opts.name);
         let mut out = crate::character::SheetOut::default();
         let mut beside =
             |ui: &mut Ui<'_, C>, gear: crate::character::GearFacts<'_>, dock: Option<f32>| {
@@ -1635,6 +1666,7 @@ impl App {
                     gear,
                     dock,
                     marks,
+                    heard,
                 };
                 out = sheet_view::sheet_frame(sheet, o, ui, facts);
                 std::mem::take(&mut out.gear)
@@ -1779,6 +1811,7 @@ impl App {
                 gear: Default::default(),
                 dock: None,
                 marks: &self.hud_kept.marks,
+                heard: self.settings.taught.of(&self.opts.name),
             };
             actions.character = sheet_view::sheet_frame(sheet, o, ui, facts);
         }

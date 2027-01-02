@@ -1437,14 +1437,14 @@ boxes = [
 [grain_strip]
 source = ["fp:T_Trim_Cloth_BaseColor"]
 licence = "CC0-1.0"
-place = "eight metres of a strip of standing grain, 2 m across (the model's X) and about 1 m high (a bed's or a field's, strips side by side every 2 m and end to end every 8 m); opaque and one-sided in flat colours on a 64 atlas, as vine_row; not detail; stops nobody (a body wades through a field); the box is the strip's footprint for the dressing's check"
-triangles = 280
-texture = 64
-bytes = 8461
-etc_bytes = 8533
+place = "eight metres of a strip of standing grain, 2 m across (the model's X) and 0.65 to 0.85 m high in four rows of tufts of stalks under ripe ears, the soil seen between them (a bed's or a field's, strips side by side every 2 m and end to end every 8 m); opaque and one-sided in flat colours on a 128 atlas; not detail; stops nobody (a body wades through a field); the box is the strip's footprint for the dressing's check"
+triangles = 1080
+texture = 128
+bytes = 43023
+etc_bytes = 43756
 cutout = false
-mins = [-34, -128, 0]
-maxs = [34, 128, 40]
+mins = [-32, -127, 0]
+maxs = [31, 121, 30]
 blocks = false
 boxes = [
   { solid = "shadow_only", mins = [-30, -124, 0], maxs = [30, 124, 28] },
@@ -1469,17 +1469,17 @@ boxes = [
 [scarecrow]
 source = ["fp:T_Trim_Cloth_BaseColor"]
 licence = "CC0-1.0"
-place = "a field's scarecrow, 2 m high: a post, its arms along the model's Y, an old habit, a sackcloth head and a straw hat; opaque and one-sided in flat colours on a 64 atlas; not detail; its post stops a body (clip), the rest nobody"
-triangles = 168
+place = "a field's scarecrow, 2.2 m high: a post, a crossbar 1.7 m wide for its arms along the model's Y, an old coat of faded brown to the knees with a blue patch, sleeves along the bar with straw at the cuffs, a sackcloth head and a broad straw hat; opaque and one-sided in flat colours on a 64 atlas; not detail; its post stops a body (clip), the rest nobody; in the monastery a clip caps it (TB-242)"
+triangles = 180
 texture = 64
-bytes = 5606
-etc_bytes = 5656
+bytes = 5963
+etc_bytes = 6033
 cutout = false
-mins = [-9, -25, 0]
-maxs = [9, 25, 66]
+mins = [-13, -32, 0]
+maxs = [13, 32, 71]
 blocks = true
 boxes = [
-  { solid = "clip", mins = [-4, -4, 0], maxs = [4, 4, 60] },
+  { solid = "clip", mins = [-4, -4, 0], maxs = [4, 4, 64] },
 ]
 
 [barrow]
@@ -2742,5 +2742,69 @@ etc_bytes = 11993
 cutout = false
 mins = [0, -32, 0]
 maxs = [2, 32, 26]
+blocks = false
+boxes = []
+
+[lectern]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the cloister's writing room and chapter house (2027-01-02, board card TB-297): a reading stand 1.2 m high, a cross foot and a post, its board sloped down to the reader (+X) with a lip at its low edge, a book open on it; flat colours on a 64 atlas, as the crops; the box is its post and foot"
+triangles = 96
+texture = 64
+bytes = 3563
+etc_bytes = 3586
+cutout = false
+mins = [-9, -10, 0]
+maxs = [9, 10, 39]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-5, -5, 0], maxs = [5, 5, 34] },
+]
+
+[writing_desk]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the cloister's writing room (2027-01-02, board card TB-297): a scriptorium's desk for one, its top sloped down to the writer (+X), a ledge at its back with an inkhorn and a quill, a book open on it, its stool before it at +X; flat colours on a 64 atlas; the desk's box stops a body, the stool's only shadows"
+triangles = 212
+texture = 64
+bytes = 5909
+etc_bytes = 5963
+cutout = false
+mins = [-11, -16, 0]
+maxs = [24, 16, 38]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-10, -15, 0], maxs = [8, 15, 29] },
+  { solid = "shadow_only", mins = [14, -5, 0], maxs = [23, 5, 14] },
+]
+
+[bookcase]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the cloister's writing room (2027-01-02, board card TB-297): a book press 1.2 m wide (along Y), 0.36 m deep and 2.2 m high, five rows of books in six leathers on its shelves, their spines to +X; stand it with its back 6 units off a wall; flat colours on a 128 atlas; the box is the press"
+triangles = 1152
+texture = 128
+bytes = 30973
+etc_bytes = 30626
+cutout = false
+mins = [-6, -20, 0]
+maxs = [6, 20, 71]
+blocks = true
+boxes = [
+  { solid = "shadowed", mins = [-5, -19, 0], maxs = [5, 19, 70] },
+]
+
+[books]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "the cloister's writing room (2027-01-02, board card TB-297): three books lying one on another and a fourth open beside them (+Y), for a table's or a shelf's top; detail (a phone leaves it out); flat colours on a 64 atlas; stops nobody"
+tier = "detail"
+triangles = 108
+texture = 64
+bytes = 3958
+etc_bytes = 4046
+cutout = false
+mins = [-6, -5, 0]
+maxs = [6, 19, 5]
 blocks = false
 boxes = []

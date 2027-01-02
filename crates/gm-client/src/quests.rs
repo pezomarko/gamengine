@@ -8,7 +8,7 @@
 //! this device.
 
 use gm_core::build::{ContentPack, Sheet};
-use gm_core::trial::{Cell, Deed, QuestDef};
+use gm_core::trial::{Cell, Deed, QuestDef, TAKEN};
 use gm_words::{W, fill, find, say, w};
 
 /// Where a question stands for a character.
@@ -45,8 +45,8 @@ pub(crate) fn stands<'a>(
                 false => Stands::Open(done as u16),
             };
         }
-        Deed::Carry { .. } => {
-            return match q.part_done(gm_core::trial::TAKEN, passed) {
+        Deed::Carry { .. } | Deed::Take { .. } => {
+            return match q.part_done(TAKEN, passed) {
                 true => Stands::Return,
                 false => Stands::Open(0),
             };
@@ -267,9 +267,26 @@ pub(crate) fn asker(pack: &ContentPack, key: &str) -> String {
     say(W::QuestionsAsks, &[("who", name.into())])
 }
 
-/// The question heard last among `marks` (the settings' marks of the character).
-pub(crate) fn last_heard(marks: &[String]) -> Option<&str> {
-    marks.iter().rev().find_map(|m| m.strip_prefix("heard."))
+/// The quest the block under the objective shows (START.md 5, "The block under the objective"):
+/// of the quests heard on this client, still open, the one heard or advanced last. `lately` is
+/// this connection's, in that order (`now_on`); before them, those heard earlier, by the
+/// settings' `marks` of the character (the order they were learned in). Never a quest not heard.
+pub(crate) fn shown<'a>(
+    pack: &ContentPack,
+    sheet: &Sheet,
+    passed: &[String],
+    lately: &'a [String],
+    marks: &'a [String],
+) -> Option<&'a str> {
+    let heard = marks.iter().rev().filter_map(|m| m.strip_prefix("heard."));
+    let mut keys = lately.iter().rev().map(String::as_str).chain(heard);
+    keys.find(|k| todo(pack, sheet, passed, k, None).is_some())
+}
+
+/// `key` heard or advanced now: the last of `lately`.
+pub(crate) fn now_on(lately: &mut Vec<String>, key: String) {
+    lately.retain(|k| *k != key);
+    lately.push(key);
 }
 
 /// Whether `giver` has a quest this character has not heard (`heard`): open, not answered
@@ -294,33 +311,63 @@ pub(crate) fn waits(
 
 /// The lines at the answers a journey brings (START.md 5, "At an answer"): one a question
 /// newly on the books, by its key, with the letter it lights, or its own line at the answer
-/// where it lights none (`done`, TB-307).
+/// where it lights none (`done`, TB-307); and one a thing newly taken whose row has a line for
+/// it (`taken`: a thing taken at a place, TB-309, where nobody speaks).
 pub(crate) fn lit(pack: &ContentPack, before: &[String], now: &[String]) -> Vec<(String, String)> {
     let new = now.iter().filter(|k| !before.contains(k));
-    new.filter(|k| pack.quests.iter().any(|q| q.key == **k))
-        .filter_map(|k| {
-            let said = match find("quest", k, "letter") {
-                Some(name) => say(W::QuestionsLit, &[("name", name.into())]),
-                None => find("quest", k, "done")?.to_string(),
-            };
-            Some((k.clone(), said))
-        })
-        .collect()
+    new.filter_map(|k| {
+        let q = (pack.quests.iter()).find(|q| q.key == *k || q.part_key(TAKEN) == *k)?;
+        let said = match find("quest", &q.key, "letter") {
+            _ if q.key != *k => find("quest", &q.key, "taken")?.to_string(),
+            Some(name) => say(W::QuestionsLit, &[("name", name.into())]),
+            None => find("quest", k, "done")?.to_string(),
+        };
+        Some((k.clone(), said))
+    })
+    .collect()
 }
 
-/// The quest a journey advanced (TB-308): one a part of which is newly among `now` (a key
-/// `<quest>_<part>` that is no quest's own), so that the block under the objective follows it.
-pub(crate) fn advanced(pack: &ContentPack, before: &[String], now: &[String]) -> Option<String> {
+/// Where the thing of the quest `q` is to be taken (TB-309): its place's key (the map's
+/// `gm_goal` of it) while the quest is open and the thing not taken.
+pub(crate) fn to_take<'a>(
+    pack: &ContentPack,
+    sheet: &Sheet,
+    passed: &[String],
+    q: &'a QuestDef,
+) -> Option<&'a str> {
+    match &q.deed {
+        Deed::Take { place } if stands(pack, sheet, passed, q) == Stands::Open(0) => Some(place),
+        _ => None,
+    }
+}
+
+/// The quest a journey advanced (TB-308): one heard on this client (`heard`) a part of which is
+/// newly among `now` (a key `<quest>_<part>` that is no quest's own), so that the block under
+/// the objective follows it. Not by a part the `E` that heard a quest wrote (at the person of
+/// the role `spoke`: his greeting, or a thing carried taken from him): the hearing wins.
+pub(crate) fn advanced(
+    pack: &ContentPack,
+    (before, now): (&[String], &[String]),
+    heard: impl Fn(&str) -> bool,
+    spoke: Option<&str>,
+) -> Option<String> {
     let quest = |k: &str| pack.quests.iter().any(|q| q.key == k);
     let part_of = |k: &str| {
         let of = |q: &&QuestDef| {
             k.strip_prefix(q.key.as_str())
                 .is_some_and(|r| r.starts_with('_'))
         };
-        pack.quests.iter().find(of).map(|q| q.key.clone())
+        pack.quests.iter().find(of)
+    };
+    let carried = |q: &QuestDef| matches!(q.deed, Deed::Carry { .. });
+    let of_talk = |q: &QuestDef, k: &str| {
+        spoke.is_some_and(|r| k == q.part_key(r) || (carried(q) && q.giver == r))
     };
     let new = now.iter().filter(|k| !before.contains(k) && !quest(k));
-    new.rev().find_map(|k| part_of(k))
+    new.rev().find_map(|k| {
+        let q = part_of(k)?;
+        (heard(&q.key) && !of_talk(q, k)).then(|| q.key.clone())
+    })
 }
 
 /// Whether `giver` gives quests, or waits to be handed a thing one carries (TB-308).
@@ -470,8 +517,6 @@ mod tests {
         assert_eq!(other.as_deref(), Some(line.as_str()));
         let answered = passed(&["arrival", "yard", "toma_second"]);
         assert_eq!(todo(&pack, &opened, &answered, "toma_second", None), None);
-        let marks = passed(&["look", "heard.toma_attack", "move", "heard.toma_guard"]);
-        assert_eq!(last_heard(&marks), Some("toma_guard"));
         let lines = lit(
             &pack,
             &passed(&["arrival"]),
@@ -670,8 +715,124 @@ mod tests {
         assert_eq!(todo(&pack, &soldier, &done, "bring", None), None);
         // The block follows the quest advanced last: the basket taken, it is this quest's;
         // its answer, or a journey of nothing new, moves nothing.
-        assert_eq!(advanced(&pack, &open, &taken).as_deref(), Some("bring"));
-        assert_eq!(advanced(&pack, &taken, &done), None);
-        assert_eq!(advanced(&pack, &taken, &taken), None);
+        let on = |a: &[String], b: &[String]| advanced(&pack, (a, b), |_| true, None);
+        assert_eq!(on(&open, &taken).as_deref(), Some("bring"));
+        assert_eq!(on(&taken, &done), None);
+        assert_eq!(on(&taken, &taken), None);
+    }
+
+    /// The block under the objective (the tester's judgement of TB-308): of the quests heard
+    /// here and still open, the one heard or advanced last; a hearing wins over what its own
+    /// `E` writes; never a quest not heard; never empty while one such is open.
+    #[test]
+    fn the_block_shows_the_open_heard_quest_heard_or_advanced_last() {
+        let pack = pack();
+        let soldier = soldier(&pack, NEW);
+        let with = |keys: &[&str]| passed(&[&["arrival", "yard"], keys].concat());
+        let (mut lately, mut marks) = (Vec::new(), Vec::new());
+        let show = |passed: &[String], lately: &[String], marks: &[String]| {
+            shown(&pack, &soldier, passed, lately, marks).map(str::to_string)
+        };
+        // 1. A brother greeted before the prior was heard: not his count.
+        let cook = with(&["count_brethren_cook"]);
+        let nobody = |_: &str| false;
+        assert_eq!(advanced(&pack, (&with(&[]), &cook), nobody, None), None);
+        assert_eq!(show(&cook, &lately, &marks), None, "nothing heard");
+        marks.push(heard("count_brethren"));
+        now_on(&mut lately, "count_brethren".into());
+        assert_eq!(
+            show(&cook, &lately, &marks).as_deref(),
+            Some("count_brethren")
+        );
+        // 2. One `E` at the gardener hears his basket, greets him for the count and gives the
+        // basket: the quest heard wins over what that `E` wrote.
+        marks.push(heard("herbs"));
+        now_on(&mut lately, "herbs".into());
+        let both = with(&[
+            "count_brethren_cook",
+            "herbs_taken",
+            "count_brethren_gardener",
+        ]);
+        let heard_here = |k: &str| marks.contains(&heard(k));
+        let by_gardener = advanced(&pack, (&cook, &both), heard_here, Some("gardener"));
+        assert_eq!(by_gardener, None, "the hearing wins");
+        assert_eq!(show(&both, &lately, &marks).as_deref(), Some("herbs"));
+        // A brother greeted at a later `E` (no hearing) advances the count.
+        let more = [&both[..], &passed(&["count_brethren_mason"])].concat();
+        let later = advanced(&pack, (&both, &more), heard_here, None);
+        assert_eq!(later.as_deref(), Some("count_brethren"));
+        // 3. The basket handed over while the count is open: the block falls back to the count,
+        // also after a new login (this connection's list empty: the marks' order).
+        let handed = [&both[..], &passed(&["herbs"])].concat();
+        assert_eq!(
+            show(&handed, &lately, &marks).as_deref(),
+            Some("count_brethren")
+        );
+        assert_eq!(
+            show(&handed, &[], &marks).as_deref(),
+            Some("count_brethren")
+        );
+        assert_eq!(
+            show(&both, &[], &marks).as_deref(),
+            Some("herbs"),
+            "heard last"
+        );
+        let all = ["arrival", "yard", "herbs_taken", "herbs", "count_brethren"];
+        assert_eq!(show(&passed(&all), &lately, &marks), None, "nothing open");
+    }
+
+    /// TB-309: a thing taken at a place. While it is open and not taken its place is where to
+    /// take it (the prompt, `E` and the pointer ask `to_take`); taken, it goes back to its
+    /// giver, whose mark stands; a thing whose row has no `taken` line (the gardener's basket,
+    /// said by him) brings no line of its own when it is taken, and the answer its own.
+    #[test]
+    fn a_thing_taken_at_a_place_is_to_take_there_then_goes_back_to_its_giver() {
+        let mut pack = pack();
+        let stone = QuestDef {
+            key: "stone".into(),
+            giver: "krsevan".into(),
+            deed: Deed::Take {
+                place: "stones".into(),
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        pack.trials.extend(stone.acts());
+        pack.quests.push(stone);
+        let q = pack.quests.last().expect("the quest").clone();
+        let soldier = soldier(&pack, NEW);
+        let early = passed(&["arrival"]);
+        let open = passed(&["arrival", "yard"]);
+        let taken = passed(&["arrival", "yard", "stone_taken"]);
+        let done = passed(&["arrival", "yard", "stone_taken", "stone"]);
+        assert_eq!(
+            to_take(&pack, &soldier, &early, &q),
+            None,
+            "before the Yard"
+        );
+        assert_eq!(to_take(&pack, &soldier, &open, &q), Some("stones"));
+        assert_eq!(to_take(&pack, &soldier, &taken, &q), None);
+        assert_eq!(to_take(&pack, &soldier, &done, &q), None);
+        assert_eq!(stands(&pack, &soldier, &taken, &q), Stands::Return);
+        let waits_at = |keys: &[String]| waits(&pack, &soldier, keys, "krsevan", |_| true);
+        assert!(!waits_at(&open) && waits_at(&taken) && !waits_at(&done));
+        assert!(todo(&pack, &soldier, &taken, "stone", None).is_some());
+        let herbs = |keys: &[&str]| passed(&[&["arrival", "yard"], keys].concat());
+        let basket = herbs(&["herbs_taken"]);
+        assert_eq!(lit(&pack, &herbs(&[]), &basket), Vec::new());
+        let done_line = find("quest", "herbs", "done")
+            .expect("its line")
+            .to_string();
+        let answered = herbs(&["herbs_taken", "herbs"]);
+        assert_eq!(
+            lit(&pack, &basket, &answered),
+            [("herbs".into(), done_line)]
+        );
+        // The shipped stone's row has its `taken`: the line at `E` when the part comes.
+        let line = find("quest", "ringed_stone", "taken").expect("its line");
+        let quarry = passed(&["arrival", "yard", "ringed_stone_taken"]);
+        let said = lit(&pack, &open, &quarry);
+        assert_eq!(said, [("ringed_stone_taken".into(), line.to_string())]);
     }
 }

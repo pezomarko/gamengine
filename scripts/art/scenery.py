@@ -1048,9 +1048,11 @@ def herb_row():
 # same flat colours on a 64 atlas.
 POLE, BEAN_LEAF, BEAN_FLOWER = flat(104, 82, 58), flat(58, 104, 46), flat(196, 52, 38)
 BEAN_LEAF_LIGHT = flat(76, 124, 56)
-GRAIN, GRAIN_EAR, GRAIN_STALK = flat(214, 180, 96), flat(184, 146, 70), flat(150, 140, 74)
+GRAIN, GRAIN_EAR = flat(214, 180, 96), flat(184, 146, 70)
+GRAIN_PALE = flat(226, 198, 124)
 HABIT, SACKCLOTH, STRAW_HAT = flat(92, 70, 54), flat(172, 152, 114), flat(198, 166, 98)
 BARROW_WOOD, BARROW_DARK, WICKER = flat(132, 100, 68), flat(84, 64, 46), flat(168, 126, 74)
+SCARECROW_COAT, SCARECROW_PATCH = flat(128, 104, 74), flat(86, 98, 112)
 
 
 def bean_row():
@@ -1090,60 +1092,32 @@ def _quad(a, b, c, d, tint):
 
 
 def grain_strip():
-    """Eight metres of a strip of standing grain, 2 m across (the model's X) and 0.9 to 1.05 m
-    high: its sides faceted a metre at a time (each a little in or out and leaning in) in two
-    bands, the stalks darker under the gold of the ears; its top rising and falling, its edges
-    lower; ears standing out along and over it. The strips of a field lie side by side."""
-    xs = [-4.0 + k for k in range(9)]
-    ys = (-1.0, 0.0, 1.0)
-    bumps = (0.0, 0.06, -0.04, 0.05, -0.03, 0.04, 0.0, -0.05, 0.06, 0.01, -0.04, 0.03, 0.05, -0.02, 0.02, -0.06, 0.03)
-    wob = (0.0, 0.03, -0.02, 0.04, -0.03, 0.02, -0.04, 0.03, 0.0)
-
-    def h(i, j):
-        edge = (i in (0, len(xs) - 1)) or (j in (0, len(ys) - 1))
-        return (0.9 if edge else 1.0) + bumps[(i * 3 + j) % len(bumps)]
-
-    def y_at(i, j, z):
-        # A side a little in or out by the metre, leaning in 4 cm over its height.
-        if j == 0:
-            return ys[0] - wob[i] + 0.04 * z
-        if j == len(ys) - 1:
-            return ys[-1] + wob[(i + 4) % len(wob)] - 0.04 * z
-        return ys[j]
+    """Eight metres of a strip of standing grain along the model's Y, 2 m across (the model's
+    X), 0.65 to 0.85 m high (TB-329: the first form, faceted sides in two bands, read as "a
+    flat yellow wall, a box, not wheat", and from the walk beside the bed it stood over a
+    body's eye): four rows of tufts 0.44 m apart along it, each tuft three stalks leaning out
+    from its foot, two of them under a ripe ear, the bed's soil seen between them, no tuft
+    height or lean like its neighbours'. The strips of a field lie side by side."""
     p = []
-    band = 0.38
-    for i in range(len(xs) - 1):
-        for j in range(len(ys) - 1):
-            p.append(_quad((xs[i], y_at(i, j, h(i, j)), h(i, j)), (xs[i + 1], y_at(i + 1, j, h(i + 1, j)), h(i + 1, j)),
-                           (xs[i + 1], y_at(i + 1, j + 1, h(i + 1, j + 1)), h(i + 1, j + 1)),
-                           (xs[i], y_at(i, j + 1, h(i, j + 1)), h(i, j + 1)), GRAIN))
-    n = len(ys) - 1
-    for i in range(len(xs) - 1):
-        a, b = xs[i], xs[i + 1]
-        for (z0a, z0b, z1a, z1b, tint) in ((0.0, 0.0, band, band, GRAIN_STALK), (band, band, h(i, 0), h(i + 1, 0), GRAIN)):
-            p.append(_quad((a, y_at(i, 0, z0a), z0a), (b, y_at(i + 1, 0, z0b), z0b), (b, y_at(i + 1, 0, z1b), z1b),
-                           (a, y_at(i, 0, z1a), z1a), tint))
-        for (z0a, z0b, z1a, z1b, tint) in ((0.0, 0.0, band, band, GRAIN_STALK), (band, band, h(i, n), h(i + 1, n), GRAIN)):
-            p.append(_quad((b, y_at(i + 1, n, z0b), z0b), (a, y_at(i, n, z0a), z0a), (a, y_at(i, n, z1a), z1a),
-                           (b, y_at(i + 1, n, z1b), z1b), tint))
-    m = len(xs) - 1
-    for j in range(len(ys) - 1):
-        for (i, sign) in ((0, -1), (m, 1)):
-            ya, yb = (j + 1, j) if sign < 0 else (j, j + 1)
-            for (lo, hi, tint) in ((0.0, band, GRAIN_STALK), (band, None, GRAIN)):
-                za, zb = (hi if hi is not None else h(i, ya)), (hi if hi is not None else h(i, yb))
-                p.append(_quad((xs[i], y_at(i, ya, lo), lo), (xs[i], y_at(i, yb, lo), lo),
-                               (xs[i], y_at(i, yb, zb), zb), (xs[i], y_at(i, ya, za), za), tint))
-    # Ears over the top, so that its edge against the sky is ragged: leaning cones close along
-    # both long edges, fewer down the middle.
-    for k in range(56):
-        x = -3.9 + 7.8 * k / 55.0
-        y = (-0.9, 0.9, -0.55, 0.9, -0.9, 0.0, 0.55)[k % 7]
-        z = 0.88 + bumps[k % len(bumps)] + (0.1 if abs(y) < 0.6 else 0.0)
-        lean = 0.06 if y > 0 else -0.06
-        p.append(hull([ring(0.075, z - 0.06, 3, at=(x, y), turn=30 * k)], WHITE,
-                      apex=(x + 0.03 * ((k % 3) - 1), y + lean, z + 0.17 + 0.04 * (k % 2)),
-                      open_foot=True, tint=GRAIN_EAR))
+    rows = (-0.75, -0.25, 0.25, 0.75)
+    n = 18
+    for j, y0 in enumerate(rows):
+        for i in range(n):
+            k = j * n + i
+            x0 = -3.85 + 7.7 * (i + 0.5 * (j % 2)) / n
+            y = y0 + 0.08 * (((k * 7) % 5) - 2) / 2.0
+            top = 0.65 + 0.2 * (((k * 11) % 7) / 6.0)
+            for s in range(3):
+                a = math.radians(120 * s + 37 * k)
+                lean = (0.12 * math.cos(a), 0.12 * math.sin(a))
+                z1 = top - 0.06 * s
+                tint = GRAIN_PALE if (k + s) % 3 == 0 else GRAIN
+                p.append(_spike(x0, y, 0.0, z1, 0.035, lean, tint, turn=40 * s + 13 * k))
+                if s < 2:
+                    ex, ey = x0 + lean[0] * 0.92, y + lean[1] * 0.92
+                    p.append(hull([ring(0.045, z1 - 0.2, 3, at=(ex, ey), turn=60 * s + 17 * k)], WHITE,
+                                  apex=(ex + lean[0] * 0.3, ey + lean[1] * 0.3, z1 + 0.06), open_foot=True,
+                                  tint=GRAIN_EAR))
     return p
 
 
@@ -1160,20 +1134,24 @@ def sheaf():
 
 
 def scarecrow():
-    """A field's scarecrow: a post 1.9 m high, a crossbar for its arms, an old habit on it with
-    straw at its cuffs, a sackcloth head and a straw hat; arms along the model's Y."""
-    p = [box((-0.05, -0.05, 0.0), (0.05, 0.05, 1.9), WHITE, tint=POLE),
-         box((-0.72, -0.04, 1.44), (0.72, 0.04, 1.52), WHITE, tint=POLE),
-         hull([oval(0.3, 0.17, 0.8, n=6), oval(0.21, 0.13, 1.12, n=6, turn=30), oval(0.26, 0.14, 1.52, n=6)],
-              WHITE, tint=HABIT)]
+    """A field's scarecrow: a post 2 m high, a crossbar 1.7 m wide for its arms along the
+    model's Y, an old coat of faded brown to the knees over it, a blue patch on it, its sleeves
+    0.2 m thick along the bar with straw sticking out at the cuffs, a sackcloth head
+    and a broad straw hat (TB-329: the first form read as "a thin dark post with a small round
+    head, no arms")."""
+    p = [box((-0.05, -0.05, 0.0), (0.05, 0.05, 2.0), WHITE, tint=POLE),
+         box((-0.86, -0.04, 1.5), (0.86, 0.04, 1.58), WHITE, tint=POLE),
+         hull([oval(0.36, 0.2, 0.6, n=6), oval(0.26, 0.16, 1.1, n=6, turn=30), oval(0.32, 0.18, 1.6, n=6)],
+              WHITE, tint=SCARECROW_COAT),
+         box((0.08, -0.205, 1.0), (0.26, -0.195, 1.2), WHITE, tint=SCARECROW_PATCH)]
     for s in (1, -1):
-        p.append(box((min(0.18 * s, 0.62 * s), -0.085, 1.37), (max(0.18 * s, 0.62 * s), 0.085, 1.57), WHITE, tint=HABIT))
-        p.append(hull([ring(0.07, 0.0, 5)], WHITE, apex=(0.0, 0.0, 0.16), turn=(0, 90 * s, 0), move=(0.6 * s, 0.0, 1.47),
+        p.append(box((min(0.22 * s, 0.8 * s), -0.1, 1.42), (max(0.22 * s, 0.8 * s), 0.1, 1.64), WHITE, tint=SCARECROW_COAT))
+        p.append(hull([ring(0.09, 0.0, 5)], WHITE, apex=(0.0, 0.0, 0.2), turn=(0, 90 * s, 0), move=(0.78 * s, 0.0, 1.53),
                       tint=STRAW_HAT))
-    p.append(hull([ring(0.1, 1.53, 6), ring(0.14, 1.65, 6, turn=30), ring(0.12, 1.79, 6)], WHITE,
-                  apex=(0.0, 0.0, 1.85), tint=SACKCLOTH))
-    p.append(cylinder(0.27, 1.81, 1.84, WHITE, n=8, tint=STRAW_HAT))
-    p.append(hull([ring(0.13, 1.84, 6)], WHITE, apex=(0.02, 0.0, 2.04), tint=STRAW_HAT))
+    p.append(hull([ring(0.13, 1.6, 6), ring(0.18, 1.74, 6, turn=30), ring(0.15, 1.9, 6)], WHITE,
+                  apex=(0.0, 0.0, 1.96), tint=SACKCLOTH))
+    p.append(cylinder(0.38, 1.92, 1.95, WHITE, n=8, tint=STRAW_HAT))
+    p.append(hull([ring(0.17, 1.95, 6)], WHITE, apex=(0.02, 0.0, 2.2), tint=STRAW_HAT))
     return p
 
 
@@ -1504,6 +1482,104 @@ def war_banner():
     return p
 
 
+# The cloister's writing room (2027-01-02, board card TB-297): a book, a bookcase, a lectern and
+# a desk, made as the crops are, each face a flat colour over WHITE on a small atlas. A book's
+# leather is one of six colours by turns; its pages a parchment that shows at its edges.
+DESK_WOOD, DESK_DARK = flat(122, 86, 54), flat(76, 53, 34)
+PARCHMENT, INK, QUILL = flat(232, 220, 188), flat(24, 22, 26), flat(226, 224, 214)
+LEATHERS = (flat(104, 64, 38), flat(128, 44, 36), flat(52, 78, 52), flat(46, 58, 98), flat(150, 112, 64),
+            flat(84, 40, 56))
+
+
+def open_book(w, d, **kw):
+    """A book lying open, `w` across its two pages and `d` along them: its cover under two
+    blocks of pages a little apart at the spine (kw turns and moves it whole)."""
+    return [box((-w / 2, -d / 2, 0.0), (w / 2, d / 2, 0.01), WHITE, tint=LEATHERS[1], **kw),
+            box((-w / 2 + 0.01, -d / 2 + 0.01, 0.01), (-0.005, d / 2 - 0.01, 0.03), WHITE, tint=PARCHMENT, **kw),
+            box((0.005, -d / 2 + 0.01, 0.01), (w / 2 - 0.01, d / 2 - 0.01, 0.03), WHITE, tint=PARCHMENT, **kw)]
+
+
+def lectern():
+    """A reading stand 1.2 m high: a cross foot, a post, a board sloped down to the reader (the
+    model's +X) with a lip at its low edge, a book open on it."""
+    p = [box((-0.26, -0.05, 0.0), (0.26, 0.05, 0.05), WHITE, tint=DESK_DARK),
+         box((-0.05, -0.26, 0.0), (0.05, 0.26, 0.05), WHITE, tint=DESK_DARK),
+         box((-0.045, -0.045, 0.05), (0.045, 0.045, 1.05), WHITE, tint=DESK_DARK)]
+    top = dict(turn=(30, 0, 0), move=(0.0, 0.0, 1.08))
+    p.append(box((-0.3, -0.22, -0.03), (0.3, 0.22, 0.0), WHITE, tint=DESK_WOOD, **top))
+    p.append(box((-0.3, -0.25, -0.03), (0.3, -0.22, 0.045), WHITE, tint=DESK_DARK, **top))
+    p += open_book(0.44, 0.3, **top)
+    return p
+
+
+def writing_desk():
+    """A scriptorium's desk for one: four legs and a shelf, a top sloped down to the writer (the
+    model's +X), a ledge at its high back with an inkhorn and a quill in it, a book open on the
+    top; his stool before it."""
+    p = []
+    for x in (-0.42, 0.42):
+        for y, h in ((-0.22, 0.79), (0.22, 0.9)):
+            p.append(box((x - 0.03, y - 0.03, 0.0), (x + 0.03, y + 0.03, h), WHITE, tint=DESK_DARK))
+    p.append(box((-0.45, -0.25, 0.28), (0.45, 0.25, 0.31), WHITE, tint=DESK_WOOD))
+    top = dict(turn=(15, 0, 0), move=(0.0, 0.0, 0.87))
+    p.append(box((-0.47, -0.27, -0.03), (0.47, 0.27, 0.0), WHITE, tint=DESK_WOOD, **top))
+    p += open_book(0.4, 0.28, **top)
+    p.append(box((-0.47, 0.26, 0.9), (0.47, 0.34, 0.94), WHITE, tint=DESK_DARK))
+    p.append(cylinder(0.028, 0.94, 1.0, WHITE, n=6, at=(0.32, 0.3), tint=INK))
+    p.append(box((-0.004, -0.004, 0.0), (0.004, 0.004, 0.24), WHITE, tint=QUILL, turn=(0, -20, 0),
+                 move=(0.32, 0.3, 0.96)))
+    p.append(box((-0.17, -0.72, 0.42), (0.17, -0.44, 0.46), WHITE, tint=DESK_WOOD))
+    for x in (-0.13, 0.13):
+        for y in (-0.68, -0.48):
+            p.append(box((x - 0.025, y - 0.025, 0.0), (x + 0.025, y + 0.025, 0.42), WHITE, tint=DESK_DARK))
+    return p
+
+
+def bookcase():
+    """A book press 1.2 m wide, 0.36 m deep and 2.2 m high: sides, back, top, base and four
+    shelves of dark wood, five rows of books standing on them in six leathers, a gap here and
+    there, their spines to the front (the model's +X). A row ends where its next book would not
+    fit (a count of books, never a width left over)."""
+    W, D, H = 0.6, 0.18, 2.2
+    p = [box((-W, -D, 0.0), (-W + 0.04, D, H), WHITE, tint=DESK_DARK),
+         box((W - 0.04, -D, 0.0), (W, D, H), WHITE, tint=DESK_DARK),
+         box((-W + 0.04, D - 0.03, 0.1), (W - 0.04, D, H - 0.04), WHITE, tint=DESK_DARK),
+         box((-W, -D, H - 0.04), (W, D, H), WHITE, tint=DESK_DARK),
+         box((-W + 0.04, -D, 0.0), (W - 0.04, D, 0.1), WHITE, tint=DESK_DARK)]
+    for z in (0.5, 0.9, 1.3, 1.7):
+        p.append(box((-W + 0.04, -D, z), (W - 0.04, D - 0.03, z + 0.03), WHITE, tint=DESK_DARK))
+    widths = (0.045, 0.06, 0.04, 0.07, 0.05, 0.055, 0.065)
+    heights = (0.26, 0.3, 0.24, 0.32, 0.28, 0.22, 0.34)
+    front = -D + 0.02
+    for row, z0 in enumerate((0.1, 0.53, 0.93, 1.33, 1.73)):
+        x = -W + 0.045 + 0.012 * row
+        for i in range(40):
+            w = widths[(i + 3 * row) % 7]
+            if x + w > W - 0.045:
+                break
+            if (i + 2 * row) % 11 == 7:
+                x += 0.05
+                continue
+            h, d = heights[(2 * i + row) % 7], 0.2 + 0.02 * ((i + row) % 3)
+            p.append(box((x, front, z0), (x + w - 0.004, front + d, z0 + h), WHITE,
+                         tint=LEATHERS[(5 * i + 2 * row) % 6]))
+            x += w
+    return p
+
+
+def books():
+    """Three books lying one on another, each turned a little, their pages showing at the
+    fore-edge, and a fourth open beside them."""
+    p, z = [], 0.0
+    for k, (w, d, t, a) in enumerate(((0.24, 0.32, 0.05, 0), (0.22, 0.3, 0.045, 12), (0.2, 0.27, 0.04, -9))):
+        p.append(box((-w / 2, -d / 2, z), (w / 2, d / 2, z + t), WHITE, tint=LEATHERS[(k + 2) % 6], turn=(0, 0, a)))
+        p.append(box((-w / 2 + 0.01, -d / 2 + 0.01, z + 0.007), (w / 2 + 0.004, d / 2 - 0.01, z + t - 0.007), WHITE,
+                     tint=PARCHMENT, turn=(0, 0, a)))
+        z += t
+    p += open_book(0.4, 0.28, turn=(0, 0, 8), move=(0.36, 0.02, 0.0))
+    return p
+
+
 def rock(file, scale, tint=None, turn=0):
     return kit(file, centre=True, scale=scale, turn=(0, 0, turn), **({'tint': tint} if tint else {}))
 
@@ -1543,7 +1619,7 @@ def valley_things(model):
     flat_kw = dict(foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False, island_margin=0.16)
     many = dict(flat_kw, texture=128, island_margin=0.02)
     model('bean_row', bean_row(), **many)
-    model('grain_strip', grain_strip(), **flat_kw)
+    model('grain_strip', grain_strip(), **many)
     model('sheaf', sheaf(), **flat_kw)
     model('scarecrow', scarecrow(), **flat_kw)
     model('barrow', barrow(), **flat_kw)
@@ -1589,6 +1665,13 @@ def valley_things(model):
                       kit('sn:Pebble_Square_6', centre=True, scale=0.6, turn=(0, 0, 200), move=(0.1, -0.4, 0.0))],
           texture=128, **near)
     model('mushrooms', kit('sn:Mushroom_Common', scale=0.85), texture=128, **near)
+    # The cloister's writing room (TB-297), in flat colours as the crops; the bookcase's hundred
+    # books on a 128 atlas and a small margin, as the herbs' small faces.
+    books_kw = dict(origin=(0.0, 0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False, island_margin=0.16)
+    model('lectern', lectern(), **books_kw)
+    model('writing_desk', writing_desk(), **books_kw)
+    model('bookcase', bookcase(), **dict(books_kw, texture=128, island_margin=0.02))
+    model('books', books(), **books_kw)
 
 
 # The valley's buildings (docs/CONTENT.md 14.6f, 2026-12-26, G1): the Green's cottages, the

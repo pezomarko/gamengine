@@ -1273,10 +1273,10 @@ the herb garden,the barrow,barrow,100096,110592,9001,200,1,ground,,,"on the walk
 the herb garden,a basket of herbs,basket,100032,110560,8998,0,1,ground,,,"beside the barrow (TB-285, 2027-01-01)"
 the herb garden,a basket of herbs,basket,99072,109056,8893,0,1,ground,,,"on the walk between beds 2 and 3 (TB-285, 2027-01-01)"
 the church's works,the scaffold,scaffold,102883,114758,9408,180,1,ground,,,"against the south aisle's west front, its face to the court, its ladder at the south end, the mortar tub before its middle bay; 2.6 m south of the door's jamb (TB-290)"
-the church's works,the crane,crane,102666,114378,9408,45,2,ground,,,"the builders' derrick, its boom over the south aisle's south-west corner, a block slung 5 m up; stored at half, placed at 2 (TB-290)"
+the church's works,the crane,crane,102666,114314,9408,45,2,ground,,,"the builders' derrick, its boom over the south aisle's south-west corner, a block slung 5 m up; stored at half, placed at 2 (TB-290)"
 the church's works,cut stone,cut_blocks,102746,114522,9408,90,1,ground,,,"the Old Quarry's stone for the front, between the mason and the scaffold (TB-290)"
 the church's works,cut stone,cut_blocks,102758,114442,9408,90,1,ground,,,a second block south of it (TB-290)
-the church's works,cut stone,cut_blocks,102758,114259,9408,75,1,ground,,,at the crane's foot (TB-290)
+the church's works,cut stone,cut_blocks,102758,114195,9408,75,1,ground,,,at the crane's foot (TB-290)
 the church's works,timber,timber_stack,102320,114144,9408,0,1,ground,,,"squared timber for the roof, behind the carpenter along the pad's west edge (TB-290)"
 the church's works,timber,timber_stack,102387,114141,9408,3,1,ground,,,the second stack beside it (TB-290)
 the church's works,the carpenter's bench,workbench,102296,114349,9408,0,1,ground,,,"behind the carpenter's left hand on the pad's west edge, off his front (TB-290)"
@@ -1305,7 +1305,7 @@ the infirmary,firewood,woodpile,92144,108240,8952,0,1,ground,,,the next bay nort
 the infirmary,a bench for the sick,bench,92147,108723,8967,0,1,ground,,,"against the east wall between two buttresses north of the door, behind the infirmarian (TB-290)"
 the barn,sacks of grain,sack,92544,111462,9118,20,1,ground,,,north of the north great door (TB-290)
 the barn,sacks of grain,sack,92547,111491,9119,80,1,ground,,,(TB-290)
-the barn,a cart,cart,92595,111040,9107,90,1,ground,,,"along the barn's east wall between its great doors, its shafts to the north (TB-290)"
+the barn,a cart,cart,92352,109376,8987,60,1,ground,,,"between the infirmary's north end and the barn, where the court sees it past the Yard's south-west corner (TB-290, moved by TB-338)"
 the barn,a barrel,barrel,92544,110643,9090,0,1,ground,,,south of the south great door (TB-290)
 the barn,a crate,crate_big,92550,110598,9088,15,1,ground,,,(TB-290)
 the church road,a lantern,lantern_post,95086,108842,8961,100.255,1,ground,,,"on the church road's south-east side, 28 m from the well's bend, its lamp over the way (TB-290)"
