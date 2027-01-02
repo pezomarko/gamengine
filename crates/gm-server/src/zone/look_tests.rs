@@ -223,6 +223,8 @@ async fn first_person_is_seen_in_what_it_wears() {
         ("crossbow", "shield", "crossbow", Some("shield")),
         ("musket", "shield", "musket", None),
         ("bow", "shield", "bow", None),
+        ("wand", "pistol", "wand", None),
+        ("crossbow", "pistol", "crossbow", None),
     ] {
         wears(&mut run, id, [right, left, "cuirass", "helm", "trousers"]);
         let look = seen(&run, id);
@@ -249,10 +251,12 @@ async fn first_person_is_seen_in_what_it_wears() {
         id,
         ["musket", "pistol", "cuirass", "helm", "trousers"],
     );
-    run.zone.player_mut(id).unwrap().mover.held = 1;
-    let look = seen(&run, id);
-    assert_eq!(said(&looks, look), [Some("pistol"), None, None]);
-    dressed(look);
+    for (key, held) in ["musket", "pistol", "dagger"].into_iter().enumerate() {
+        run.zone.player_mut(id).unwrap().mover.held = key as u8;
+        let look = seen(&run, id);
+        assert_eq!(said(&looks, look), [Some(held), None, None]);
+        dressed(look);
+    }
 
     build.mode = gm_core::vocab::Mode::Action;
     run.zone.player_mut(id).unwrap().sheet.build = build;

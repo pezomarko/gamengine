@@ -423,6 +423,13 @@ of their own (`anims.toml`) they stand in the library's `idle`. Proposed: the sa
 (still), Toma `talk` (he asks), the prior `arms_folded`, the brethren `idle`; Toma might hold
 the book (`off = "focus"`, the elder's) as the scholar he is. Heights are the frames': the
 saint the elder's man's. The pack has one beard, so the saint's is white, not long.
+*(2027-01-01, TB-293: the brethren's look folds its arms when the hand is empty, a row of
+`anims.toml` for `model = "monk"`, `hold = "empty"`. And a creature's row may say `kneels =
+true`, for a still `npc` alone (the pack refuses it on any other): the zone holds him in the
+kneel, `anim::KNEEL`, as a scene holds its cast, and he turns to nobody, where every other
+person turns to the player before him (WORLD.md 16, "A person who stands at his post").
+Rejected: seating him as the Sparring Master sits, which every client has drawn as the rest
+pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)*
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is
@@ -680,7 +687,13 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   `person.monk` are gone with the three posts that wore them (the look `monk` stays).
   Rejected: one row for all eight (one role is one line), and looks of their own here (a look
   is a cast row of `people.toml` built and held to the budgets: an art card of its own; this
-  one is data).
+  one is data). 2027-01-01 (TB-292): the house's guests and the host's recruits, six person
+  rows more in looks that are bodies' rows of `avatars.toml`, each in its body's frame (a look
+  is one frame's): `pilgrim` (the elder's man) and `pilgrim_widow` (the elder), caster frames,
+  and `pilgrim_veteran` (the veteran, a colossus), all empty-handed; `recruit_spear` (the brute, a colossus, a spear), `recruit_sword` (the
+  whelp, an infiltrator, a sword) and `recruit_bow` (the huntress, a striker, a bow). A
+  newcomer of one of those bodies wears the same look: nothing else is there to wear
+  without a new cast row.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 
@@ -2294,8 +2307,8 @@ model's space, whole units, each `{ solid, mins, maxs }`: a `Collider` of `Map::
 
 `gm-tools art check` proves, and CI runs it with `--built`:
 
-- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 160
-  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 128 until 2026-12-30, 14.6h; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g);
+- every model's table has its `.glb`, every `.glb` a table; keys are plain; at most 176
+  models (`[art] max_scenery_models`; 64 until 2026-12-25, 14.6d; 128 until 2026-12-30, 14.6h; 160 until 2027-01-01, 14.6m; 101 since 14.6e, 115 since 14.6f, 121 since 14.6g, 160 since 14.6l, 166 since 14.6n);
 - every model is ingested under its row's class; the measured columns (triangles, texture,
   bytes, etc_bytes, cutout, mins, maxs) are what is measured;
 - a standing or hanging model's lowest point is at its origin; a hanging one is in front of
@@ -3046,7 +3059,7 @@ lays rows end to end every 4 m and a bed of them costs what a vineyard's row doe
 | Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
 |---|---|---|---|
 | `cabbage_row`: seven heads 4/7 m apart, each a pale round head in a rosette of dark outer leaves, 0.25 m high, no two alike | 175, 64 | 6,334 / 6,467 | no |
-| `herb_row`: seven clumps 4/7 m apart by turns lavender (thin purple spikes), sage, marigold (orange flowers), parsley, 0.25 to 0.55 m high; a row turned about runs the other way | 189, 64 | 7,634 / 7,644 | no |
+| `herb_row`: seven clumps 4/7 m apart by turns lavender, sage, marigold, chives, soil between them; a row turned about runs the other way (remade the same day, below) | 265, 128 | 14,592 / 14,354 | no |
 
 - **Not detail.** A crop shows at every tier, on a phone too (the reeds and the hives beside them
   are `detail`; a phone shows neither). The land draws a model without a far crown as itself to
@@ -3064,6 +3077,55 @@ lays rows end to end every 4 m and a bed of them costs what a vineyard's row doe
 
 **Bytes**: the pack is 160 models, desktop 8,278,086 and phone 140 models 7,080,420 (main:
 158, 8,264,118 and 138 models 7,066,309); nothing a first session's map wears changed (`budget check`).
+
+*The herb row remade (the same day, TB-285).* The tester, close up: the first form's faceted
+mounds read as "crumpled faceted blobs that could pass for mossy rocks", its flowers as flat
+triangles. Each herb now has a shape of its own, the flowers carried over the leaves: lavender a
+low tuft under five upright spikes to 0.55 m, purple over their top third; sage a rosette of
+seven pale leaves; marigold a bush with three orange flowers on stalks over it; chives seven
+upright blades with two lilac heads (in parsley's place). 265 triangles on a 128 atlas with a
+margin of 0.02: on 64 and 0.16 the small faces of five colours baked into each other (the
+marigolds' flowers grey, the spikes half green).
+
+### 14.6m The pack's cap at 176 (2027-01-01, board card TB-285)
+
+14.6l filled the pack to its cap of 160. The New Year plan (session A, on the owner's order of
+2027-01-01 for crops, monks and buildings that can be entered) needs about thirteen more models:
+four more crops (beans on poles, a strip of grain, a sheaf, a scarecrow: TB-285), the builders'
+yard's timber stack, stone blocks, scaffold and woodpile (TB-290), and a book, a bookcase and a
+lectern for the writing room (TB-297). The architect raised `[art] max_scenery_models` to 176
+(in `budgets.toml` and `gm-tools`' `MAX_MODELS` together): the thirteen and three kept back.
+
+- **What a model costs a client that does not meet it: nothing.** A model is fetched where a
+  map or a land places it; a land client fetches every model of the land's list when it opens
+  the land (the crops 6 to 8 KB each on a desktop and a phone alike; `detail` ones not on a
+  phone). The first session's shares move only by what its maps wear (`budget check`).
+- A land's instances name a model by one byte: 256 stays the format's end.
+- Rejected: folding the sheaf into the grain (a field reads as one from far by its stooks and
+  its scarecrow); 192 or more (no card asks for them; the cap moves again by a dated line).
+
+### 14.6n The garden's and the fields' other models (2027-01-01, board card TB-285)
+
+Made as 14.6l's, opaque and one-sided in flat colours; the pack is 166 of 176 (14.6m).
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `bean_row`: four metres of runner beans, five A-frames of crossed poles 0.8 m apart, each grown over by two rounded lumps of leaves to 1.7 m, scarlet flowers, the poles' tips over them | 515, 128 | 18,199 / 18,034 | no |
+| `grain_strip`: eight metres of standing grain 2 m across and about 1 m high, its sides faceted a metre at a time in two bands (the stalks darker under the gold), its top rising and falling, ears ragged along its edges; strips lie side by side | 280, 64 | 8,461 / 8,533 | no (a body wades through) |
+| `sheaf`: a stook of six sheaves tied at the waist, stood leaning together, 1 m high | 150, 64 | 6,119 / 6,288 | no |
+| `scarecrow`: a post 1.9 m high, its arms along the model's Y, an old habit, straw at the cuffs, a sackcloth head, a straw hat | 168, 64 | 5,606 / 5,656 | its post (clip) |
+| `barrow` (`detail`): a wheelbarrow of planks, its wheel to +X, three cabbages in it | 190, 64 | 6,161 / 6,307 | no |
+| `basket` (`detail`): a round wicker basket heaped with herbs and marigolds | 38, 64 | 2,370 / 2,383 | no |
+
+- The bean row's first form (one cone of leaves a frame, a ridge pole) read as a hedge of
+  cypresses, and its thin ridge pole baked green on a 64 atlas: two rounded lumps a frame, no
+  ridge, a 128 atlas with a small margin.
+- The grain strip is eight metres, not four, so that a field of a hectare (board cards TB-288,
+  TB-289) is about 625 of them, not 1,250.
+- Not detail: the four crops show on a phone; the barrow and the basket are the yard's small
+  things (as a bucket or a sack are).
+
+**Bytes**: the pack is 166 models, desktop 8,331,960 and phone 144 models 7,125,641.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

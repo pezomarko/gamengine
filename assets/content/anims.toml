@@ -1861,6 +1861,15 @@ model = "yard_master"
 hold = "empty"
 clip = "arms_folded"
 
+# The brethren (2027-01-01, TB-293): one who holds nothing stands with his arms folded into
+# his sleeves, not in everybody's idle beside the porter and the smith; one with a tool in his
+# hand stands in that tool's stance (grips.toml), as anybody does.
+[[play]]
+state = "idle"
+model = "monk"
+hold = "empty"
+clip = "arms_folded"
+
 # The flinch laid over the procedural stagger, which reels for as long as the stagger lasts.
 [[play]]
 state = "stagger"

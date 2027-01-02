@@ -105,6 +105,9 @@ pub struct CreatureDef {
     /// Stands on its post and does nothing, whatever is done to it (the training dummy):
     /// no mind drives it.
     pub still: bool,
+    /// A still `npc` on his knees (the sacristan before the altar): the zone holds him in
+    /// the kneel and he turns to nobody (docs/WORLD.md 16, TB-293).
+    pub kneels: bool,
     /// Somebody of the town (the trainer): cannot be hurt, is spoken to with `E`.
     pub npc: bool,
     /// What an `npc` is for, by name (`trainer`: a build is worn beside it, MATRIX.md 9.1;
@@ -1198,6 +1201,9 @@ impl ContentPack {
             // no sight (0) strikes nobody first.
             if !c.still && !(c.sight >= 0.0 && c.leash > 0.0) {
                 return Err(err("sight is 0 or more, and leash is positive".into()));
+            }
+            if c.kneels && !(c.still && c.npc) {
+                return Err(err("only a still npc kneels".into()));
             }
             if !(0.0..=1.0).contains(&c.spares) {
                 return Err(err("what its blows spare is a share (0..=1)".into()));

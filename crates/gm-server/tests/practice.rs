@@ -1273,7 +1273,10 @@ async fn a_practising_body_passes_no_trial() {
     // purse what she came with and no pay. Nor any of brother Toma's questions, though her
     // arrows landed on the master: a practising body answers nothing (START.md 5).
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(town.passed(&hana).await, [ARRIVAL]);
+    let left = hand.heard(mark, |m| matches!(m, FromZone::Practice(Ok(None))));
+    let (stages, answers) = town.books(&hana).await;
+    assert_eq!(stages, [ARRIVAL]);
+    assert!(left || answers.is_empty(), "{answers:?}");
     assert!(town.yard_pays() > 0);
     assert_eq!(hana.coin().await, town.purse());
     // (Whether she practises still is his doing: he comes to her, and a blow of his may put her
