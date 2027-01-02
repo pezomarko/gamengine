@@ -829,5 +829,10 @@ mod tests {
             lit(&pack, &basket, &answered),
             [("herbs".into(), done_line)]
         );
+        // The shipped stone's row has its `taken`: the line at `E` when the part comes.
+        let line = find("quest", "ringed_stone", "taken").expect("its line");
+        let quarry = passed(&["arrival", "yard", "ringed_stone_taken"]);
+        let said = lit(&pack, &open, &quarry);
+        assert_eq!(said, [("ringed_stone_taken".into(), line.to_string())]);
     }
 }

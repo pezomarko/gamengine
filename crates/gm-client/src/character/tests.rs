@@ -934,12 +934,19 @@ fn other_givers_quests_are_a_page_of_their_own() {
         "{}",
         st.dump()
     );
+    // (And brother Krševan's stone, TB-309.)
+    assert!(
+        st.shows("A Ringed Stone") && st.shows("Brother Krševan"),
+        "{}",
+        st.dump()
+    );
     let later = "Asked after The Yard";
     assert!(st.shows(&format!("#sheet.question.1 says \"{later}\"")));
     assert!(st.shows(&format!("#sheet.question.2 says \"{later}\"")));
-    assert!(st.shows("#sheet.question.3 says \"Done\""), "{}", st.dump());
-    assert!(st.shows(&format!("#sheet.question.4 says \"{later}\"")));
-    assert!(st.find_id("sheet.question.5").is_none());
+    assert!(st.shows(&format!("#sheet.question.3 says \"{later}\"")));
+    assert!(st.shows("#sheet.question.4 says \"Done\""), "{}", st.dump());
+    assert!(st.shows(&format!("#sheet.question.5 says \"{later}\"")));
+    assert!(st.find_id("sheet.question.6").is_none());
     assert!(
         st.shows("#sheet.questions says \"Stages\""),
         "{}",

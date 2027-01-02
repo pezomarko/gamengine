@@ -109,3 +109,14 @@ giver = "gardener"
 carry = "infirmarian"
 after = "yard"
 map = "town"
+
+# Brother Krševan's ringed stone (TB-309, 2027-01-02): he keeps one from each land's oldest place
+# (docs/story/content/PEOPLE.md 6); in this valley that is the Old Quarry, on a newcomer's way to
+# the Dungeon. Taken with `E` at the land's `gm_goal` of the same key on the quarry's floor, and
+# brought back to him. Open after the Yard.
+[[quest]]
+key = "ringed_stone"
+giver = "krsevan"
+take = "ringed_stone"
+after = "yard"
+map = "town"

@@ -678,8 +678,10 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   waits for once its parts are in (the giver, or this receiver). One of `cell`, `speak` and
   `carry` a row. *(2027-01-02, TB-309: the kind `take`.)* `take = "<place>"` (`Deed::Take`):
   a place of the land by its key, where `E` takes the thing (the part `<key>_taken`); it goes
-  back to the giver. The checker holds the key's shape; the land's check is to hold it to a
-  point of the land.
+  back to the giver. The checker holds the key's shape; the place is the land's `gm_goal` of
+  that key (START.md 5). Its words have, beside a row of parts' own, `at` (the place's name),
+  `take` (the prompt there) and `taken` (the line at `E`): the words check asks for them. The
+  shipped row: brother Krševan's `ringed_stone`, at the Old Quarry.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people

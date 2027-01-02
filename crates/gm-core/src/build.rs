@@ -2287,7 +2287,8 @@ mod tests {
                 "toma_weapon",
                 "toma_signature",
                 "count_brethren",
-                "herbs"
+                "herbs",
+                "ringed_stone"
             ]
         );
         let mut cells: Vec<Cell> = pack.quests.iter().filter_map(|q| q.cell()).collect();
@@ -2304,6 +2305,7 @@ mod tests {
                 Some(5),
                 Some(6),
                 None,
+                None,
                 None
             ]
         );
@@ -2318,7 +2320,7 @@ mod tests {
                 | crate::trial::Deed::Take { .. } => "",
             })
             .collect();
-        assert_eq!(against, ["yard", "yard", "yard", "", "", "", "", ""]);
+        assert_eq!(against, ["yard", "yard", "yard", "", "", "", "", "", ""]);
         for q in &pack.quests {
             let carried: Vec<_> = pack.trials.iter().filter(|t| t.key == q.key).collect();
             assert_eq!(carried.len(), 1, "{}", q.key);
