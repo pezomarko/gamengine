@@ -207,6 +207,36 @@ format of it, so both builds and the native client produce the same colours. BC1
 upload compressed where `texture-compression-bc` or `WEBGL_compressed_texture_s3tc` exists
 and are decoded on the CPU elsewhere, as on native.
 
+**What an upload costs the WebGL2 build's memory (2027-01-02, TB-344).** On the GL backend
+`wgpu` copies every `write_texture` and `write_buffer` into a staging buffer, which WebGL2
+(it maps no buffer) keeps as bytes in the module's own memory until the submission's fence
+reads as signalled, and WebGL2 signals a sync object only between tasks. So what one task
+uploaded was held at once: the start at the Gateway (the land, every piece within reach,
+the avatars) about 30 MB, let go two frames later, and a module's memory never shrinks. A
+piece's share is mostly its texture array's first fill, 349,504 bytes a layer (256 a side
+with its levels down to 4, decoded on a CPU adapter), with its lightmap and vertices: the
+porter's lodge (17 layers) 6.1 MB, the barn (10) 3.9 MB, where the WebGPU build, whose
+`writeTexture` reads the bytes straight from the module's memory, pays about 0.1 MB. A
+browser fetches every piece, nearest first, wherever the eye is (WORLD.md 8), so the Green
+paid for the monastery's too. The WebGL2 build now asks for `GlFenceBehavior::AutoFinish`:
+a submission counts as done at its own submit, and its staging goes there. That is safe
+here because WebGL takes the bytes during the submit (`texSubImage*`, `bufferSubData`) and
+the browser client reads nothing back from the GPU (no `map_async`, no
+`on_submitted_work_done`, no copy of a texture to a buffer in the code it compiles; the two
+read-backs, `shot.rs` and `headless.rs`, are native-only). It also makes the land's submit
+every 32 tiles let its vertices go, as it was written to. And each piece's uploads are
+submitted as soon as it is made (`Renderer::add_piece`, every build: a desktop makes one
+empty submit more a piece when it arrives on a land, seven on the country's today), so no
+two pieces' staging is held together. Measured with the check's land pages (part 4d, the
+software GPU, the WebGL2 build; before on main 902e7721, after with the change): at the
+Gateway main 62,193,664 to 56,819,712 bytes, with the porter's lodge as a piece 68,091,904
+to 57,212,928, with the barn too 72,679,424 to 57,671,680 (each twice, the same); on the
+Green 55,967,744 to 54,984,704, 59,375,616 and 59,703,296 (two runs) to 55,115,776, and
+61,341,696 to 55,443,456; the Great Square 56,688,640 before and after. A room of the
+lodge's size now costs the WebGL2 build what it holds, 0.4 to 0.5 MB. Rejected: one texture
+array for every piece (no less memory once the staging goes, and more code); textures made
+coarser for WebGL2 alone (the picture changes).
+
 ### 3.3 What a browser forbids, and what stands in
 
 | Native | Browser |
