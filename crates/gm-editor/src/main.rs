@@ -53,9 +53,6 @@ struct State {
     journal: Mutex<Journal>,
     /// The pack's models, the content's creatures, the words' names.
     lists: Lists,
-    /// The player's password for the client to sign in with, given once in the page and kept
-    /// in memory only (never written, never answered).
-    password: Mutex<Option<String>>,
 }
 
 fn usage() -> ! {
@@ -172,7 +169,6 @@ fn main() -> Result<()> {
         spot: Mutex::new(None),
         journal: Mutex::new(journal),
         lists,
-        password: Mutex::new(None),
     });
     let listener = match TcpListener::bind(&address) {
         Ok(l) => l,
@@ -486,16 +482,6 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             *s.spot.lock().unwrap() = spot;
             Ok(Response::json(&json!({"spot": spot})))
         }
-        ("POST", "/api/play/password") => {
-            // Kept in memory for this start only, so that Play signs the client in.
-            let v = body_json(req)?;
-            let p = v
-                .get("password")
-                .and_then(Value::as_str)
-                .ok_or_else(|| anyhow!("password missing"))?;
-            *s.password.lock().unwrap() = (!p.is_empty()).then(|| p.to_string());
-            Ok(Response::json(&json!({"kept": !p.is_empty()})))
-        }
         ("POST", "/api/play/start") => {
             let st = state.clone();
             jobs::start(&s.jobs, "Stack start", move |j| {
@@ -539,17 +525,11 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             let st = state.clone();
             jobs::start(&s.jobs, "Play", move |j| {
                 jobs::play_start(&st.setup, j)?;
+                // The editor's own account and character, made at the first need.
+                jobs::ensure_character(&st.setup, j)?;
                 let spot = *st.spot.lock().unwrap();
                 match spot {
-                    Some([x, y, z, yaw]) => {
-                        if jobs::character(&st.setup).is_some() {
-                            jobs::play_place(&st.setup, j, [x, y, z], yaw)?;
-                        } else if let Some(job) = j.lock().unwrap().as_mut() {
-                            job.log.push_str(
-                                "no character yet: make an account and a character in the client (you arrive at the Gateway); the next Play sets it down where you pointed\n",
-                            );
-                        }
-                    }
+                    Some([x, y, z, yaw]) => jobs::play_place(&st.setup, j, [x, y, z], yaw)?,
                     None => {
                         if let Some(job) = j.lock().unwrap().as_mut() {
                             job.log.push_str("no spot chosen (Play here, then a click on the plan): the character arrives where it was\n");
@@ -565,8 +545,7 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
 }
 
 fn open_client(st: &State, j: &Jobs) -> Result<()> {
-    let password = st.password.lock().unwrap().clone();
-    let child = jobs::play_client(&st.setup, j, password.as_deref())?;
+    let child = jobs::play_client(&st.setup, j)?;
     *st.client.lock().unwrap() = Some(child);
     Ok(())
 }
@@ -649,11 +628,10 @@ fn play_json(s: &State) -> Value {
     json!({
         "slot": s.setup.slot,
         "stack": jobs::stack_up(&s.setup),
-        "character": jobs::character(&s.setup),
+        "character": jobs::CHARACTER,
+        "own": jobs::character(&s.setup),
         "client": client_running(s),
         "display": s.setup.display,
         "sound": s.setup.sound,
-        "password": s.password.lock().unwrap().is_some(),
-        "email": jobs::email(&s.setup),
     })
 }

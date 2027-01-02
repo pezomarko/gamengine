@@ -661,12 +661,9 @@ function status() {
     ` · slot ${d.slot}`;
   $('status').innerHTML =
     `<div>Land: ${L ? `<span class="ok">built</span> ${esc(L.hash)}${c.built_at ? ' at ' + esc(c.built_at) : ''}` : '<span class="bad">not built</span>'}</div>
-     <div>Stack on slot ${p.slot}: ${p.stack ? '<span class="ok">up</span>' : 'down'}; character: ${p.character ? esc(p.character) + (p.email ? ' (' + esc(p.email) + ')' : '') : '<span class="muted">none yet (made in the client)</span>'}; client: ${p.client ? '<span class="ok">open</span>' : 'closed'}${p.sound ? '' : ' (muted)'}</div>
-     <div>${p.password ? 'Play signs the client in by itself.' : `<label>Password for Play to sign in with (kept in memory only): <input id="pw" type="password" size="12"></label> <button id="bPw">Keep</button>`}</div>
+     <div>Stack on slot ${p.slot}: ${p.stack ? '<span class="ok">up</span>' : 'down'}; Play signs in as the editor's own character ${esc(p.character)}${p.own ? ' (your own, ' + esc(p.own) + ', stays as it is)' : ''}; client: ${p.client ? '<span class="ok">open</span>' : 'closed'}${p.sound ? '' : ' (muted)'}</div>
      <div>Spot: ${S.spot ? `${S.spot[0].toFixed(0)}, ${S.spot[1].toFixed(0)}, ${S.spot[2].toFixed(0)} u, yaw ${S.spot[3]}` : '<span class="muted">none (Play here, then click)</span>'}</div>
      <div class="muted">${esc(d.inputs)} at ${esc(c.head.slice(0, 10))}</div>`;
-  const pw = $('bPw');
-  if (pw) pw.onclick = async () => { const r = await post('/api/play/password', { password: $('pw').value }); if (r.error) alert(r.error); else { const j = await api('/api/job'); S.job = j; status(); } };
   changesUi();
 }
 

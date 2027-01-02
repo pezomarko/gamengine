@@ -385,23 +385,95 @@ pub fn character(setup: &Setup) -> Option<String> {
     setting(setup, "character")
 }
 
-/// The account the slot's client last signed in with.
-pub fn email(setup: &Setup) -> Option<String> {
-    setting(setup, "email")
+/// The editor's own character on the slot's hub: what Play places and signs in.
+pub const CHARACTER: &str = "Editor";
+
+/// The editor's own account on the slot's hub: its address and a password the editor drew,
+/// kept in `editor-account` in the slot's directory (mode 600, beside the stack's own
+/// secrets), made at the first need. Never shown on the page, in a log or in a terminal.
+pub fn editor_account(setup: &Setup) -> Result<(String, String)> {
+    let path = setup.slot_dir().join("editor-account");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        let mut lines = text.lines();
+        if let (Some(e), Some(p)) = (lines.next(), lines.next())
+            && !e.is_empty()
+            && !p.is_empty()
+        {
+            return Ok((e.to_string(), p.to_string()));
+        }
+    }
+    use std::io::Read;
+    let mut b = [0u8; 18];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut b)?;
+    let password: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    let email = format!("editor-{}@editor.local", setup.slot);
+    std::fs::create_dir_all(setup.slot_dir())?;
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&path)
+        .with_context(|| format!("writing {}", path.display()))?;
+    writeln!(f, "{email}\n{password}")?;
+    Ok((email, password))
 }
 
-/// The character set down at a place of the land. The hub places only a character that is
-/// out of the game, and holds one whose client was ended without a logout for up to about a
-/// minute: the placing is tried again every three seconds for that long, with a word in the
-/// log while it waits.
+/// The editor's account and its character made on the slot's hub, or signed in once when
+/// they exist (gm-bot's `--register`, as the stack makes its people's accounts; the password
+/// goes through the environment, not the command line). After a `--fresh` start of the stack
+/// the account is made anew.
+pub fn ensure_character(setup: &Setup, jobs: &Jobs) -> Result<()> {
+    let (email, password) = editor_account(setup)?;
+    let hub = setting(setup, "hub")
+        .ok_or_else(|| anyhow!("no stack on slot {}: start it first", setup.slot))?;
+    let mut c = Command::new(setup.bin("gm-bot"));
+    c.current_dir(&setup.root)
+        .env("GM_BOT_PASSWORD", &password)
+        .args(["--hub", &hub, "--hub-cert"])
+        .arg(setup.slot_dir().join("hub.der"))
+        .args(["--maps-dir"])
+        .arg(setup.root.join("assets/maps/built"))
+        .arg("--content")
+        .arg(setup.root.join("assets/content"))
+        .args(["--user", &email, "--register", "--character", CHARACTER])
+        .args([
+            "--body", "soldier", "--mode", "action", "--zone", "", "--land",
+        ])
+        .arg(setup.lands().join("town"))
+        .args(["--secs", "0"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let o = c.output().context("starting gm-bot")?;
+    if !o.status.success() {
+        bail!(
+            "the editor's character {CHARACTER} could not be made or signed in on the slot's hub: {}",
+            plain(&String::from_utf8_lossy(&o.stderr))
+                .lines()
+                .last()
+                .unwrap_or("")
+        );
+    }
+    append(
+        jobs,
+        &format!("the editor's character {CHARACTER} ({email}) is ready on the slot"),
+    );
+    Ok(())
+}
+
+/// The editor's character set down at a place of the land. The hub places only a character
+/// that is out of the game, and holds one whose client was ended without a logout for up to
+/// about a minute: the placing is tried again every three seconds for that long, with a word
+/// in the log while it waits.
 pub fn play_place(setup: &Setup, jobs: &Jobs, at: [f64; 3], yaw: f64) -> Result<()> {
-    let name = character(setup).ok_or_else(|| {
-        anyhow!("no character yet: open the client once, make an account and a character, and leave it; then press Play again")
-    })?;
+    let name = CHARACTER;
     let mut tries = 0;
     loop {
         let mut c = setup.stack();
-        c.args(["place", "--slot", &setup.slot.to_string(), "--", &name])
+        c.args(["place", "--slot", &setup.slot.to_string(), "--", name])
             .arg(format!("{:.1},{:.1},{:.1}", at[0], at[1], at[2]))
             .arg(format!("{yaw:.1}"));
         if run(jobs, c)? == 0 {
@@ -441,11 +513,7 @@ pub fn close_client(mut child: std::process::Child) {
 
 /// The client opened on the slot's stack: a window on the display the editor was told, or
 /// its own. The child, so that the editor knows while it runs.
-pub fn play_client(
-    setup: &Setup,
-    jobs: &Jobs,
-    password: Option<&str>,
-) -> Result<std::process::Child> {
+pub fn play_client(setup: &Setup, jobs: &Jobs) -> Result<std::process::Child> {
     let settings = setup.slot_dir().join("settings.toml");
     if !settings.is_file() {
         bail!("no stack on slot {}: start it first", setup.slot);
@@ -456,20 +524,24 @@ pub fn play_client(
         .arg(&settings)
         .args(["--size", "1920x1080", "--lands-dir"])
         .arg(setup.lands());
-    // Signed in straight away when the page was given the password and the settings file
-    // remembers the account and the character (the client's own --user/--password/--character).
-    if let (Some(p), Some(e), Some(ch)) = (password, email(setup), character(setup)) {
-        let hub = setting(setup, "hub").unwrap_or_default();
-        c.args(["--hub", &hub, "--hub-cert"])
-            .arg(setup.slot_dir().join("hub.der"))
-            .args(["--user", &e, "--password", p, "--character", &ch]);
-        append(jobs, &format!("the client signs in as {e}, character {ch}"));
-    } else if password.is_some() {
-        append(
-            jobs,
-            "the password is kept, but the settings file has no account or character yet: sign in once by hand",
-        );
-    }
+    // Signed in straight away as the editor's own account and character (the client's own
+    // --user/--password/--character; the password is a throwaway of this slot's stack).
+    let (email, password) = editor_account(setup)?;
+    let hub = setting(setup, "hub").unwrap_or_default();
+    c.args(["--hub", &hub, "--hub-cert"])
+        .arg(setup.slot_dir().join("hub.der"))
+        .args([
+            "--user",
+            &email,
+            "--password",
+            &password,
+            "--character",
+            CHARACTER,
+        ]);
+    append(
+        jobs,
+        &format!("the client signs in as {email}, character {CHARACTER}"),
+    );
     c.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
