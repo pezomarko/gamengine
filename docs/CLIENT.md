@@ -889,7 +889,9 @@ stands in a box, narrow round the medallion on the descent, where the name of th
 before reaches in. Where the way passes from one place of the world into another a dotted line says so ("Town", "Dungeon":
 the stages' `zone`). A plate says "You are here" over the present stage, or "Your next stage"
 when that is in another place than the character. *After the Rite* (`journey.after`) is a box
-at the end, dim until the build is bound: the pack's `after` rows, in the table's words.
+at the end, dim until the build is bound: the pack's `after` rows, in the table's words. On a land
+with a door to the row's place (WORLD.md 16) the row says in which zone it stands and that one goes
+there on foot, and the Travel button is off for that reason.
 
 **The picked one** (as it opens: the stage asked for, else the one the character stands at,
 else, with all done, what comes after): "Stage 3 of 7 · Now", "· Done" or "· Opens after the

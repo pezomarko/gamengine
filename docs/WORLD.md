@@ -5685,7 +5685,11 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   `said.travel_at_the_door`). On a map, and into a zone the land has no door to (the Arena, until
   the City's door stands), from anywhere, as before; the way home out of the Dungeon is the
   Dungeon's and stays as it is. Rejected: the refusal in the client's travel card alone (a
-  client is not the rule).
+  client is not the rule). 2027-01-01 (TB-63): the City's door stands, so the Arena is gone to
+  on foot (decision 10 of monastery/DECISIONS-2026-12-30.md), and the words say so wherever the
+  land has a door to a place: the objective ("Its door is in the City: go there on foot.") and the
+  Journey page, whose Travel button is off with that reason. The client reads the land's zone the
+  `gm_travel` stands in (`HudMarks::foot`); on a map nothing changes.
 - **Peace for the unbound, in the wild, on land** (W6's D4 and E15, the architect's yes of
   2026-12-27). Until it has performed the Rite, a character's body neither hurts nor is hurt by
   another player's body: no blow, bolt, area's pulse or harmful status lands between them, either
