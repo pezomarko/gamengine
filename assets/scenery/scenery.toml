@@ -1386,6 +1386,38 @@ boxes = [
   { solid = "shadow_only", mins = [-10, -62, 16], maxs = [10, 62, 54] },
 ]
 
+[cabbage_row]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "four metres of a kitchen garden's row of cabbages (the herb garden's beds, placed by the dressing end to end every 4 m): the row along the model's Y, seven heads 0.3 m high in their outer leaves; opaque and one-sided in flat colours on a 64 atlas, as vine_row; not detail (a crop shows on a phone too); stops nobody; the box is the row's footprint for the dressing's check"
+triangles = 175
+texture = 64
+bytes = 6334
+etc_bytes = 6467
+cutout = false
+mins = [-10, -64, 0]
+maxs = [10, 64, 9]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-8, -60, 0], maxs = [8, 60, 9] },
+]
+
+[herb_row]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "four metres of a herb bed's row (the herb garden's beds, placed by the dressing end to end every 4 m): the row along the model's Y, seven clumps by turns lavender, sage, marigold, parsley, 0.25 to 0.55 m high; opaque and one-sided in flat colours on a 64 atlas, as vine_row; not detail (a crop shows on a phone too); stops nobody; the box is the row's footprint for the dressing's check"
+triangles = 189
+texture = 64
+bytes = 7634
+etc_bytes = 7644
+cutout = false
+mins = [-11, -64, 0]
+maxs = [11, 63, 18]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-8, -60, 0], maxs = [8, 60, 12] },
+]
+
 [gate_leaf]
 source = ["fp:T_Trim_Furniture_BaseColor", "fp:T_Trim_Metal_BaseColor", "mv:T_WoodTrim_BaseColor"]
 licence = "CC0-1.0"

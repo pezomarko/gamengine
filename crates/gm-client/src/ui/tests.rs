@@ -18,6 +18,9 @@ pub struct Recorder {
     pub clip: Option<Rect>,
     /// A dry run: while it is on nothing is recorded (`Canvas::measure`).
     pub reach: Reach,
+    pub layer: usize,
+    pub one_layer: bool,
+    pub text_layers: Vec<usize>,
 }
 
 impl Recorder {
@@ -267,6 +270,11 @@ impl Canvas for Recorder {
         }
         self.clip = r;
     }
+    fn layer(&mut self, n: usize) {
+        if !self.one_layer && !self.reach.on() {
+            self.layer = n;
+        }
+    }
     fn measure(&mut self, on: bool) -> (f32, f32) {
         self.reach.measure(on)
     }
@@ -348,6 +356,7 @@ impl Canvas for Recorder {
             return;
         }
         self.texts.push((x, y, text.to_string()));
+        self.text_layers.push(self.layer);
         self.inks
             .push((self.rects.len(), x, y, color, text.to_string()));
     }

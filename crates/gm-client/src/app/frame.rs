@@ -993,7 +993,8 @@ impl App {
         // A free pointer rests on the HUD's cells (the Classic style, a finger): a tip
         // stands beside the one it is on. Under a screen, and with the pointer the
         // game's, the HUD has none.
-        let free = !up && (!self.pointer.grabbed || fingers);
+        let free =
+            !up && self.screens.notices.card_up().is_none() && (!self.pointer.grabbed || fingers);
         let cursor = if free {
             self.pointer.cursor
         } else {
@@ -1348,9 +1349,9 @@ impl App {
             #[cfg(target_arch = "wasm32")]
             crate::web::tell_page("stats", &line);
         }
-        if self.opts.seconds > 0.0
-            && self.clock.started.elapsed().as_secs_f32() >= self.opts.seconds
-        {
+        let (most, walk) = (self.opts.seconds, self.opts.walk_seconds);
+        let over = most > 0.0 && self.clock.started.elapsed().as_secs_f32() >= most;
+        if over || (walk > 0.0 && self.sim.walked >= walk) {
             #[cfg(target_arch = "wasm32")]
             {
                 // The whole run in one line, for whoever scripted it.
