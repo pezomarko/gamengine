@@ -4745,9 +4745,11 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     the walls of `wood_plank` (light boards, a new box beside the model's dark ones).
   - **A clip over the brazier and the weapons (the same day, the infirmary's tester).** A jump
     from the floor by the brazier landed a body on it, in its fire, and from there on the
-    weapon stand. A clip box stands over both from their tops (36 units) to the ceiling, x 282
-    to 308 (the door's line, 250 to 282, clear): `clip` is one of the tiles every piece has, so
-    no layer more. `masters_shelter.bsp` 59,532 bytes, the `.lit` as it was.
+    weapon stand. A clip box stands over both from their tops (36 units) to the ceiling, x 284
+    to 308 over their colliders (284 to 311), 2 units clear of the door's line (250 to 282): a
+    body walking the line that touches a box is held (the walk test held it at 282). `clip` is
+    one of the tiles every piece has, so no layer more. `masters_shelter.bsp` 59,212 bytes,
+    the `.lit` as it was.
 - **Built 2027-01-02 (board card TB-301): the infirmary a ward, the valley's sixth piece.** The
   infirmary on the court's west side (W10 5.9's 40 by 14 m, the model `infirmary` at 3 on a
   solid box, its door painted on) is a piece of its own, `infirmary.csv`, written by a script

@@ -25,7 +25,7 @@ name,kind,geometry,tex,note
 "roof","prism-yz","y,z 14,101 166,101 90,140 x 116..332","thatch","a gable along the shelter, its ridge at the model's 9302 u (3.9 m over the floor), its flat underside the ceiling at 3.15 m; 12 u over the walls each way"
 "east window's clip","box","x 308..320 y 76..104 z 40..68","clip","the window through the wall, as the church's"
 "west window's clip","box","x 128..140 y 76..104 z 40..68","clip",""
-"clip over the brazier and the weapons","box","x 282..308 y 38..124 z 36..101","clip","from their tops to the ceiling (2027-01-02, TB-301's tester: a jump landed a body on the brazier, in its fire, and from there on the weapon stand); the door's line (x 250 to 282) stays clear"
+"clip over the brazier and the weapons","box","x 284..308 y 38..124 z 36..101","clip","from their tops to the ceiling over their colliders (x 284 to 311) (2027-01-02, TB-301's tester: a jump landed a body on the brazier, in its fire, and from there on the weapon stand); 2 u clear of the door's line (x 250 to 282), where a body touching it is held"
 "roof clip","box","x 112..336 y 10..170 z 98..738","clip","from the eaves to 9900 u, the monastery's cap, stopping bodies and nothing else: no body stands on the monastery's roofs (TB-242); the rings' terrace is 54 u over this floor"
 entity,at,angle,note
 "table","190 124 2","90","against the north wall west of the door"
