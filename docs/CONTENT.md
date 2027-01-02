@@ -3167,6 +3167,27 @@ kits' barrels, sacks, crates and benches, and firewood, which no model was.
 
 **Bytes**: the pack is 170 models of 176, desktop 8,432,747 and phone 148 models 7,224,577.
 
+### 14.6r The grain and the scarecrow remade (2027-01-02, board card TB-329)
+
+The tester of TB-285's tip, with somebody who was not told: the grain strip read as "one
+solid, flat yellow wall with a few spikes; looks like a box, not wheat", from 10 m as "flat
+yellow slabs at different heights", and from the walk beside bed 8 it stood over a body's eye;
+the scarecrow as "a thin dark post with a small round head, no arms".
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `grain_strip`: eight metres along the model's Y, 2 m across, four rows of tufts 0.44 m apart, each tuft three thin stalks leaning out from its foot, two under a ripe ear, 0.65 to 0.85 m high, no two tufts alike, the soil between them | 1,080, 128 | 43,023 / 43,756 | no (its box the footprint) |
+| `scarecrow`: a post 2 m high and a crossbar 1.7 m wide, an old coat of faded brown to the knees with a blue patch, sleeves 0.2 m thick along the bar, straw at the cuffs, a sackcloth head, a broad straw hat; 2.2 m | 180, 64 | 5,963 / 6,033 | its post (clip, to 2 m) |
+
+- The grain is on a 128 atlas with a small margin: three colours of many thin faces bleed on 64
+  (14.6l's trap). Its sides and top are gone: from far a field reads by its gold and its
+  stooks, from near by its stalks.
+- Rejected: fruit on the orchard's trees (the orchestrator, the same day: `orchard_tree` has 12
+  triangles to spare of its 1,500, a hero's budget is not for a model that stands a thousand
+  times, and the story's present is the winter before Lent).
+
+**Bytes**: the pack is 170 models of 176, desktop 8,467,666 and phone 148 models 7,260,177.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out

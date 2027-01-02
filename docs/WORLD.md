@@ -4403,6 +4403,10 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     strip on one of a bed's lengths). The frame with all of it (as above, load 10 to 16): M05
     7.24 and 7.31 ms, M01 7.22 and 7.25, the middle of the way (M03) 7.93 and 8.04, M04 10.01
     and 10.10: 0.1 ms or less at every eye, the median at most 0.2 ms more (M05).
+  - **The grain and the scarecrow remade** (2027-01-02, board card TB-329; CONTENT.md 14.6r): the
+    standing grain in tufts of stalks and ears 0.65 to 0.85 m over its bed, the scarecrow with a
+    coat and arms. Its post is a thin top a Leap stands a body on: `boxes.csv` caps it with a clip
+    from the post's top to 704 units over its foot (TB-242's rule; the church's clips' reach).
   - **The way sees it.** The tester's measure of a newcomer's round inside the wall (TB-284's
     `empty.py`, 928 m; nothing placed and nobody within 30 m): 33.5% and a longest stretch of
     189 m on `main` (the court to the church), 25.0% and 121 m with the garden whole (the church
