@@ -44,10 +44,13 @@ pub(crate) struct HudState {
     /// speaks").
     pub said: Option<(u32, String, Instant)>,
     /// What each giver of quests says at `E` next, by his role (START.md 5, "Any giver's
-    /// quests"), and the quest asked last on this client, whoever asked it: its line stands
-    /// under the objective.
+    /// quests"); the quests heard or advanced on this connection, the last last
+    /// (`quests::shown` picks the block under the objective from them); and the role of the
+    /// person at whose `E` a quest was heard last, while that `E` is the last one (what it
+    /// writes does not take the block from the quest it heard).
     pub talks: Vec<(String, crate::quests::Talk)>,
-    pub asked: Option<String>,
+    pub asked: Vec<String>,
+    pub spoke: Option<String>,
     /// The raid's keys as the tracker has shown them, and when the place closes (START.md 5,
     /// "Doors").
     pub keys: Keys,

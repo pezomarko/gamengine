@@ -316,6 +316,7 @@ impl App {
             return;
         };
         o.net.send_control(FromClient::Talk { to: who });
+        o.hud.spoke = None;
         let (Some(c), Some(j)) = (&o.client, &o.hud.journey) else {
             return;
         };
@@ -325,7 +326,8 @@ impl App {
             if let Some(key) = asked {
                 let mark = crate::quests::heard(&key);
                 self.settings.taught.learn(&self.opts.name, &mark);
-                o.hud.asked = Some(key);
+                crate::quests::now_on(&mut o.hud.asked, key);
+                o.hud.spoke = Some(role.to_string());
             }
             o.hud.said = Some((who, line, Instant::now()));
             return;

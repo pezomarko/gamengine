@@ -215,19 +215,22 @@ impl App {
         // An answer to one of brother Toma's questions, as it comes (not at a login): a toast,
         // not a banner (the master may be speaking).
         let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        let spoke = self.online.as_ref().and_then(|o| o.hud.spoke.as_deref());
+        let heard = |k: &str| (self.settings.taught).had(&self.opts.name, &crate::quests::heard(k));
         let mut advanced = None;
         if let (Some(pack), Some(before)) = (pack, self.journey()) {
-            advanced = crate::quests::advanced(pack, &before.passed, &now.passed);
+            let passed = (&before.passed[..], &now.passed[..]);
+            advanced = crate::quests::advanced(pack, passed, heard, spoke);
             for (key, line) in crate::quests::lit(pack, &before.passed, &now.passed) {
                 self.screens
                     .notices
                     .toast(&format!("quest.{key}"), Tone::Good, line);
             }
         }
-        // A quest a part of which was just written is the one under the objective now, as one
-        // just heard is (TB-308): the block follows the quest being worked on.
+        // A heard quest a part of which was just written is the one under the objective now, as
+        // one just heard is (TB-308): the block follows the quest being worked on.
         if let (Some(key), Some(o)) = (advanced, self.online.as_mut()) {
-            o.hud.asked = Some(key);
+            crate::quests::now_on(&mut o.hud.asked, key);
         }
     }
 

@@ -883,7 +883,15 @@ the giver was heard (the walk a newcomer made before would be done for nothing).
   the quest heard last or advanced last, whichever came later (a part written, a brother greeted
   or the basket taken, makes its quest the one under the objective; `quests::advanced`). Until
   then a word with brother Toma took the count of the brethren off the objective (the tester's
-  judgement of TB-307).
+  judgement of TB-307). *(2027-01-02, the tester's judgement of TB-308; `quests::shown`.)* The
+  rule in full: **among the quests heard on this client and still open, the one heard or
+  advanced last.** Never a quest not heard (a brother greeted before the prior was heard does
+  not put the count there). A hearing wins over what its own `E` writes (the gardener's basket
+  heard at the `E` that also greets him for the count and gives the basket: the basket stands;
+  the parts written by speaking to the person a quest was just heard from move nothing). Never
+  empty while such a quest is open: when the one shown is answered, the block falls back to the
+  open heard quest heard or advanced last (this connection's order, then the order the
+  character's `heard` marks were learned in, which is all a new login has).
 
 Rejected: a real item, with the hub's grant and hand-in, an item's row and picture, and rules for
 selling, dropping, trading and dying with a thing that is a quest's (the plan's second round,

@@ -705,8 +705,8 @@ impl HudFacts {
                 }
                 t.keys = o.hud.keys.facts(doors, pack);
                 t.question = o.hud.journey.as_ref().and_then(|j| {
-                    let last = crate::quests::last_heard(seen.taught.of(seen.who));
-                    let key = o.hud.asked.as_deref().or(last)?;
+                    let marks = seen.taught.of(seen.who);
+                    let key = crate::quests::shown(pack, &c.sheet, &j.passed, &o.hud.asked, marks)?;
                     let mut todo =
                         crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching)?;
                     // A thing to take at a place of this map: the place and how far, under it
