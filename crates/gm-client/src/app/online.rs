@@ -1232,6 +1232,10 @@ impl App {
     /// The zone is left (the person chose to, or its connection ended): the characters are
     /// shown again, with the reason if there is one.
     pub(super) fn leave_zone(&mut self, why: &str) {
+        if let (Some(o), Some(who), false) = (&self.online, self.session.character, why.is_empty())
+        {
+            self.screens.tally.cut_off(who, &o.zone_id);
+        }
         self.hang_up();
         self.sound.quiet();
         self.screens.menu = None;
@@ -1313,7 +1317,9 @@ impl App {
             Ok(online) => {
                 self.online = Some(online);
                 self.input.use_asked = None;
-                self.session.character = Some(ticket.token.payload.character);
+                let who = ticket.token.payload.character;
+                self.screens.tally.comes_in(who, &ticket.zone);
+                self.session.character = Some(who);
                 // Remembered for a person; a command line that named it leaves no trace.
                 if self.returns_to_screens() {
                     self.settings.character = name;

@@ -58,8 +58,13 @@ pub struct MapView<'a> {
     /// The trial whose fight is won and that waits for the wash at the shrine: the way to
     /// its stage is then the way to the shrine.
     pub washing: Option<&'a str>,
+    pub foot: &'a [(String, &'static str)],
     /// The bundle's pictures: faces, abilities.
     pub manifest: Option<&'a Manifest>,
+}
+
+pub fn on_foot(foot: &[(String, &'static str)], zone: &str) -> Option<&'static str> {
+    foot.iter().find(|(to, _)| to == zone).map(|(_, the)| *the)
 }
 
 /// What the map asked for in a frame.
