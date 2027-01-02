@@ -1597,14 +1597,24 @@ mod tests {
             );
         }
         for want in [
-            " coals 0 0 0 1 1",
+            " stone_wall 0 0 0 1 1",
             " paving 0 0 0 1 1",
             " roof_slate 0 0 0 1 1",
-            " cloth_cream 0 0 0 1 1",
+            " roof_tile 0 0 0 1 1",
         ] {
             assert!(text.contains(want), "{want}");
         }
         assert!(text.contains("underside and its ends `plaster_warm`, the ward's plaster"));
+        // Its tiles kept few (the WebGL build holds a layer of the piece's own array for each):
+        // no `soot_stone`, `coals`, `cloth_cream` or `stone_trim`.
+        for gone in [
+            " soot_stone 0",
+            " coals 0",
+            " cloth_cream 0",
+            " stone_trim 0",
+        ] {
+            assert!(!text.contains(gone), "{gone}");
+        }
         // The infirmarian is the land's, as every person is.
         for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge", "gm_creature"] {
             assert!(!text.contains(&format!("\"{class}\"")), "{class}");

@@ -4716,8 +4716,12 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - The walk: from the court in at the door, along the axis past the table to the north end and
     out (64 and 20 ticks a second, never held); 437 of 437 drops stand and go off. The roof is
     clip-capped from the door's hood to the model's 9,550 u, the window bands too.
-  - Bytes: `infirmary.bsp` 169,492 and `.lit` 105,260: more than the card's 40 to 150 KB, the
+  - Bytes: `infirmary.bsp` 168,996 and `.lit` 105,260: more than the card's 40 to 150 KB, the
     ward being the valley's second largest room after the church.
+  - **Eleven tiles** (the same day, as the porter's lodge's): the hearths, their cheeks and hoods
+    wear the walls' `stone_wall` (the fires' flames, lights and logs stay; no `soot_stone`, no
+    `coals`), the mattresses the walls' `plaster_warm` (no `cloth_cream`), the threshold the
+    floor's `paving` (no `stone_trim`): fifteen before.
   - **On the land** (the same day): its name in the pieces' lists, the model's row of
     `buildings.csv` and its three boxes (walls, roof, the roof's clip) gone; the model `infirmary`
     is placed nowhere now and leaves the land's list (it stays in the scenery table). Its pad,
