@@ -4541,6 +4541,31 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     `areas` +1; the pins of the first build, the lake and the country move.
   - Rejected: the chapter house the range's whole length (38 m of benches read as a hall, not a
     chapter); its door on the axis of the pier at y 0 (the pier hid it from the garth).
+- **Built 2027-01-02 (board card TB-297, its third room): the writing room and the library.**
+  The north range ("scriptorium and library") stood as one closed box. Two rooms now, in the
+  cloister's piece as the others (`cloister.csv`; the roof's flat underside the ceiling at 7 m),
+  furnished with four models made for them (docs/CONTENT.md 14.6r):
+  - **The writing room** (x -320..448, 24 by 8 m): its door from the north walk (3 by 4 m, a
+    dressed frame) in the bay between the piers at x 0 and 128, behind brother Krševan's post:
+    he stays at it in the walk, where a body entering the garth sees and names him (and, with
+    the people who turn on `main`, turns to one who speaks to him). Four writing desks under its
+    four north windows, the writers facing the light, a lectern in the middle with its book to
+    the door, a table of books, seven bookcases on its west wall and either side of the door, six
+    lamps. It is his room: the corner names it "Writing Room", and its line says so.
+  - **The library** (x 464..928) beyond a door in its east wall: twenty bookcases along its north
+    and south walls, a reading table with books, a lectern by its door, two windows north and
+    one east, three lamps.
+  - The range west of the writing room stays closed masonry.
+  - Clip rows fill the seven windows (sills 3 m up). Two named places, `writing_room` and
+    `library`. The walk: from the garth past Krševan's post, in at the door, round the lectern
+    and the table, into the library and down it between its presses, and out (64 and 20 ticks a
+    second, never held); of 2,405 drops on the piece 2,381 stand and go off it.
+  - Bytes: the cloister's `.bsp` and `.lit` from 765,216 to 841,840 (500,072 and 341,768); the
+    four models, fetched with the valley, 44,403 bytes on a desktop and 40,175 on a phone (which
+    leaves `books` out). `areas` +2; the first, lake and country pins move.
+  - Rejected: the writing room the range's whole length (58 m); desks facing the door (the
+    writers would have their backs to the light); the bookcases over the windows (the presses
+    are 2.2 m, the sills 3 m).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`

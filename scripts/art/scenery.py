@@ -1504,6 +1504,104 @@ def war_banner():
     return p
 
 
+# The cloister's writing room (2027-01-02, board card TB-297): a book, a bookcase, a lectern and
+# a desk, made as the crops are, each face a flat colour over WHITE on a small atlas. A book's
+# leather is one of six colours by turns; its pages a parchment that shows at its edges.
+DESK_WOOD, DESK_DARK = flat(122, 86, 54), flat(76, 53, 34)
+PARCHMENT, INK, QUILL = flat(232, 220, 188), flat(24, 22, 26), flat(226, 224, 214)
+LEATHERS = (flat(104, 64, 38), flat(128, 44, 36), flat(52, 78, 52), flat(46, 58, 98), flat(150, 112, 64),
+            flat(84, 40, 56))
+
+
+def open_book(w, d, **kw):
+    """A book lying open, `w` across its two pages and `d` along them: its cover under two
+    blocks of pages a little apart at the spine (kw turns and moves it whole)."""
+    return [box((-w / 2, -d / 2, 0.0), (w / 2, d / 2, 0.01), WHITE, tint=LEATHERS[1], **kw),
+            box((-w / 2 + 0.01, -d / 2 + 0.01, 0.01), (-0.005, d / 2 - 0.01, 0.03), WHITE, tint=PARCHMENT, **kw),
+            box((0.005, -d / 2 + 0.01, 0.01), (w / 2 - 0.01, d / 2 - 0.01, 0.03), WHITE, tint=PARCHMENT, **kw)]
+
+
+def lectern():
+    """A reading stand 1.2 m high: a cross foot, a post, a board sloped down to the reader (the
+    model's +X) with a lip at its low edge, a book open on it."""
+    p = [box((-0.26, -0.05, 0.0), (0.26, 0.05, 0.05), WHITE, tint=DESK_DARK),
+         box((-0.05, -0.26, 0.0), (0.05, 0.26, 0.05), WHITE, tint=DESK_DARK),
+         box((-0.045, -0.045, 0.05), (0.045, 0.045, 1.05), WHITE, tint=DESK_DARK)]
+    top = dict(turn=(30, 0, 0), move=(0.0, 0.0, 1.08))
+    p.append(box((-0.3, -0.22, -0.03), (0.3, 0.22, 0.0), WHITE, tint=DESK_WOOD, **top))
+    p.append(box((-0.3, -0.25, -0.03), (0.3, -0.22, 0.045), WHITE, tint=DESK_DARK, **top))
+    p += open_book(0.44, 0.3, **top)
+    return p
+
+
+def writing_desk():
+    """A scriptorium's desk for one: four legs and a shelf, a top sloped down to the writer (the
+    model's +X), a ledge at its high back with an inkhorn and a quill in it, a book open on the
+    top; his stool before it."""
+    p = []
+    for x in (-0.42, 0.42):
+        for y, h in ((-0.22, 0.79), (0.22, 0.9)):
+            p.append(box((x - 0.03, y - 0.03, 0.0), (x + 0.03, y + 0.03, h), WHITE, tint=DESK_DARK))
+    p.append(box((-0.45, -0.25, 0.28), (0.45, 0.25, 0.31), WHITE, tint=DESK_WOOD))
+    top = dict(turn=(15, 0, 0), move=(0.0, 0.0, 0.87))
+    p.append(box((-0.47, -0.27, -0.03), (0.47, 0.27, 0.0), WHITE, tint=DESK_WOOD, **top))
+    p += open_book(0.4, 0.28, **top)
+    p.append(box((-0.47, 0.26, 0.9), (0.47, 0.34, 0.94), WHITE, tint=DESK_DARK))
+    p.append(cylinder(0.028, 0.94, 1.0, WHITE, n=6, at=(0.32, 0.3), tint=INK))
+    p.append(box((-0.004, -0.004, 0.0), (0.004, 0.004, 0.24), WHITE, tint=QUILL, turn=(0, -20, 0),
+                 move=(0.32, 0.3, 0.96)))
+    p.append(box((-0.17, -0.72, 0.42), (0.17, -0.44, 0.46), WHITE, tint=DESK_WOOD))
+    for x in (-0.13, 0.13):
+        for y in (-0.68, -0.48):
+            p.append(box((x - 0.025, y - 0.025, 0.0), (x + 0.025, y + 0.025, 0.42), WHITE, tint=DESK_DARK))
+    return p
+
+
+def bookcase():
+    """A book press 1.2 m wide, 0.36 m deep and 2.2 m high: sides, back, top, base and four
+    shelves of dark wood, five rows of books standing on them in six leathers, a gap here and
+    there, their spines to the front (the model's +X). A row ends where its next book would not
+    fit (a count of books, never a width left over)."""
+    W, D, H = 0.6, 0.18, 2.2
+    p = [box((-W, -D, 0.0), (-W + 0.04, D, H), WHITE, tint=DESK_DARK),
+         box((W - 0.04, -D, 0.0), (W, D, H), WHITE, tint=DESK_DARK),
+         box((-W + 0.04, D - 0.03, 0.1), (W - 0.04, D, H - 0.04), WHITE, tint=DESK_DARK),
+         box((-W, -D, H - 0.04), (W, D, H), WHITE, tint=DESK_DARK),
+         box((-W + 0.04, -D, 0.0), (W - 0.04, D, 0.1), WHITE, tint=DESK_DARK)]
+    for z in (0.5, 0.9, 1.3, 1.7):
+        p.append(box((-W + 0.04, -D, z), (W - 0.04, D - 0.03, z + 0.03), WHITE, tint=DESK_DARK))
+    widths = (0.045, 0.06, 0.04, 0.07, 0.05, 0.055, 0.065)
+    heights = (0.26, 0.3, 0.24, 0.32, 0.28, 0.22, 0.34)
+    front = -D + 0.02
+    for row, z0 in enumerate((0.1, 0.53, 0.93, 1.33, 1.73)):
+        x = -W + 0.045 + 0.012 * row
+        for i in range(40):
+            w = widths[(i + 3 * row) % 7]
+            if x + w > W - 0.045:
+                break
+            if (i + 2 * row) % 11 == 7:
+                x += 0.05
+                continue
+            h, d = heights[(2 * i + row) % 7], 0.2 + 0.02 * ((i + row) % 3)
+            p.append(box((x, front, z0), (x + w - 0.004, front + d, z0 + h), WHITE,
+                         tint=LEATHERS[(5 * i + 2 * row) % 6]))
+            x += w
+    return p
+
+
+def books():
+    """Three books lying one on another, each turned a little, their pages showing at the
+    fore-edge, and a fourth open beside them."""
+    p, z = [], 0.0
+    for k, (w, d, t, a) in enumerate(((0.24, 0.32, 0.05, 0), (0.22, 0.3, 0.045, 12), (0.2, 0.27, 0.04, -9))):
+        p.append(box((-w / 2, -d / 2, z), (w / 2, d / 2, z + t), WHITE, tint=LEATHERS[(k + 2) % 6], turn=(0, 0, a)))
+        p.append(box((-w / 2 + 0.01, -d / 2 + 0.01, z + 0.007), (w / 2 + 0.004, d / 2 - 0.01, z + t - 0.007), WHITE,
+                     tint=PARCHMENT, turn=(0, 0, a)))
+        z += t
+    p += open_book(0.4, 0.28, turn=(0, 0, 8), move=(0.36, 0.02, 0.0))
+    return p
+
+
 def rock(file, scale, tint=None, turn=0):
     return kit(file, centre=True, scale=scale, turn=(0, 0, turn), **({'tint': tint} if tint else {}))
 
@@ -1589,6 +1687,13 @@ def valley_things(model):
                       kit('sn:Pebble_Square_6', centre=True, scale=0.6, turn=(0, 0, 200), move=(0.1, -0.4, 0.0))],
           texture=128, **near)
     model('mushrooms', kit('sn:Mushroom_Common', scale=0.85), texture=128, **near)
+    # The cloister's writing room (TB-297), in flat colours as the crops; the bookcase's hundred
+    # books on a 128 atlas and a small margin, as the herbs' small faces.
+    books_kw = dict(origin=(0.0, 0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False, island_margin=0.16)
+    model('lectern', lectern(), **books_kw)
+    model('writing_desk', writing_desk(), **books_kw)
+    model('bookcase', bookcase(), **dict(books_kw, texture=128, island_margin=0.02))
+    model('books', books(), **books_kw)
 
 
 # The valley's buildings (docs/CONTENT.md 14.6f, 2026-12-26, G1): the Green's cottages, the
