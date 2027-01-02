@@ -928,11 +928,18 @@ fn other_givers_quests_are_a_page_of_their_own() {
     );
     // (The fixture's own count of the brethren first, headed by its name, TB-307.)
     assert!(st.shows("Count My Brethren"), "{}", st.dump());
+    // (And the gardener's basket, TB-308: later too, headed by its name beside its giver.)
+    assert!(
+        st.shows("The Infirmary's Herbs") && st.shows("Gardener"),
+        "{}",
+        st.dump()
+    );
     let later = "Asked after The Yard";
     assert!(st.shows(&format!("#sheet.question.1 says \"{later}\"")));
-    assert!(st.shows("#sheet.question.2 says \"Done\""), "{}", st.dump());
-    assert!(st.shows(&format!("#sheet.question.3 says \"{later}\"")));
-    assert!(st.find_id("sheet.question.4").is_none());
+    assert!(st.shows(&format!("#sheet.question.2 says \"{later}\"")));
+    assert!(st.shows("#sheet.question.3 says \"Done\""), "{}", st.dump());
+    assert!(st.shows(&format!("#sheet.question.4 says \"{later}\"")));
+    assert!(st.find_id("sheet.question.5").is_none());
     assert!(
         st.shows("#sheet.questions says \"Stages\""),
         "{}",

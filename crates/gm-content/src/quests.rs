@@ -3,8 +3,9 @@
 //! What a row may name of the other tables (a person, a trial that opens it, a trial whose
 //! creature it is done against) and that its key is nobody else's is
 //! `ContentPack::validate_quests`, once the pack has them; here a row is read and its deed
-//! made of the field of its kind, one a row (TB-306, TB-307): `cell` (with `against`), whose
-//! cell is one of the six, or `speak` (the persons to speak to).
+//! made of the field of its kind, one a row (TB-306 to TB-308): `cell` (with `against`), whose
+//! cell is one of the six, `speak` (the persons to speak to) or `carry` (the person a thing
+//! is carried to).
 
 use gm_core::trial::{Cell, Deed, QuestDef};
 use serde::Deserialize;
@@ -28,6 +29,8 @@ struct QuestRow {
     #[serde(default)]
     speak: Option<Vec<String>>,
     #[serde(default)]
+    carry: Option<String>,
+    #[serde(default)]
     after: String,
     #[serde(default)]
     against: String,
@@ -40,8 +43,25 @@ fn compile(row: &QuestRow) -> Result<QuestDef, ContentError> {
     let fault =
         |what: String| ContentError::Invalid(format!("quests.toml: quest {}: {what}", row.key));
     // (Each kind of deed is a field of its own, and a row names one.)
-    let deed = match (&row.cell, &row.speak) {
-        (Some(cell), None) => {
+    let named = [row.cell.is_some(), row.speak.is_some(), row.carry.is_some()];
+    match named.iter().filter(|n| **n).count() {
+        0 => {
+            return Err(fault(
+                "it names no deed (`cell`, `speak` or `carry`)".into(),
+            ));
+        }
+        1 => {}
+        _ => {
+            return Err(fault(
+                "it names two deeds (one of `cell`, `speak`, `carry`)".into(),
+            ));
+        }
+    }
+    if row.cell.is_none() && !row.against.is_empty() {
+        return Err(fault("`against` is a cell's deed's".into()));
+    }
+    let deed = match (&row.cell, &row.speak, &row.carry) {
+        (Some(cell), _, _) => {
             let cell = Cell::from_name(cell).ok_or_else(|| {
                 let names: Vec<&str> = Cell::ALL.iter().map(|c| c.name()).collect();
                 fault(format!("cell {cell:?} ({})", names.join(", ")))
@@ -51,10 +71,10 @@ fn compile(row: &QuestRow) -> Result<QuestDef, ContentError> {
                 against: row.against.clone(),
             }
         }
-        (None, Some(to)) if row.against.is_empty() => Deed::Speak { to: to.clone() },
-        (None, Some(_)) => return Err(fault("`against` is a cell's deed's".into())),
-        (None, None) => return Err(fault("it names no deed (`cell` or `speak`)".into())),
-        (Some(_), Some(_)) => return Err(fault("it names two deeds (`cell` and `speak`)".into())),
+        (_, Some(to), _) => Deed::Speak { to: to.clone() },
+        (_, _, to) => Deed::Carry {
+            to: to.clone().unwrap_or_default(),
+        },
     };
     Ok(QuestDef {
         key: row.key.clone(),
@@ -97,7 +117,7 @@ mod tests {
             .map(|q| {
                 let against = match &q.deed {
                     Deed::Cell { against, .. } => against.as_str(),
-                    Deed::Speak { .. } => "",
+                    Deed::Speak { .. } | Deed::Carry { .. } => "",
                 };
                 (
                     q.key.as_str(),
@@ -132,7 +152,17 @@ mod tests {
             ]
         );
         let count = &pack.quests[6];
-        assert_eq!(pack.quests.len(), 7);
+        assert_eq!(pack.quests.len(), 8);
+        // (TB-308) the gardener's basket for the infirmarian.
+        let herbs = &pack.quests[7];
+        let basket = Deed::Carry {
+            to: "infirmarian".into(),
+        };
+        assert_eq!(
+            (herbs.key.as_str(), herbs.giver.as_str()),
+            ("herbs", "gardener")
+        );
+        assert_eq!((&herbs.deed, herbs.after.as_str()), (&basket, "yard"));
         let brethren = [
             "krsevan",
             "stjepan",
@@ -151,13 +181,13 @@ mod tests {
             ),
             ("count_brethren", "prior", "yard")
         );
-        assert_eq!(count.part_roles(), brethren);
+        assert_eq!(count.parts(), brethren);
         assert_eq!((count.map.as_str(), count.letter), ("town", None));
         // `yard` is the Sparring Masters' trial.
         let yard = pack.trials.iter().find(|t| t.key == "yard").unwrap();
         assert_eq!(yard.creature, "yard_master");
         let acts: Vec<_> = pack.quests.iter().flat_map(QuestDef::acts).collect();
-        assert_eq!(acts.len(), 6 + 1 + 8);
+        assert_eq!(acts.len(), 6 + 1 + 8 + 2);
         assert_eq!(pack.trials[pack.trials.len() - acts.len()..].to_vec(), acts);
         // The seven stages are what they were: a question completes none.
         assert_eq!(pack.stages.len(), 7);
@@ -209,6 +239,15 @@ mod tests {
             "speak = [\"porter\"]\nagainst = \"yard\"",
             "a cell's deed's",
         );
+        // TB-308: the person a thing is carried to.
+        let carry = load(&row("carry = \"porter\"")).expect("a carry row");
+        assert_eq!(
+            carry[0].deed,
+            Deed::Carry {
+                to: "porter".into()
+            }
+        );
+        says("carry = \"porter\"\nspeak = [\"ciril\"]", "two deeds");
         assert_eq!(load("").expect("no table"), Vec::new());
     }
 }

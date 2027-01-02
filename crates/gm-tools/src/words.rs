@@ -220,7 +220,7 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
             closed: false,
             ..family(
                 "quest",
-                quests(&|q| !q.part_roles().is_empty()),
+                quests(&|q| !q.parts().is_empty()),
                 &["back", "thanks"],
             )
         },
