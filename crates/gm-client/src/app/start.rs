@@ -203,6 +203,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
             tags: Vec::new(),
             pops: Vec::new(),
             combo: (0, None),
+            glides: Glides::default(),
             squad_view: Vec::new(),
             target_view: None,
             party_view: Vec::new(),
