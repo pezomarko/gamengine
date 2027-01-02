@@ -2185,6 +2185,16 @@ name = "Chapter House"
 the = "the chapter house"
 line = "The brethren meet here each morning before the prior's seat."
 
+[place.writing_room]
+name = "Writing Room"
+the = "the writing room"
+line = "Brother Krševan's room: desks under the windows, books on every wall."
+
+[place.library]
+name = "Library"
+the = "the library"
+line = "The house's books, shelved beside the writing room."
+
 [place.mill]
 name = "Mill"
 the = "the mill"

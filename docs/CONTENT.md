@@ -3169,6 +3169,28 @@ kits' barrels, sacks, crates and benches, and firewood, which no model was.
 
 **Bytes**: the pack is 170 models of 176, desktop 8,432,747 and phone 148 models 7,224,577.
 
+### 14.6r The writing room's models: a lectern, a writing desk, a bookcase, books (2027-01-02, board card TB-297)
+
+Made as 14.6l's, opaque and one-sided in flat colours (dark and warm wood, parchment, six
+leathers); the pack is 170 of 176 (14.6m). Placed in the cloister's piece only (its writing room
+and library), so the land's instances do not change.
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `lectern`: a reading stand 1.2 m high, a cross foot and a post, its board sloped down to the reader (+X) with a lip, a book open on it | 96, 64 | 3,563 / 3,586 | its post and foot |
+| `writing_desk`: a scriptorium's desk for one, its top sloped down to the writer (+X), a ledge with an inkhorn and a quill, a book open on it; its stool before it | 212, 64 | 5,909 / 5,963 | the desk (the stool only shadows) |
+| `bookcase`: a press 1.2 m wide, 0.36 m deep and 2.2 m high, five rows of books on its shelves, about a hundred, their spines to +X, a gap here and there | 1,152, 128 | 30,973 / 30,626 | the press |
+| `books` (`detail`): three books lying one on another and a fourth open beside them | 108, 64 | 3,958 / 4,046 | no |
+
+- A bookcase's rows end on a count of books (the next that would not fit), never on a width
+  left over; the books' widths, heights, depths and leathers run by turns from short tables, so
+  that two rows differ and the model is the same bytes each time.
+- Rejected: presses and desks as brushes of the piece's table (a press of shelves and a hundred
+  books is hundreds of brushes, and the bake pays for every face); one model of a shelf's row of
+  books set into brush presses (more rows to place, and the same triangles).
+
+**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
