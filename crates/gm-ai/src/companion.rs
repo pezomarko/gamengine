@@ -249,7 +249,7 @@ fn in_a_doorway(world: &dyn CollisionWorld, at: Vec3) -> bool {
 }
 
 /// Whether `at` has walls on opposite sides less than `width` apart.
-fn between_walls(world: &dyn CollisionWorld, at: Vec3, width: f32) -> bool {
+pub(crate) fn between_walls(world: &dyn CollisionWorld, at: Vec3, width: f32) -> bool {
     (0..4).any(|i| {
         let (dir, _) = yaw_vectors(i as f32 * 45.0);
         let free = |to: Vec3| world.trace(Hull::Point, at, at + to * width).fraction;
@@ -268,12 +268,18 @@ const FACES: f32 = 0.95;
 /// Whether a body that rests at `at` shuts a narrow way ([`NARROW`]) to others: it is in it,
 /// or before its mouth.
 fn shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
-    between_walls(world, at, NARROW)
+    shuts_a_way_of(world, at, NARROW)
+}
+
+/// [`shuts_a_way`] of a way narrower than `width`: a squad's is [`NARROW`]; a person who
+/// walks asks it of his own (TB-346, `director/people.rs`).
+pub(crate) fn shuts_a_way_of(world: &dyn CollisionWorld, at: Vec3, width: f32) -> bool {
+    between_walls(world, at, width)
         || (0..8).any(|i| {
             let dir = yaw_vectors(i as f32 * 45.0).0;
             BEFORE_IT.iter().any(|off| {
                 let by = at + dir * *off;
-                world.trace(Hull::Point, at, by).fraction >= 1.0 && between_walls(world, by, NARROW)
+                world.trace(Hull::Point, at, by).fraction >= 1.0 && between_walls(world, by, width)
             })
         })
 }
