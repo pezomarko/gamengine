@@ -1651,6 +1651,7 @@ impl App {
         }
         let hub_pack = self.screens.front.as_ref().and_then(|f| f.pack());
         let marks = &self.hud_kept.marks;
+        let heard = self.settings.taught.of(&self.opts.name);
         let mut out = crate::character::SheetOut::default();
         let mut beside =
             |ui: &mut Ui<'_, C>, gear: crate::character::GearFacts<'_>, dock: Option<f32>| {
@@ -1665,6 +1666,7 @@ impl App {
                     gear,
                     dock,
                     marks,
+                    heard,
                 };
                 out = sheet_view::sheet_frame(sheet, o, ui, facts);
                 std::mem::take(&mut out.gear)
@@ -1809,6 +1811,7 @@ impl App {
                 gear: Default::default(),
                 dock: None,
                 marks: &self.hud_kept.marks,
+                heard: self.settings.taught.of(&self.opts.name),
             };
             actions.character = sheet_view::sheet_frame(sheet, o, ui, facts);
         }

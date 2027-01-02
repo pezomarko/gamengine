@@ -922,7 +922,14 @@ is to be taken in this map, a second line names the place and its distance in th
 sentence (`{place} · {dist}`): the journey's pointer in words, for a spot in a quarry (rejected:
 a mark drawn over the place in the world, as the stage's waypoint is, which would be new drawing
 code in the browser build for one quest). Taken, the block says `back` and the giver's mark
-stands. The land's point is the card's last part.
+stands. *For the land's session (the tester's note, 2027-01-02):* the prompt shows only within
+the stall's reach of the point (about 4 m), so the last few metres are a hunt by the distance line;
+a thing in the world at the point (a heap of ringed stones, a marked block) would end the hunt,
+and is the land's to dress when it will. **On the journey's page of other givers** a quest open
+but not heard on this client says that its giver has a task (`questions.state_unheard`, "{who}
+has a task."), not its deed, for every kind of deed: a newcomer who reads the page before the giver
+is not sent to a place where nothing can be taken yet. Brother Toma's page is as it was. The land's
+point is the card's last part.
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that

@@ -3151,6 +3151,9 @@ asks = "{who} asks"
 state_answered = "Answered: {name}"
 state_later = "Asked after {stage}"
 state_empty = "Empty in your hands: not asked"
+# (TB-309, the tester's note) On the page of other givers, a quest open but not heard on this client:
+# its giver has something to ask, not its deed (a thing at a place is not taken before it is asked).
+state_unheard = "{who} has a task."
 lit = "{name} is lit in the cloister."
 empty = "{cell}: nothing sits there in these hands. I will not ask."
 later = "No more for now. I ask again after {stage}."
