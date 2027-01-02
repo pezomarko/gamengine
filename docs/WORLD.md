@@ -4566,6 +4566,37 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: the writing room the range's whole length (58 m); desks facing the door (the
     writers would have their backs to the light); the bookcases over the windows (the presses
     are 2.2 m, the sills 3 m).
+- **Built 2027-01-02 (board card TB-298): the porter's lodge a room, the valley's fourth
+  piece.** The lodge inside the gate (W10 5.9's 8 by 5 m, a closed model on a solid box with
+  its door painted on: a body stopped at it) is a piece of its own, `porter_lodge.csv`, written
+  from the smithy's table and placed as the other three (2.2):
+  - **Its place.** The model's footprint to the unit (land 2894 to 2902 by 3331.19 to 3336.19
+    m: its back a hand from the precinct wall, its east gable 1 m from the gate's west tower),
+    because the court's dressing stands against its north and west walls. Its bounds are the
+    land's 4 m grid round that, x 2892..2904, y 3328..3340 m (origin 92544, 106496, 8960; local
+    x 0..384, y 0..384, z -128..256): they take in the precinct wall's foot and 1.4 m of the
+    gate's forecourt outside it, whose floor is the piece's grass (`meadow`) at the court's
+    280.0 m; the wall, the tower and their caps are the land's and stand over it as before.
+  - **Its room** (6.75 by 3.75 m inside, walls 0.6 m of plaster over a stone course, the roof's
+    flat underside the ceiling at 3 m): the door where the model's is (1.75 by 2.5 m, the end
+    nearer the gate, a timber frame, a threshold stone, its leaf of boards standing open
+    inside), a window west of it over the table and one in the east gable over the bed, open
+    shutters. A hearth on the west gable under the model's chimney (a flame of 1.0 and a
+    light of 200), its cheeks to the south wall and its hood to the ceiling; a table under the
+    window with bread, cheese and the gate's book, a bench, a wall lamp over the table (200
+    and 160 with the fire); the bed under the east window, 22 units high so that a body walks
+    round it and not onto it, the gate's chest at its foot, a water barrel, a bucket.
+  - The walk: from the court in at the door, past the bench's end and the chest, along the
+    south wall to the hearth and out (64 and 20 ticks a second, never held); 72 of 72 drops on
+    it stand and go off. The roof is clip-capped from its eaves (TB-242), the windows too.
+  - Bytes: `porter_lodge.bsp` 78,448 and `.lit` 16,508. One model new to the valley, the
+    `bedroll` on the bed (27,411 bytes on a desktop; detail: a phone leaves it out and sees the
+    mattress); the leaf and the mattress are the table's boards (the pair's `door` model would
+    be 53,965 bytes on every device for one leaf).
+  - Rejected: moving the piece inside the court's pad (x from 2896 m: the lodge 2 m narrower,
+    its west gable off the court's firewood); the lodge 1.3 m north so that the bounds miss the
+    precinct wall (its north wall would stand on the court's bench and barrel); the back wall
+    against the bounds' edge (a slot of 1.4 m behind it a body walks into and out of).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
