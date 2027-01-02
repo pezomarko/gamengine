@@ -433,9 +433,9 @@
 "classname" "gm_creature"
 "creature" "cook"
 "encounter" "cook"
-"origin" "95230 114840 9480"
-"angle" "30"
-"stops" "95424 114840 9480 270; 95424 114560 9480 270; 95150 114800 9480 180"
+"origin" "95312 114808 9480"
+"angle" "135"
+"stops" "95392 114840 9480 270; 95424 114560 9480 270; 95150 114800 9480 180"
 }
 {
 "classname" "gm_creature"

@@ -4526,6 +4526,16 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     wall, the camera had no room and the frame was the body's own back.)
   - No two people who speak stand within 6.5 m: the cook and the carter are 17 m apart,
     Stjepan 36 m from the cook.
+  - **Moved the same day (the other session's TB-295 and TB-346): the cook's post and his
+    passage stop.** The walkers' rule (a walker never comes to a stand between two solids under
+    120 u apart, furniture a body cannot step over counts, nor within 48 u of a door's mouth)
+    asks it of every stop of a round. His post lay in the 83 u gap between the work table (26 u
+    high: a wall to a body) and the south wall, and a body there shut it; it is the kitchen's
+    south-east corner now (local -688, -904; land 2978.5, 3587.75), facing the table and the
+    hearth (135 degrees), the way by the door and round the table open. His stop in the screens
+    passage is 1 m west of its middle line (land 95392, 114840 u), where a player walking up
+    the middle was held by him; the middle and 80 u on the east side stay free. The points are
+    the other session's, by its rule; the carter is 14.7 m from him.
 - **Built 2027-01-02 (board card TB-297, its fourth room): the chapter house.** The east range
   ("chapter house, dormitory over") stood as one closed box. Its middle is the chapter house now,
   one storey (the dormitory over it is not built), in the cloister's piece as the other rooms
