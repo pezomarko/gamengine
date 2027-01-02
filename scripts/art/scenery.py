@@ -1291,6 +1291,118 @@ def spoil_heap():
             kit('sn:Pebble_Round_4', centre=True, scale=2.4, turn=(0, 0, 140), move=(-2.2, 1.3, 0.0))]
 
 
+def timber_stack():
+    """Squared timber for the church's roof (TB-290): beams 0.26 m square and 5 m long along
+    the model's Y, five, four and three in three layers on three dark bearers, two long boards
+    on top; fresh sawn, lighter than old wood, the sawn ends darker. 0.96 m high, 1.44 m across."""
+    fresh, ends = dict(hsv=(0.5, 0.62, 1.2)), dict(hsv=(0.5, 0.8, 0.8))
+    p = [box((x - 0.08, -0.72, 0.0), (x + 0.08, 0.72, 0.14), WOOD_DARK) for x in (-2.0, 0.0, 2.0)]
+    layers = (((-0.6, 0.05), (-0.3, -0.08), (0.0, 0.0), (0.3, 0.1), (0.6, -0.04)),
+              ((-0.45, -0.1), (-0.15, 0.06), (0.15, -0.02), (0.45, 0.09)),
+              ((-0.3, 0.07), (0.0, -0.05), (0.3, 0.12)))
+    for k, layer in enumerate(layers):
+        z = 0.14 + 0.26 * k
+        for y, off in layer:
+            p.append(box((-2.48 + off, y - 0.125, z), (2.48 + off, y + 0.125, z + 0.26), WOOD, **fresh))
+            for x0 in (-2.5 + off, 2.48 + off):     # the sawn ends, darker: end grain
+                p.append(box((x0, y - 0.12, z + 0.005), (x0 + 0.02, y + 0.12, z + 0.255), WOOD, **ends))
+    for y in (-0.16, 0.16):
+        p.append(box((-1.4, y - 0.15, 0.92), (2.2, y + 0.15, 0.96), PLANK))
+    return p
+
+
+def scaffold():
+    """A mason's scaffold against a wall (TB-290: the church's front after the fire): two rows
+    of pole standards 1.4 m apart, four to a row 2 m apart along the model's Y (6 m of wall),
+    ledgers and putlogs (into the wall) at lifts of 2, 4 and 6 m, a deck of three planks on
+    each lift, a rail over each deck, braces zigzag across the face (+X), a ladder up to the
+    first deck (at the model's +Y end), two dressed blocks on it; before its middle bay a mortar
+    tub with a hoe in it. The wall is at the model's back, 0.9 m behind the origin (X -0.9);
+    7 m high."""
+    p = []
+    rows = (0.7, -0.7)                      # Blender Y: the back row (to the wall) and the face
+    for x in (-3.0, -1.0, 1.0, 3.0):
+        for y in rows:
+            p.append(cylinder(0.065, 0.0, 7.0, BARK, n=6, at=(x, y), **LOG))
+    for z in (2.0, 4.0, 6.0):
+        for y in rows:
+            p.append(rod((-3.15, y, z), (3.15, y, z), 0.05, BARK, n=5, **LOG))
+        for x in (-3.0, -1.0, 1.0, 3.0):
+            p.append(box((x - 0.045, -0.78, z + 0.05), (x + 0.045, 0.95, z + 0.14), WOOD_DARK))
+        for yc in (-0.45, 0.0, 0.45):
+            p.append(box((-3.1, yc - 0.21, z + 0.14), (3.1, yc + 0.21, z + 0.185), PLANK))
+        p.append(rod((-3.15, -0.7, z + 0.95), (3.15, -0.7, z + 0.95), 0.04, BARK, n=4, **LOG))
+    for (x0, z0), (x1, z1) in (((-3.0, 0.2), (-1.0, 2.0)), ((-1.0, 2.0), (1.0, 4.0)), ((1.0, 4.0), (3.0, 6.0))):
+        p.append(rod((x0, -0.77, z0), (x1, -0.77, z1), 0.04, BARK, n=4, **LOG))
+    # The ladder against the face between the standards at 1 and 3 m.
+    foot, top = (-1.55, 0.0), (-0.8, 2.9)
+    for xr in (1.78, 2.22):
+        p.append(rod((xr, foot[0], foot[1]), (xr, top[0], top[1]), 0.035, WOOD, n=4))
+    for k in range(8):
+        t = (k + 0.6) / 9.0
+        y, z = foot[0] + (top[0] - foot[0]) * t, foot[1] + (top[1] - foot[1]) * t
+        p.append(box((1.78, y - 0.022, z - 0.022), (2.22, y + 0.022, z + 0.022), WOOD))
+    # Two dressed blocks on the first deck.
+    for x0, x1 in ((0.2, 0.75), (-0.55, -0.05)):
+        p.append(box((x0, -0.3, 2.185), (x1, 0.15, 2.5), STONE, tint=(1.05, 1.0, 0.92)))
+    # The mortar tub before the face: planks round a grey bed, a hoe leaning in it.
+    tx0, tx1, ty0, ty1 = -0.45, 0.45, -1.62, -1.0
+    p += [box((tx0, ty0, 0.0), (tx1, ty0 + 0.05, 0.32), PLANK), box((tx0, ty1 - 0.05, 0.0), (tx1, ty1, 0.32), PLANK),
+          box((tx0, ty0 + 0.05, 0.0), (tx0 + 0.05, ty1 - 0.05, 0.32), PLANK),
+          box((tx1 - 0.05, ty0 + 0.05, 0.0), (tx1, ty1 - 0.05, 0.32), PLANK),
+          box((tx0 + 0.05, ty0 + 0.05, 0.02), (tx1 - 0.05, ty1 - 0.05, 0.27), WHITE, tint=flat(178, 172, 160))]
+    p.append(rod((0.15, -1.3, 0.25), (0.7, -1.9, 1.45), 0.02, WOOD, n=4))
+    p.append(box((0.04, -1.38, 0.22), (0.26, -1.22, 0.36), IRON, tint=IRON_DARK))
+    return p
+
+
+def woodpile():
+    """Firewood split and stacked against a wall (TB-290: the court's buildings): a stack 2.3 m
+    long along the model's Y, 0.84 m deep and 1.25 m high on two log rails, the log ends to the
+    front (+X) and the back, a post at each corner and a cover of two boards over it sloping to
+    the front; the back at the model's -X, 0.45 m behind the origin."""
+    p = [box((-1.15, -0.42, 0.12), (1.15, 0.42, 1.36), WHITE, tint=flat(48, 36, 26))]
+    for y in (-0.25, 0.25):
+        p.append(rod((-1.3, y, 0.07), (1.3, y, 0.07), 0.07, BARK, n=6, **LOG))
+    for x in (-1.24, 1.24):
+        for y in (-0.38, 0.38):
+            p.append(box((x - 0.05, y - 0.05, 0.0), (x + 0.05, y + 0.05, 1.52 - 0.1 * (y < 0)), WOOD_DARK))
+    # The cover: two boards from the back (1.55 m) to the front (1.42 m), the ends over the posts.
+    for x0, x1 in ((-1.36, 0.0), (0.0, 1.36)):
+        p.append(box((x0, -0.55, 0.0), (x1, 0.55, 0.035), PLANK, turn=(7, 0, 0), move=(0.0, 0.0, 1.49)))
+    # The log ends: seven courses, a hexagon each, proud of the core's faces front and back,
+    # no two alike in size or tone.
+    tones = ((1.3, 1.16, 0.92), (1.18, 1.02, 0.8), (1.38, 1.24, 1.0), (1.1, 0.96, 0.78))
+    k = 0
+    for row_i in range(7):
+        z = 0.22 + 0.165 * row_i
+        off = 0.0 if row_i % 2 == 0 else 0.09
+        n = 13 if row_i % 2 == 0 else 12
+        for i in range(n):
+            x = -1.08 + off + 0.18 * i
+            r = 0.078 + 0.012 * ((k * 7) % 5) / 4.0
+            tint = tones[(k * 5 + row_i) % 4]
+            turn = 17.0 * ((k * 3) % 4)
+            for y, sgn in ((-0.425, 1), (0.425, -1)):
+                pts = [(x + r * math.cos(math.radians(turn + sgn * 60 * j)), y,
+                        z + r * math.sin(math.radians(turn + sgn * 60 * j))) for j in range(6)]
+                p.append(panel(pts, WOOD, 0, 2, tint=tint))
+            k += 1
+    return p
+
+
+def wayside_cross():
+    """A wayside cross of stone (TB-290: the church road and the way to the cloister): two
+    square steps (1.3 and 0.9 m, 0.25 m each), a socket stone, a shaft 0.24 m square to 3.3 m,
+    arms 1.2 m across at 2.45 m along the model's Y, so that its face is to the front (+X)."""
+    pale = dict(tint=(1.08, 1.04, 0.96))
+    return [box((-0.65, -0.65, 0.0), (0.65, 0.65, 0.25), STONE),
+            box((-0.45, -0.45, 0.25), (0.45, 0.45, 0.5), ASHLAR),
+            box((-0.24, -0.24, 0.5), (0.24, 0.24, 0.92), ASHLAR, **pale),
+            box((-0.12, -0.12, 0.92), (0.12, 0.12, 3.3), STONE, **pale),
+            box((-0.6, -0.11, 2.45), (0.6, 0.11, 2.69), STONE, **pale)]
+
+
 def beacon():
     """A watch tower's beacon: an iron basket 1.2 m square on four legs, filled with split
     logs laid crosswise on a bed of coals, raised so that it stands over the tower's parapet
@@ -1443,6 +1555,13 @@ def valley_things(model):
     model('crane', crane(), foot=(0.0, 0.0), scale=0.5, **near)
     model('cut_blocks', cut_blocks(), texture=128, **near)
     model('spoil_heap', spoil_heap(), texture=128, **near)
+    # The builders' yard at the church (TB-290).
+    model('timber_stack', timber_stack(), foot=(0.0, 0.0), texture=128, **near)
+    model('scaffold', scaffold(), foot=(0.0, 0.0), **near)
+    # The court's firewood against its buildings (TB-290).
+    model('woodpile', woodpile(), foot=(0.0, 0.0), texture=128, **near)
+    # The church road's and the cloister way's wayside crosses (TB-290).
+    model('wayside_cross', wayside_cross(), foot=(0.0, 0.0), texture=128, **near)
     # The watch posts.
     model('beacon', beacon(), foot=(0.0, 0.0), texture=128, **near)
     # The camps.

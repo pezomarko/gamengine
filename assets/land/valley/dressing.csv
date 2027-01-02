@@ -1272,3 +1272,60 @@ the herb garden,the garden's bees,beehives,100704,108262,8806,90,1,ground,,,"bet
 the herb garden,the barrow,barrow,100096,110592,9001,200,1,ground,,,"on the walk between beds 6 and 7, its wheel to the south-west (TB-285, 2027-01-01)"
 the herb garden,a basket of herbs,basket,100032,110560,8998,0,1,ground,,,"beside the barrow (TB-285, 2027-01-01)"
 the herb garden,a basket of herbs,basket,99072,109056,8893,0,1,ground,,,"on the walk between beds 2 and 3 (TB-285, 2027-01-01)"
+the church's works,the scaffold,scaffold,102883,114758,9408,180,1,ground,,,"against the south aisle's west front, its face to the court, its ladder at the south end, the mortar tub before its middle bay; 2.6 m south of the door's jamb (TB-290)"
+the church's works,the crane,crane,102666,114378,9408,45,2,ground,,,"the builders' derrick, its boom over the south aisle's south-west corner, a block slung 5 m up; stored at half, placed at 2 (TB-290)"
+the church's works,cut stone,cut_blocks,102746,114522,9408,90,1,ground,,,"the Old Quarry's stone for the front, between the mason and the scaffold (TB-290)"
+the church's works,cut stone,cut_blocks,102758,114442,9408,90,1,ground,,,a second block south of it (TB-290)
+the church's works,cut stone,cut_blocks,102758,114259,9408,75,1,ground,,,at the crane's foot (TB-290)
+the church's works,timber,timber_stack,102320,114144,9408,0,1,ground,,,"squared timber for the roof, behind the carpenter along the pad's west edge (TB-290)"
+the church's works,timber,timber_stack,102387,114141,9408,3,1,ground,,,the second stack beside it (TB-290)
+the church's works,the carpenter's bench,workbench,102296,114349,9408,0,1,ground,,,"behind the carpenter's left hand on the pad's west edge, off his front (TB-290)"
+the church's works,the cart,cart,102592,114118,9408,0,1,ground,,,"the cart that brought the timber, its shafts to the east (TB-290)"
+the church's works,lime,sack,102758,114669,9408,25,1,ground,,,lime for the mortar at the scaffold's south end (TB-290)
+the church's works,lime,sack,102768,114640,9408,100,1,ground,,,(TB-290)
+the church's works,a bucket,bucket,102813,114723,9408,0,1,ground,,,by the mortar tub (TB-290)
+the monastery's court,a bench by the well,bench,94624,108304,8960,322,1,ground,,,"south-east of the well, 9 m from it, off its rest place's spawns; along its round (TB-290)"
+the monastery's court,a bench by the well,bench,94352,108208,8960,90,1,ground,,,"south of the well, 9 m from it, off its spawns and 10 m off the church road (TB-290)"
+the monastery's court,the wash trough,trough,94662,108512,8960,0,1,ground,,,"the wash trough east of the well, 8 m from it, 7 m off the church road (TB-290)"
+the monastery's court,a bucket,bucket,94678,108451,8960,0,1,ground,,,by the wash trough (TB-290)
+the monastery's court,a bench under the lime,bench,94416,107152,8960,328,1,ground,,,"under the court's lime, south-east of its trunk (TB-290)"
+the porter's lodge,a bench by the door,bench,92704,106774,8960,90,1,ground,,,against the lodge's north wall west of its door (TB-290)
+the porter's lodge,a barrel,barrel,92627,106790,8960,0,1,ground,,,"at the lodge's north-west corner, off the porter's front (TB-290)"
+the porter's lodge,firewood,woodpile,92594,106678,8962,180,1,ground,,,"against the lodge's west gable, its log ends to the west (TB-290)"
+the guest hall,firewood,woodpile,95186,107402,8960,180,1,ground,,,"against the west gable north of its door, the log ends to the court (TB-290)"
+the guest hall,a barrel,barrel,95181,107178,8960,0,1,ground,,,south of the west door (TB-290)
+the guest hall,a barrel,barrel,95184,107149,8960,0,1,ground,,,(TB-290)
+the guest hall,a sack,sack,95178,107117,8960,30,1,ground,,,(TB-290)
+the guest hall,a crate,crate,95184,107078,8960,8,1,ground,,,(TB-290)
+the guest hall,sacks,sack,96045,107533,8888,70,1,ground,,,by the north door (TB-290)
+the guest hall,sacks,sack,96070,107542,8887,10,1,ground,,,(TB-290)
+the guest hall,a cart,cart,96176,107712,8887,80,1,ground,,,"unloaded by the north door, its shafts to the north (TB-290)"
+the infirmary,firewood,woodpile,92144,108080,8947,0,1,ground,,,"against the east wall between two buttresses south of the door, the log ends to the court (TB-290)"
+the infirmary,firewood,woodpile,92144,108240,8952,0,1,ground,,,the next bay north (TB-290)
+the infirmary,a bench for the sick,bench,92147,108723,8967,0,1,ground,,,"against the east wall between two buttresses north of the door, behind the infirmarian (TB-290)"
+the barn,sacks of grain,sack,92544,111462,9118,20,1,ground,,,north of the north great door (TB-290)
+the barn,sacks of grain,sack,92547,111491,9119,80,1,ground,,,(TB-290)
+the barn,a cart,cart,92595,111040,9107,90,1,ground,,,"along the barn's east wall between its great doors, its shafts to the north (TB-290)"
+the barn,a barrel,barrel,92544,110643,9090,0,1,ground,,,south of the south great door (TB-290)
+the barn,a crate,crate_big,92550,110598,9088,15,1,ground,,,(TB-290)
+the church road,a lantern,lantern_post,95086,108842,8961,100.255,1,ground,,,"on the church road's south-east side, 28 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,96175,109230,8972,123.791,1,ground,,,"on the church road's south-east side, 63 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,96997,110054,9019,149.171,1,ground,,,"on the church road's south-east side, 98 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,97170,111048,9087,180.843,1,ground,,,"on the church road's south-east side, 128 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,98051,112476,9188,122.246,1,ground,,,"on the church road's south-east side, 188 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,99019,113022,9229,118.343,1,ground,,,"on the church road's south-east side, 223 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,99997,113574,9276,119.455,1,ground,,,"on the church road's south-east side, 258 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,100976,114111,9318,118.138,1,ground,,,"on the church road's south-east side, 293 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a lantern,lantern_post,101967,114625,9371,116.428,1,ground,,,"on the church road's south-east side, 328 m from the well's bend, its lamp over the way (TB-290)"
+the church road,a wayside cross,wayside_cross,97149,112091,9160,325,1,ground,,,"on the outer side of the bend where the road turns east for the church, facing the bend (TB-290)"
+the church road,a bench by the road,bench,98632,112742,9232,302.7,1,ground,,,"on the road's south-east side 48 m past the bend, along it, the herb garden before it (TB-290)"
+the way to the cloister,a lantern,lantern_post,101816,115208,9452,270,1,ground,,,"on the way from the church's door to the cloister, its lamp to the west, 9 m clear of the orchard's trees (TB-290)"
+the way to the cloister,a lantern,lantern_post,100664,115424,9455,270,1,ground,,,"on the way from the church's door to the cloister, its lamp to the west, 9 m clear of the orchard's trees (TB-290)"
+the way to the cloister,a lantern,lantern_post,99648,114947,9404,270,1,ground,,,"on the way from the church's door to the cloister, its lamp to the west, 9 m clear of the orchard's trees (TB-290)"
+the way to the cloister,a lantern,lantern_post,98592,114848,9401,270,1,ground,,,"on the way from the church's door to the cloister, its lamp to the west, 9 m clear of the orchard's trees (TB-290)"
+the way to the cloister,a wayside cross,wayside_cross,97584,114848,9378,0,1,ground,,,"where the way from the church turns along the cloister's south side for its south door, facing the church (TB-290)"
+the way to the cloister,a lantern,lantern_post,96960,114470,9440,90,1,ground,,,"on the cloister's pad along its south side toward its south door, 1.2 m inside the pad's edge (TB-290)"
+the way to the cloister,a lantern,lantern_post,96192,114470,9440,90,1,ground,,,"on the cloister's pad along its south side toward its south door, 1.2 m inside the pad's edge (TB-290)"
+the way to the cloister,a lantern,lantern_post,95008,114470,9440,90,1,ground,,,"on the cloister's pad between the Yard's street and the south door, 13 m from the door (TB-290)"
+the way to the cloister,a lantern,lantern_post,94624,114406,9382,45,1,ground,,,"beside the Yard's street where it leaves the rings for the cloister, 5 m east of its line: the first of the lanterns to the south door (TB-290)"
+the way to the cloister,a lantern,lantern_post,94643,115552,9438,0,1,ground,,,"at the slype's mouth, east of the Yard's street where it turns for the cloister's west range (TB-290)"

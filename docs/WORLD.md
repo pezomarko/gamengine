@@ -4319,10 +4319,10 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     north range, between two piers (seen from the slype through the arcade); the garth's monk
     moved there. Moved 8.5 m east along the walk by TB-292 (below).
   - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
-    slype, facing the way up from the rings.
+    slype, facing the way up from the rings. Moved into his cellar by TB-297 (below).
   - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
     its wall from the church road; the cook at the fishpond's north-west corner, seen past the
-    garden's south-west corner.
+    garden's south-west corner (moved into the cloister's kitchen by TB-297, below).
   - The sacristan in the choir, 1.5 m before the dais's steps and 3.5 m north of the axis, facing
     the altar: off the Rite's place, 4.5 m from its witnesses' nearest mark, north of every line
     from the nave to Sveti Ćiril. He stands; kneeling is TB-293's.
@@ -4425,6 +4425,122 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     and keep 3 m off every solid, a bed among them); rows across the beds (four times the
     lengths for the same ground); planting the buried west ends over the ground (the plants would
     float where the ground falls away).
+- **Built 2027-01-02 (board card TB-297, its first room): the cloister's south range a kitchen
+  and a refectory, and a door from the court's side.** Josip, having played the start: "all
+  buildings inside it should be able to be entered". Only the church could be, and the tester of
+  TB-278 found no way into the cloister from outside (its east and south walls blank; the slype
+  opens west, off the way up from the rings). The four ranges stood in the cloister's piece as
+  closed boxes; the south one is now three rooms inside the same piece, on its level pad, its
+  bounds, origin and roof as they were (`cloister.csv`, local units; walls 1 m thick, the roof's
+  flat underside the ceiling at 8 m, oak tie beams under it every 8 m):
+  - **The way in from the court's side**: the screens passage (x -640..-512, 4 m wide) through
+    the range from a door in its south wall (3 by 4 m, land 2980.5 to 2983.5 m, y 3584) to a
+    door onto the south walk's west end, the garth beyond. The door has a dressed frame 0.75 m
+    proud of the wall, a gabled hood and a lantern each side: it is seen from the Yard's street
+    where it leaves the rings for the cloister and from the court's side of the pad. The slype
+    is as it was. S7 in the court has a fifth arm, the last its post holds: "Cloister", along
+    the Yard's street as the Yard's arm (the street ends at the slype, the door 30 m east of it).
+    G18's "its path leaves 8 m from the post" rejected this arm; the Yard's arm along the same
+    street has stood since TB-199, so the reason no longer holds.
+  - **The kitchen** (x -928..-656): a hearth 4 m wide on the west wall with coals, logs and a
+    fire (a flame of 1.4 and a light of 240, as the smithy's forge), its sooted back, cheeks and
+    breast, and a chimney up through the roof 2.5 m over its ridge, so the kitchen shows from
+    outside; a work table with pots, bread and cheese, barrels, a bucket, sacks, a lamp; a window
+    south; a door into the passage.
+  - **The refectory** (x -496..928, 44.5 by 8 m): two rows of tables along the long walls with
+    their benches on the walls' side (21 tables and benches, the north row open before the door
+    from the walk, the aisle 4.1 m), the high table across the east end on a dais of 0.4 m under
+    an east window, bread, cheese and pots on every group of tables, five windows south, ten wall
+    lamps; an arch 4 m wide from the passage and a door from the walk in the bay between the piers
+    at x -256 and -128. Light: the fourteen lamps and the fire (light 200 to 240) and the sky
+    through the six windows and the doors.
+  - The windows' sills are 3 m up, in a Leap's reach: clip rows fill them through the wall, as
+    the church's are, and one caps the door's hood to the piece's top (no body stands on the
+    monastery's roofs, TB-242). A body walks in at the south door, through the passage onto the
+    walk and the garth, into the refectory from the walk, down its aisle and back, into the
+    kitchen and out at the south door (gm-core's mover at 64 and 20 ticks a second, never held,
+    never in anything), and of 1,914 drops over the piece 1,904 stand on its floor and go off it
+    (the rest come to rest on a table, a bench, the hearth or the dais; with the west range, 2,091 of 2,101).
+  - Two named places, `kitchen` and `refectory` (`place.*` words), each a `gm_area` before the
+    cloister's with the church's air (`hall`, the band 96 units, under half the rooms' 256), its
+    fog and the holy music: the corner names the room a body walks into.
+  - Nobody moved: the cook stays at the fishpond (TB-291), the cellarer outside the west range
+    until his cellar is built.
+  - Bytes: the cloister's `.bsp` and `.lit` from 206,332 and 228,296 to 325,892 and 280,280
+    (434,628 to 606,172); `land.gmlm` 88,188 to 88,257. Four models the valley did not place
+    before are fetched with it: `table`, and the detail `pots`, `bread_basket` and `cheese`
+    (212,549 bytes on a desktop; a phone, which leaves detail out, 42,829). The pins of the first
+    build, the lake and the country move (the places and the cloister's map); the pair's not;
+    no tile, tree or solid moved. `areas` +2, `signs` and `props` +1 each.
+  - Rejected: an arch through the range into the garth (it would cut the refectory in two; the
+    screens passage between the kitchen and the hall is where a refectory's outer door is); a
+    door from outside straight into the refectory (the passage keeps the way to the garth clear
+    of its tables); benches on both sides of the tables (the aisle to 2.7 m, for a house of eight);
+    a lower ceiling (the roof's underside is the room's at no cost; the beams give it scale).
+- **Built 2027-01-02 (board card TB-297, its second room): the west range the cellar and the
+  storeroom, brother Stjepan in his cellar.** The west range stood as two closed boxes either
+  side of the slype ("the stores"). Both are rooms now, in the cloister's piece as the south
+  range's (`cloister.csv`; walls 1 m thick, the roof's flat underside the ceiling at 7 m):
+  - **The cellar**, north of the slype (x -928..-672, y 96..608, 8 by 16 m): its door from the
+    slype (3 by 4 m), two windows west over the track to the slype; the casks along the west
+    wall in three stacks of nine, crates and sacks along the north wall, a table of cheeses and
+    one of jugs on the east wall, three lamps.
+  - **The storeroom**, south of it across the slype (x -928..-672, y -640..-96): its door from the
+    slype facing the cellar's, a back door into the kitchen (2 by 3.5 m, through the south
+    range's north wall), two windows west; grain sacks and crates along the west wall, salt and
+    flour barrels, crates and a table of the kitchen's stores on the east wall, two lamps. From
+    the kitchen's back door a body looks through the storeroom and across the slype into the
+    cellar.
+  - Brother Stjepan the cellarer stands in his cellar (the piece's local -784, 288; land 2975.5,
+    3625), facing its door: seen through it from the slype, 9 m. TB-291 stood him 4 m outside the
+    range; his post's z is a body's rest on the cellar's floor and 16 units, as every post's.
+  - Clip rows fill the four windows through the wall (a Leap reaches their sills). Two named
+    places, `cellar` and `storeroom`, as the kitchen's. The walk: in by the slype, through the
+    cellar's door to its north end and back, across into the storeroom, down it through the
+    kitchen's back door and back, out by the slype (64 and 20 ticks a second, never held).
+  - Bytes: the cloister's `.bsp` and `.lit` from 325,892 and 280,280 to 408,964 and 303,272 (606,172 to 712,236); no model
+    new to the valley (the casks, crates and sacks are the land's, the table and the cheese the
+    refectory's). `areas` +2; the pins of the first build, the lake and the country move.
+  - Rejected: one cellar of both parts (the slype between them is the way in from the west and
+    stays open); a door from the cellar onto the west walk (the cellar would be a way round the
+    slype).
+- **Built 2027-01-02 (board card TB-297): the cook in his kitchen, a carter at table.** The
+  tester of the first room: "both rooms are empty. Nobody eats, nobody cooks, so the finest room
+  of the house is the emptiest."
+  - The cook stands in the kitchen, 1 m south of its work table (the piece's local -770, -872;
+    land 2976.94, 3588.75), facing the door from the screens passage with the floor clear
+    between them: 4 m from a body that comes in by it. TB-291 stood him at the fishpond. His
+    hello is a kitchen's now ("The fire is never let out. No meat in Lent: ...").
+  - A guest at table: `carter` (a person as the pilgrims are, docs/CONTENT.md 3.5), at the aisle's
+    side of the south row's table nearest the refectory's door from the walk (local -218, -844;
+    land 2993.19, 3589.63), facing that door, 5.4 m from a body coming in by it; he brought the
+    house its salt (the storeroom's). He stands: a person who sits at a table is the minds'
+    (only a sparring master and a companion sit), not the land's.
+  - The kitchen's corners beside the hearth are closed: the fireplace's cheeks and its breast
+    run to the south and north walls, and the two barrels that stood in those corners stand by
+    the back door. (The tester: walked into the corner between the barrel, the cheek and the
+    wall, the camera had no room and the frame was the body's own back.)
+  - No two people who speak stand within 6.5 m: the cook and the carter are 17 m apart,
+    Stjepan 36 m from the cook.
+- **Built 2027-01-02 (board card TB-297, its fourth room): the chapter house.** The east range
+  ("chapter house, dormitory over") stood as one closed box. Its middle is the chapter house now,
+  one storey (the dormitory over it is not built), in the cloister's piece as the other rooms
+  (`cloister.csv`; the roof's flat underside the ceiling at 7 m):
+  - x 672..928, y -160..288 (8 by 14 m): its door from the east walk (3 by 4 m, a dressed frame)
+    in the bay between the piers at y 0 and 128, whose garth faces carry Dobro and Glagolje, and
+    an opening each side of it onto the walk (2 by 2 m, sills 2 m up: the walk hears the
+    chapter, a way between two insides, left open). Two windows east (clip-filled).
+  - Ten benches round its walls; the prior's seat against the east wall facing the door: a
+    stone seat on a step with its back and arms and a red cloth hung behind it (brushes of the
+    table, as the church's dais); four lamps.
+  - The range's ends north and south of it stay closed masonry (the parlour, the warming room
+    and the day stair are not built); the card names the chapter house alone.
+  - A named place, `chapter_house`, as the kitchen's. The walk: from the garth across the east
+    walk, in at the door, round the floor before the benches and the seat, and out.
+  - Bytes: the cloister's `.bsp` and `.lit` from 710,696 to 765,216 (446,164 and 319,052); no model new to the valley.
+    `areas` +1; the pins of the first build, the lake and the country move.
+  - Rejected: the chapter house the range's whole length (38 m of benches read as a hall, not a
+    chapter); its door on the axis of the pier at y 0 (the pier hid it from the garth).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
@@ -4466,6 +4582,84 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: both sides in full (the west front's lower half hidden from the court); a fourth
     row north-west for the church-to-cloister stretch (the court's dressing's, TB-290); rows by
     hand in `dressing.csv` (no keep, and they would not follow the way if it moved).
+- **Built 2027-01-02 (board card TB-290): the builders' yard at the church.** The story has the
+  Templars burn the church's roof this winter and the prior set the brethren building, and the
+  mason and the carpenter stand on the church's pad before the south part of its west front
+  (TB-292: (3203, 3580) facing the front, (3199, 3572) facing the roof). `dressing.csv` (12 rows,
+  "the church's works") dresses their yard on the pad west of x 3212 and south of y 3584: a
+  scaffold against the south aisle's west front (y 3583 to 3589; its north end 2.6 m south of the
+  door's jamb), the Old Quarry's crane with its mast in the yard and its boom over the aisle's
+  south-west corner, three of the quarry's cut blocks, two stacks of squared timber and the
+  carpenter's bench along the pad's west edge behind and beside him, the cart that brought the
+  timber, lime in sacks and a bucket by the scaffold (the two new models: CONTENT.md 14.6o).
+  - Kept clear: the road's end and the apron before the door; each builder's front within 6.5 m
+    (the player's place to speak: the nearest thing 6.9 m before the mason, the crane's mast
+    9.6 m to the carpenter's right); the court's sight of the door and V12's (the things stand
+    south of the lines from the court's eye, from where the way leaves the court and from V12 to
+    the door's jambs; the scaffold's north end 1.4 m south of the court's and 0.3 m of V12's). A
+    body walks between the mason and the stone, past the crane's foot, and along the pad's
+    west edge north of the timber.
+  - Against the Leap (the monastery's rule, TB-242): the scaffold's poles and decks are one clip
+    to its top (7 m), and `boxes.csv` caps it and the crane's mast (12 m) with clips to 704
+    units over the pad, the height of the church's own roof clips.
+  - Rejected: the yard on the church's north side (the hand-over's first thought; the builders
+    stand at the west front); a crane inside the church's piece (the piece's bounds begin at
+    x 3212); a new model for the cut stone.
+- **Built 2027-01-02 (board card TB-290): the outer court dressed.** A newcomer comes down the
+  Yard's street into the court and looks round: the court had a well, a signpost and its lime.
+  `dressing.csv` (24 rows) makes each building read as used from outside, with the kits' things
+  and the court's firewood (`woodpile`, CONTENT.md 14.6p), each against its building's wall:
+  - By the well: two benches 9 m from it (south-east and south) and a wash trough with a bucket
+    8 m east, all off its rest place's spawns (within 5.5 m of it) and 7 m or more off the church
+    road, which bends 6 m north-west of the well and runs past its west side to the gate; a bench
+    under the court's lime.
+  - The porter's lodge: a bench against its front west of its door, a barrel at its corner, firewood
+    on its west gable. The guest hall: firewood on its west gable north of its door, barrels, a
+    sack and a crate south of it; sacks and a cart by its north door. The infirmary: firewood in
+    the two bays between the buttresses south of its east door, a bench in the bay north of it
+    behind the infirmarian. The barn: sacks and barrels at its two great doors, a cart along its
+    wall between them on the lane to the Yard.
+  - Nothing on a way's formation (the dressing's check), in a door's gap, on the pilgrim's front
+    or on the line from the Yard's Gateway to the gate; nothing stands on another (the monastery's
+    rule: the benches, barrels, crates, carts and woodpiles are low wide tops; no cap is needed).
+  - Rejected: the wash trough and a bench on the well's west side (on the church road's
+    formation); a haystack at the barn (the Yard has three; the barn's things stand at its doors).
+  - Held against the people on `main` (the same day, after 1a5e4053 brought them: TB-291,
+    TB-292): nothing of the card within 6.5 m before a person or within his body. The lodge's
+    barrel stood 5.5 m before the porter (east of its door; now at the lodge's north-west
+    corner), the carpenter's bench 3.4 m at his left hand and the cart 6.4 m at his right (the
+    bench now behind his left hand, the cart 0.8 m east): the nearest thing before the mason is
+    6.9 m off, before the carpenter none, the widow's and the recruits' 8.5 m and more.
+- **Built 2027-01-02 (board card TB-290): the church road and the way to the cloister marked.**
+  `dressing.csv` (21 rows) and `boxes.csv` (20 caps):
+  - **The church road**: a `lantern_post` every 30 to 35 m on its south-east side from the
+    court to the church's pad, nine, 3.8 m off its centre line (its formation is 3 m), the lamp
+    over the way. The centre line is the way's spline (`lines.rs` `catmull`), not its points'
+    chords: at the court's two bends it bows 3.5 m off them, and two posts set off the chords
+    stood on the formation. A wayside cross (`wayside_cross`, CONTENT.md 14.6q) on the outer
+    side of the bend where the road turns east for the church, facing the bend; a bench on the
+    road's south-east side 48 m on, the herb garden before it.
+  - **The way to the cloister**, which has no road (a road reshapes the ground 60 m out): four
+    posts from the church's apron west through the orchard's outer rows, a second wayside cross
+    where the way turns along the cloister's south side, two posts on the cloister's pad along
+    that side to its south door (TB-297's, in the south range's south wall at x 2980.5 to
+    2983.5, a lantern each side of it, the piece's), two from the Yard's street to that door
+    (the first beside the street where it leaves the rings, 5 m off its line) and one at the
+    slype's mouth on the street. From the church's door the posts lead west; from the street the
+    two lead east to the door's hood.
+  - Every post and cross stands 9 m or more from the orchard's trees: the trees' keep is a
+    solid's footprint and its margin, and at 2.7 to 6.6 m five trees gave way to posts. The
+    orchard keeps its 81.
+  - Against the Leap (TB-242): a clip box over each post from its top (100 units) and over each
+    cross's shaft from its top (106) to 704 units over its foot.
+  - The round inside the wall (TB-284's `empty.py`): 0.0% of its 928 m with nothing placed and
+    nobody within 30 m (3.7% and 34 m between the church and the cloister before).
+  - Kept: the court's and V12's sight of the church's door (the last post by the pad stands
+    north of their lines); the road's formation (the dressing's check); the journey bot's way
+    (the church road from the court to the gate has no post on it).
+  - Rejected: a new way or a trodden line for the cloister (the ground's rules: a road
+    reshapes it; a kind line is code); posts on the road's north-west side (the orchard's rows);
+    lighting the lanterns (they stand unlit by day, as the Green's).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
