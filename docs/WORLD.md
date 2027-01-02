@@ -6144,11 +6144,14 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   angle, is always the first and is not written again; a stop that reads as none of these is
   left out (gm-server's `world.rs`, `rounds_of`, read beside the posts, and handed to the
   director when the zone's minds are made). Three of the house's eight walk, each near his
-  office so that a newcomer sent to him finds him, every stop within 60 m of his post: the
-  gardener on the herb garden's west and north walks and back by them (46 m), the cook round
-  the fishpond's north side (20 m), the carpenter along the church's south apron, away from
-  its west door and the road to it, the journey's way (50 m). The land's places are all that
-  moves (the pins of the first build, the lake and the country; no tile and no count). He stands his
+  office so that a newcomer sent to him finds him: the gardener along his own gap between
+  the planted rows, to the west walk and 15 m east, so that his post looks along the whole
+  round (on the garden's north walk, his first round, the tall rows hid him 60% of it); the
+  cook in the cloister's kitchen, its passage, 4 m outside the passage's south door and
+  back to his hearth (within 11 m; the fishpond, 240 m off, is left out); the carpenter
+  inside his dressed yard, between the scaffold, the timber, the cart and his bench, 7 m
+  north and 8 m west of his post. The land's places are all that moves (the pins of the
+  first build, the lake and the country; no tile and no count). He stands his
   time at a stop facing its way (his post's where it gives none), walks to the next at a
   man's walk, about 1.5 m/s (the mind's `amble` along the grid, round bodies in his way),
   and so round again. A stop's time is its own or drawn from the zone's seed, 20 to 40 s,
