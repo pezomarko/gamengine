@@ -2030,6 +2030,8 @@ no such source was looked for for a spider. Not built, not priced.
 
 They are rows of `creatures.toml` and stand on no map. `scripts/dev/creature-yard.sh up`, then `client`:
 the dungeon in a scratch copy whose posts are theirs (the ogre at the gate), in a zone of one's own.
+For another machine of the network: `up --host` with this one's address, then `push USER@PC`, which
+lays a client with that yard's map and certificate in its `~/Downloads/gamengine-creatures/`.
 `crates/gm-ai/tests/generated.rs`: each comes for a soldier and strikes him. Their numbers are set by
 eye and balanced against nobody.
 
