@@ -16,6 +16,11 @@
 //! - `tex` is a tile, or tiles for parts: `paving (top); skip (sides, bottom)`; a face looks
 //!   up (top), down (bottom) or neither (sides). `plaster_warm; stone_wall (lowest 32)` is a
 //!   course of the second from the brush's foot to 32 units over the floor, the first above.
+//!   A tile written `plaster_warm x2` is drawn twice as large (its faces' texture scale 2,
+//!   2 to 4 allowed), and so is its baked light: a luxel is 16 texels, so the face's
+//!   lightmap holds a quarter of the luxels, and the piece's `.bsp` and `.lit` a quarter of
+//!   the bytes for it (2027-01-02: the infirmary's and the barn's plain walls, roofs and
+//!   grounds, for the phone's world budget; docs/WORLD.md 16).
 //! - A thing is a model of the scenery table (its colliders are its row's boxes, as every
 //!   generator writes them), a `gm_flame` (`size` in the note), a `light` (`light` and
 //!   `_color` in the note) or the `gm_spawn` that `map check` asks of every map.
@@ -442,6 +447,18 @@ impl Tex {
                 }
             }
         }
+        // A tile is one word, or one word and how many times as large it is drawn (`x2`).
+        for tile in [&all, &top, &sides, &bottom]
+            .into_iter()
+            .flatten()
+            .chain(course.as_ref().map(|c| &c.0))
+        {
+            if let Some((_, n)) = tile.split_once(' ')
+                && !matches!(n, "x2" | "x3" | "x4")
+            {
+                bail!("`{tile}`: a tile is a name, or a name and x2, x3 or x4");
+            }
+        }
         let or = |slot: Option<String>, part: &str| {
             slot.or_else(|| all.clone())
                 .ok_or_else(|| anyhow!("`{s}` names no tile for its {part}"))
@@ -622,7 +639,7 @@ fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
         "smithy" => Some(("wood_dark", "the shed's timber")),
         "porter_lodge" => Some(("plaster_warm", "the lodge's plaster")),
         "masters_shelter" => Some(("wood_dark", "the shelter's boards")),
-        "infirmary" => Some(("plaster_warm", "the ward's plaster")),
+        "infirmary" => Some(("plaster_warm x2", "the ward's plaster")),
         "monastery_barn" => Some(("wood_dark", "the barn's boards")),
         _ => None,
     }
@@ -1089,7 +1106,30 @@ pub fn generate(table: &Table) -> Result<String> {
     if !t.things.iter().any(|e| e.what == "gm_spawn") {
         bail!("the piece has no gm_spawn, which `map check` asks of every map");
     }
-    Ok(m.finish())
+    Ok(drawn_larger(&m.finish()))
+}
+
+/// The faces of a tile written `NAME xN` (`Tex::parse`) with the texture scale N: every
+/// brush writer sets a face's tile as `NAME 0 0 0 1 1`.
+fn drawn_larger(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let (body, end) = match line.strip_suffix('\n') {
+            Some(body) => (body, "\n"),
+            None => (line, ""),
+        };
+        if let Some(head) = body.strip_suffix(" 0 0 0 1 1")
+            && let Some((tile, n)) = head.rsplit_once(' ')
+            && let Some(n) = n
+                .strip_prefix('x')
+                .filter(|n| matches!(*n, "2" | "3" | "4"))
+        {
+            out.push_str(&format!("{tile} 0 0 0 {n} {n}{end}"));
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
 }
 
 /// The piece's name and its map's text, from the table at `path` (`gm-tools map gen-piece`).
@@ -1161,6 +1201,17 @@ mod tests {
         assert!(Tex::parse("paving (top)").is_err(), "no tile for the sides");
         assert!(Tex::parse("a; b").is_err(), "two tiles for every face");
         assert!(Tex::parse("a (front)").is_err());
+        // A tile drawn twice as large (2027-01-02): its faces' texture scale 2.
+        let t = Tex::parse("plaster_warm x2; stone_wall (lowest 24)").unwrap();
+        assert_eq!(t.sides.as_str(), "plaster_warm x2");
+        assert!(Tex::parse("plaster_warm x5").is_err(), "2 to 4 times");
+        assert!(Tex::parse("plaster warm").is_err(), "a tile is one word");
+        assert_eq!(
+            drawn_larger(
+                "( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) plaster_warm x2 0 0 0 1 1\n( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) paving 0 0 0 1 1\n"
+            ),
+            "( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) plaster_warm 0 0 0 2 2\n( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) paving 0 0 0 1 1\n"
+        );
         assert_eq!(
             Shape::parse("prism-xz", "x,z 8,144 8,160 248,112 248,96 y 24..360").unwrap(),
             Shape::Prism {
@@ -1629,15 +1680,21 @@ mod tests {
                 "{model}"
             );
         }
+        // Its plaster, roofs and grass drawn twice as large, and so their light (2027-01-02,
+        // the phone's world budget): a quarter of the luxels on them; the stone and the
+        // flagstones as they were.
         for want in [
             " stone_wall 0 0 0 1 1",
             " paving 0 0 0 1 1",
-            " roof_slate 0 0 0 1 1",
-            " roof_tile 0 0 0 1 1",
+            " plaster_warm 0 0 0 2 2",
+            " roof_slate 0 0 0 2 2",
+            " roof_tile 0 0 0 2 2",
+            " meadow 0 0 0 2 2",
         ] {
             assert!(text.contains(want), "{want}");
         }
-        assert!(text.contains("underside and its ends `plaster_warm`, the ward's plaster"));
+        assert!(text.contains("underside and its ends `plaster_warm x2`, the ward's plaster"));
+        assert!(!text.contains(" x2 0 0 0 1 1"));
         // Its tiles kept few (the WebGL build holds a layer of the piece's own array for each):
         // no `soot_stone`, `coals`, `cloth_cream` or `stone_trim`.
         for gone in [
@@ -1681,9 +1738,14 @@ mod tests {
                 "{model}"
             );
         }
+        // The roof's thatch, the beaten earth and the grass drawn twice as large, and so
+        // their light (2027-01-02, the phone's world budget); the hay, the boards and the stone
+        // as they were.
         for want in [
             " thatch 0 0 0 1 1",
-            " dirt 0 0 0 1 1",
+            " thatch 0 0 0 2 2",
+            " dirt 0 0 0 2 2",
+            " meadow 0 0 0 2 2",
             " stone_rough 0 0 0 1 1",
             " wood_dark 0 0 0 1 1",
         ] {

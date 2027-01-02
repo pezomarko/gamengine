@@ -1,10 +1,10 @@
 # W10: monastery_barn: a piece of the valley's land (W10 5.9's barn as a room, 2027-01-02, TB-300). Origin at land (92032, 110336, 9112) u, z 0 = the floor at 284.75 m; x east, y north, never turned. Bounds x 0..512, y 0..1408, z -128..512 (local u); sealed with sky 64 u outside them.
 name,kind,geometry,tex,note
-"floor","box","x 0..512 y 0..1408 z -64..0","meadow (top); skip (sides, bottom)","the ground round the barn inside the bounds (3 m west, 4 m at the gables, 1 m before the doors): the land is holed under the bounds"
-"the barn's floor, south","box","x 120..456 y 152..560 z 0..2","dirt (top); skip (sides, bottom)","beaten earth inside the walls, round the threshing floor"
-"the barn's floor, north","box","x 120..456 y 848..1256 z 0..2","dirt (top); skip (sides, bottom)",""
-"the barn's floor, west of the threshing floor","box","x 120..250 y 560..848 z 0..2","dirt (top); skip (sides, bottom)",""
-"the barn's floor, east of the threshing floor","box","x 440..456 y 560..848 z 0..2","dirt (top); skip (sides, bottom)",""
+"floor","box","x 0..512 y 0..1408 z -64..0","meadow x2 (top); skip (sides, bottom)","the ground round the barn inside the bounds (3 m west, 4 m at the gables, 1 m before the doors): the land is holed under the bounds"
+"the barn's floor, south","box","x 120..456 y 152..560 z 0..2","dirt x2 (top); skip (sides, bottom)","beaten earth inside the walls, round the threshing floor"
+"the barn's floor, north","box","x 120..456 y 848..1256 z 0..2","dirt x2 (top); skip (sides, bottom)",""
+"the barn's floor, west of the threshing floor","box","x 120..250 y 560..848 z 0..2","dirt x2 (top); skip (sides, bottom)",""
+"the barn's floor, east of the threshing floor","box","x 440..456 y 560..848 z 0..2","dirt x2 (top); skip (sides, bottom)",""
 "the threshing floor","box","x 250..440 y 560..848 z 0..2","wood_dark (top); skip (sides, bottom)","boards between the two great doors, where the grain is beaten out, level with the earth round them"
 "great door's sill 1","box","x 456..484 y 352..480 z 0..2","wood_dark (top, sides); skip (bottom)","a board sill, 4 u out"
 "great door's sill 2","box","x 456..484 y 928..1056 z 0..2","wood_dark (top, sides); skip (bottom)",""
@@ -61,7 +61,7 @@ name,kind,geometry,tex,note
 "the haymow","box","x 120..456 y 1168..1256 z 2..144","thatch","hay stacked against the north gable to 4.5 m"
 "the haymow's foot","box","x 120..456 y 1112..1168 z 2..72","thatch","its lower step, 2.25 m: no step, a wall of hay"
 "hay on the floor","box","x 136..440 y 1064..1112 z 2..4","thatch (top); skip (sides, bottom)","fallen from the mow: 2 u, flush"
-"roof","prism-xz","x,z 80,224 496,224 288,360 y 112..1296","thatch","a gable along the barn, ridge 11.25 m, its flat underside the ceiling at 7 m; 16 u over the walls each way"
+"roof","prism-xz","x,z 80,224 496,224 288,360 y 112..1296","thatch x2","a gable along the barn, ridge 11.25 m, its flat underside the ceiling at 7 m; 16 u over the walls each way"
 "roof clip","box","x 76..500 y 108..1300 z 220..512","clip","from the eaves to the piece's top, stopping bodies and nothing else: no body stands on the monastery's roofs (TB-242)"
 entity,at,angle,note
 "cart","210 704 2","90","by the west wall between the doors, its shafts to the north: 48 u off the posts, 60 off the wall"

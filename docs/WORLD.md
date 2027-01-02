@@ -4834,6 +4834,25 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     names nine tiles where it named ten (`clip`, `dirt`, `meadow`, `skip`, `sky_day`,
     `stone_rough`, `thatch`, `trigger`, `wood_dark`), a layer fewer of its texture array for
     the WebGL build. `monastery_barn.bsp` 124,336 bytes, the `.lit` as it was.
+- **The infirmary's and the barn's light coarser (2027-01-02, the phone's world budget).** With
+  the masters' shelter, the infirmary and the barn on one tree, `[art] phone world` counted
+  6,339,423 bytes against its 6,291,456: the three rooms' `.bsp` and `.lit` are 545,496 bytes,
+  and most of a room's bytes are its baked light (4 a luxel: 1 in the `.bsp`, 3 in the
+  `.lit`; the infirmary's plaster alone held 16,557 of its 33,945 luxels, the barn's boards
+  15,352 of its 25,391). The maps carry no lightmap scale of their own (no BSPX lump: the
+  crouched hull's merge refuses one), and a luxel is 16 texels, so a face's light is coarser
+  only where its tile is drawn larger. A piece's table may write a tile `NAME x2` (x3, x4):
+  its faces' texture scale, the tile drawn that many times as large and its light that many
+  times as coarse (`piece.rs`). The infirmary's plaster (walls, the roof's underside and
+  gables), its roofs' slate and tile trim and its grass, and the barn's roof thatch, beaten
+  earth and grass are drawn twice as large; the boards, the hay, the stone, the flagstones
+  and everything near the eye in small pieces stay as they were. The infirmary 20,479 luxels
+  (`.bsp` 143,712, `.lit` 64,796 bytes), the barn 21,089 (117,656 and 65,420): 85,568 bytes
+  fewer, the phone's world about 37,600 bytes under its line. Frames from the same eyes before
+  and after (kept outside the repository): the hearths' and lamps' pools and the windows'
+  light read as before; the earth's and the plaster's grain is coarser. Rejected: the barn's
+  boards twice as wide (33 KB more, but boards a hand wide read as planks from a shed); a
+  lightmap scale in a BSPX lump (the engine reads none).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
