@@ -4580,9 +4580,24 @@ pub fn pack(rate: TickRate) -> ContentPack {
         brother("carpenter", "Carpenter"),
         person("pilgrim", "Pilgrim", ArchetypeFrame::Caster, staff),
         person("pilgrim_widow", "Pilgrim", ArchetypeFrame::Caster, staff),
-        person("pilgrim_veteran", "Pilgrim", ArchetypeFrame::Colossus, greatsword),
-        person("recruit_spear", "Recruit", ArchetypeFrame::Colossus, greatsword),
-        person("recruit_sword", "Recruit", ArchetypeFrame::Infiltrator, dagger),
+        person(
+            "pilgrim_veteran",
+            "Pilgrim",
+            ArchetypeFrame::Colossus,
+            greatsword,
+        ),
+        person(
+            "recruit_spear",
+            "Recruit",
+            ArchetypeFrame::Colossus,
+            greatsword,
+        ),
+        person(
+            "recruit_sword",
+            "Recruit",
+            ArchetypeFrame::Infiltrator,
+            dagger,
+        ),
         person("recruit_bow", "Recruit", ArchetypeFrame::Striker, hammer),
     ];
     pack.creatures.extend(people);
