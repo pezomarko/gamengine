@@ -903,9 +903,18 @@ the shrine's rule of reach (a press a few steps early waits for them, `press.rs`
 of reach it is dropped without a word. Rejected: a new kind of point (`gm_take`), which the
 land's vocabulary, its check and its picture would all have to learn for what a keyed goal
 already is; the place's key on the wire, where a goal's number is what `Use` already sends for a
-fixture. As built so far: the kind in the pack, the reader, the checker (the key's shape), the
-place and its `E` in the zone, the zone's answer at the giver, and the client's reading of where
-it stands. The prompt, the lines, the pointer and the land's point are the card's next parts.
+fixture. **What a player sees** (the client, `quests::to_take`): the place has no model (the
+quarry is full of stone; a mark in the land is the land's to dress), so the words carry it. Within
+the stall's reach of the goal, while a quest heard on this client is open and its thing not taken,
+the prompt names the place (`quest.<key>.at`) and the deed (`quest.<key>.take`), and `E` sends
+`Take`; a quest not heard here gives no prompt and no `E` (the stone is not found before it is
+asked for). The zone's pass of the part brings the row's `taken` line as a toast (`quests::lit`,
+where a carried thing's taking, said by its giver, has none). Under the objective, while the thing
+is to be taken in this map, a second line names the place and its distance in the tracker's own
+sentence (`{place} · {dist}`): the journey's pointer in words, for a spot in a quarry (rejected:
+a mark drawn over the place in the world, as the stage's waypoint is, which would be new drawing
+code in the browser build for one quest). Taken, the block says `back` and the giver's mark
+stands. The land's point is the card's last part.
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that

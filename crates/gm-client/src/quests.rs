@@ -8,7 +8,7 @@
 //! this device.
 
 use gm_core::build::{ContentPack, Sheet};
-use gm_core::trial::{Cell, Deed, QuestDef};
+use gm_core::trial::{Cell, Deed, QuestDef, TAKEN};
 use gm_words::{W, fill, find, say, w};
 
 /// Where a question stands for a character.
@@ -46,7 +46,7 @@ pub(crate) fn stands<'a>(
             };
         }
         Deed::Carry { .. } | Deed::Take { .. } => {
-            return match q.part_done(gm_core::trial::TAKEN, passed) {
+            return match q.part_done(TAKEN, passed) {
                 true => Stands::Return,
                 false => Stands::Open(0),
             };
@@ -294,18 +294,34 @@ pub(crate) fn waits(
 
 /// The lines at the answers a journey brings (START.md 5, "At an answer"): one a question
 /// newly on the books, by its key, with the letter it lights, or its own line at the answer
-/// where it lights none (`done`, TB-307).
+/// where it lights none (`done`, TB-307); and one a thing newly taken whose row has a line for
+/// it (`taken`: a thing taken at a place, TB-309, where nobody speaks).
 pub(crate) fn lit(pack: &ContentPack, before: &[String], now: &[String]) -> Vec<(String, String)> {
     let new = now.iter().filter(|k| !before.contains(k));
-    new.filter(|k| pack.quests.iter().any(|q| q.key == **k))
-        .filter_map(|k| {
-            let said = match find("quest", k, "letter") {
-                Some(name) => say(W::QuestionsLit, &[("name", name.into())]),
-                None => find("quest", k, "done")?.to_string(),
-            };
-            Some((k.clone(), said))
-        })
-        .collect()
+    new.filter_map(|k| {
+        let q = (pack.quests.iter()).find(|q| q.key == *k || q.part_key(TAKEN) == *k)?;
+        let said = match find("quest", &q.key, "letter") {
+            _ if q.key != *k => find("quest", &q.key, "taken")?.to_string(),
+            Some(name) => say(W::QuestionsLit, &[("name", name.into())]),
+            None => find("quest", k, "done")?.to_string(),
+        };
+        Some((k.clone(), said))
+    })
+    .collect()
+}
+
+/// Where the thing of the quest `q` is to be taken (TB-309): its place's key (the map's
+/// `gm_goal` of it) while the quest is open and the thing not taken.
+pub(crate) fn to_take<'a>(
+    pack: &ContentPack,
+    sheet: &Sheet,
+    passed: &[String],
+    q: &'a QuestDef,
+) -> Option<&'a str> {
+    match &q.deed {
+        Deed::Take { place } if stands(pack, sheet, passed, q) == Stands::Open(0) => Some(place),
+        _ => None,
+    }
 }
 
 /// The quest a journey advanced (TB-308): one a part of which is newly among `now` (a key
@@ -673,5 +689,55 @@ mod tests {
         assert_eq!(advanced(&pack, &open, &taken).as_deref(), Some("bring"));
         assert_eq!(advanced(&pack, &taken, &done), None);
         assert_eq!(advanced(&pack, &taken, &taken), None);
+    }
+
+    /// TB-309: a thing taken at a place. While it is open and not taken its place is where to
+    /// take it (the prompt, `E` and the pointer ask `to_take`); taken, it goes back to its
+    /// giver, whose mark stands; a thing whose row has no `taken` line (the gardener's basket,
+    /// said by him) brings no line of its own when it is taken, and the answer its own.
+    #[test]
+    fn a_thing_taken_at_a_place_is_to_take_there_then_goes_back_to_its_giver() {
+        let mut pack = pack();
+        let stone = QuestDef {
+            key: "stone".into(),
+            giver: "krsevan".into(),
+            deed: Deed::Take {
+                place: "stones".into(),
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        pack.trials.extend(stone.acts());
+        pack.quests.push(stone);
+        let q = pack.quests.last().expect("the quest").clone();
+        let soldier = soldier(&pack, NEW);
+        let early = passed(&["arrival"]);
+        let open = passed(&["arrival", "yard"]);
+        let taken = passed(&["arrival", "yard", "stone_taken"]);
+        let done = passed(&["arrival", "yard", "stone_taken", "stone"]);
+        assert_eq!(
+            to_take(&pack, &soldier, &early, &q),
+            None,
+            "before the Yard"
+        );
+        assert_eq!(to_take(&pack, &soldier, &open, &q), Some("stones"));
+        assert_eq!(to_take(&pack, &soldier, &taken, &q), None);
+        assert_eq!(to_take(&pack, &soldier, &done, &q), None);
+        assert_eq!(stands(&pack, &soldier, &taken, &q), Stands::Return);
+        let waits_at = |keys: &[String]| waits(&pack, &soldier, keys, "krsevan", |_| true);
+        assert!(!waits_at(&open) && waits_at(&taken) && !waits_at(&done));
+        assert!(todo(&pack, &soldier, &taken, "stone", None).is_some());
+        let herbs = |keys: &[&str]| passed(&[&["arrival", "yard"], keys].concat());
+        let basket = herbs(&["herbs_taken"]);
+        assert_eq!(lit(&pack, &herbs(&[]), &basket), Vec::new());
+        let done_line = find("quest", "herbs", "done")
+            .expect("its line")
+            .to_string();
+        let answered = herbs(&["herbs_taken", "herbs"]);
+        assert_eq!(
+            lit(&pack, &basket, &answered),
+            [("herbs".into(), done_line)]
+        );
     }
 }

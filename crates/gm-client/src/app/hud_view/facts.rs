@@ -707,8 +707,24 @@ impl HudFacts {
                 t.question = o.hud.journey.as_ref().and_then(|j| {
                     let last = crate::quests::last_heard(seen.taught.of(seen.who));
                     let key = o.hud.asked.as_deref().or(last)?;
-                    let todo = crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching);
-                    Some((crate::quests::asker(pack, key), todo?))
+                    let mut todo =
+                        crate::quests::todo(pack, &c.sheet, &j.passed, key, seen.teaching)?;
+                    // A thing to take at a place of this map: the place and how far, under it
+                    // (TB-309: a spot in a quarry full of stone has no mark of its own).
+                    let q = pack.quests.iter().find(|q| q.key == key)?;
+                    let place = crate::quests::to_take(pack, &c.sheet, &j.passed, q);
+                    let goal = seen
+                        .marks
+                        .goals
+                        .iter()
+                        .find(|g| Some(g.key.as_str()) == place);
+                    if let Some(g) = goal {
+                        let dist = num::metres((g.origin - c.mover.mv.origin).length());
+                        let at = find("quest", key, "at").unwrap_or_default();
+                        let said = [("place", at.into()), ("dist", dist.as_str().into())];
+                        todo = todo + "\n" + &say(W::UiHudGoal, &said);
+                    }
+                    Some((crate::quests::asker(pack, key), todo))
                 });
                 t.notes.extend(o.hud.closes.map(doors::closes_in));
                 // A land's gate shut to the character, within reach (`keep_gates`).
