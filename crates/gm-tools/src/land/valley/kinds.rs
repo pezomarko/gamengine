@@ -7,14 +7,15 @@
 //! clearing, in place of the five woods), the cottages' plots, the open land. The training
 //! ground's packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and
 //! train, thin turf inside the Yard's walls where nobody goes. Since 2026-12-31 (TB-200) it
-//! stands in the monastery's wall alone: the heart's old Yard and rings are open land.
+//! stands in the monastery's wall alone: the heart's old Yard and rings are open land. Since
+//! 2027-01-02 (TB-338) the ways across the outer court are drawn in it (`[court_ways]`).
 
 use std::collections::BTreeMap;
 
 use anyhow::{Result, anyhow, bail};
 use gm_land::noise::{ONE, ValueNoise};
 
-use super::super::geom::{P, dist, in_poly};
+use super::super::geom::{Indexed, P, SegIndex, dist, in_poly};
 use super::super::ground::Ground;
 use super::super::heights::Heights;
 use super::super::inputs::{Inputs, points};
@@ -63,6 +64,112 @@ pub struct ValleyKinds {
     water: Vec<f32>,
     /// The heart's earth worn by use (`[yard]`), when the valley has the table.
     worn: Option<Worn>,
+    /// The ways across the monastery's outer court (`[court_ways]`, TB-338), when the valley
+    /// has the table.
+    court: Option<CourtWays>,
+}
+
+/// The ways across the monastery's outer court drawn under the feet (TB-338, the valley's
+/// `[court_ways]`; docs/WORLD.md 16): the precinct's ways' centre lines, found within
+/// `mid_within_m` of a cell's middle; the court's well and the spur from the church road to it,
+/// and the track along the posts from the church to the cloister, packed earth. Kinds only: nothing a body walks on moves.
+struct CourtWays {
+    lines: SegIndex,
+    worn: u8,
+    well: P,
+    well_r: f64,
+    spur: (P, P),
+    spur_half: f64,
+    /// The gate's passage: a line and its half width.
+    passage: (P, P),
+    passage_half: f64,
+    /// The worn track to the cloister: its line and its half width.
+    track: Vec<P>,
+    track_half: f64,
+}
+
+impl CourtWays {
+    fn new(v: &Valley, index: &BTreeMap<String, u8>, vg: &ValleyGround) -> Result<Self> {
+        let kind = |k: &str| -> Result<u8> {
+            let key = v.str(&["court_ways", k])?;
+            index
+                .get(key)
+                .copied()
+                .ok_or_else(|| anyhow!("[court_ways] {k}: the palette has no {key}"))
+        };
+        let mid = v.f64(&["court_ways", "mid_within_m"])?;
+        let lines = SegIndex::new(
+            vg.ways
+                .iter()
+                .filter(|w| w.id.starts_with("precinct_"))
+                .map(|w| Indexed::new(w.pts.clone(), mid))
+                .collect(),
+        );
+        let at = v.f64s(&["things", "monastery", "court_well", "at_m"])?;
+        let well = [at[0], at[1]];
+        let well_r = v.f64(&["things", "monastery", "court_well", "radius_m"])?
+            + v.f64(&["court_ways", "well_round_m"])?;
+        let id = v.str(&["court_ways", "spur_way"])?;
+        let way = vg
+            .ways
+            .iter()
+            .find(|w| w.id == id)
+            .ok_or_else(|| anyhow!("[court_ways] spur_way: no way {id}"))?;
+        let gate = v.f64s(&["court_ways", "passage_m"])?;
+        if gate.len() != 4 {
+            bail!("[court_ways] passage_m: two points, four numbers");
+        }
+        let mut near = (f64::INFINITY, well);
+        for k in 0..way.pts.len().saturating_sub(1) {
+            let (a, b) = (way.pts[k], way.pts[k + 1]);
+            let (ux, uy) = (b[0] - a[0], b[1] - a[1]);
+            let l2 = ux * ux + uy * uy;
+            let t = if l2 > 0.0 {
+                (((well[0] - a[0]) * ux + (well[1] - a[1]) * uy) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let q = [a[0] + t * ux, a[1] + t * uy];
+            if dist(q, well) < near.0 {
+                near = (dist(q, well), q);
+            }
+        }
+        Ok(CourtWays {
+            lines,
+            worn: kind("worn")?,
+            well,
+            well_r,
+            spur: (well, near.1),
+            spur_half: v.f64(&["court_ways", "spur_half_m"])?,
+            passage: ([gate[0], gate[1]], [gate[2], gate[3]]),
+            passage_half: v.f64(&["court_ways", "passage_half_m"])?,
+            track: v.pts(&["court_ways", "track_m"])?,
+            track_half: v.f64(&["court_ways", "track_half_m"])?,
+        })
+    }
+
+    /// Whether a cell's middle lies within reach of a precinct way's centre line.
+    fn on_line(&self, p: P) -> bool {
+        !self.lines.query(p[0], p[1]).is_empty()
+    }
+
+    /// Whether a cell's middle is on the worn track to the cloister.
+    fn on_track(&self, p: P) -> bool {
+        self.track
+            .windows(2)
+            .any(|w| seg_dist(w[0], w[1], p).0.abs() <= self.track_half)
+    }
+
+    /// Whether a cell's middle is on the gate's passage.
+    fn in_passage(&self, p: P) -> bool {
+        seg_dist(self.passage.0, self.passage.1, p).0.abs() <= self.passage_half
+    }
+
+    /// Whether a cell's middle is on the court's well's worn earth.
+    fn at_well(&self, p: P) -> bool {
+        dist(p, self.well) <= self.well_r
+            || seg_dist(self.spur.0, self.spur.1, p).0.abs() <= self.spur_half
+    }
 }
 
 /// The heart's packed earth worn by use (G14, the valley's `[yard]`; docs/WORLD.md 16): which
@@ -451,6 +558,11 @@ impl ValleyKinds {
         } else {
             None
         };
+        let court = if v.params.contains_key("court_ways") {
+            Some(CourtWays::new(v, &index, vg)?)
+        } else {
+            None
+        };
         Ok(ValleyKinds {
             index,
             training: [level_rect("training_yard")?, level_rect("training_rings")?],
@@ -469,6 +581,7 @@ impl ValleyKinds {
             step: v.f64(&["terraces", "step_m"])?,
             water,
             worn,
+            court,
         })
     }
 
@@ -504,6 +617,19 @@ impl ValleyKinds {
             } else {
                 self.key("bo_verge")
             };
+        }
+        // A precinct way's cell whose node stands off its formation (at its bends), on open
+        // ground (`[court_ways]`, TB-338).
+        if t != tag::MONASTERY && self.court.as_ref().is_some_and(|c| c.on_line([x, y])) {
+            return self.key("bo_gravel");
+        }
+        // The worn track to the cloister, on open ground and the pads' banks.
+        if let Some(c) = self
+            .court
+            .as_ref()
+            .filter(|c| t != tag::MONASTERY && c.on_track([x, y]))
+        {
+            return c.worn;
         }
         let wl = self.water[n];
         if !wl.is_nan() && f64::from(wl) > z {
@@ -561,6 +687,27 @@ impl ValleyKinds {
             }
             if inb(self.church) || inb(self.cloister) {
                 return self.key("bo_paving");
+            }
+            // The ways across the outer court and its forecourt, as each is drawn elsewhere,
+            // and the court's well's packed earth (`[court_ways]`, TB-338).
+            if let Some(c) = &self.court {
+                if !vg.road_at[n].is_nan() {
+                    let k = usize::from(vg.road_of[n]) - 1;
+                    if self.precinct.contains(&k) {
+                        return self.key("bo_gravel");
+                    }
+                    return if f64::from(vg.road_at[n]) <= vg.ways[k].half {
+                        self.key("bo_road")
+                    } else {
+                        self.key("bo_verge")
+                    };
+                }
+                if c.on_line([x, y]) || c.in_passage([x, y]) {
+                    return self.key("bo_gravel");
+                }
+                if c.at_well([x, y]) || c.on_track([x, y]) {
+                    return c.worn;
+                }
             }
             return self.key("bo_rough");
         }
