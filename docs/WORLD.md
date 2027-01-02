@@ -4497,7 +4497,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     8 m east, all off its rest place's spawns (within 5.5 m of it) and 7 m or more off the church
     road, which bends 6 m north-west of the well and runs past its west side to the gate; a bench
     under the court's lime.
-  - The porter's lodge: a bench against its front west of its door, a barrel east of it, firewood
+  - The porter's lodge: a bench against its front west of its door, a barrel at its corner, firewood
     on its west gable. The guest hall: firewood on its west gable north of its door, barrels, a
     sack and a crate south of it; sacks and a cart by its north door. The infirmary: firewood in
     the two bays between the buttresses south of its east door, a bench in the bay north of it
@@ -4508,6 +4508,12 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     rule: the benches, barrels, crates, carts and woodpiles are low wide tops; no cap is needed).
   - Rejected: the wash trough and a bench on the well's west side (on the church road's
     formation); a haystack at the barn (the Yard has three; the barn's things stand at its doors).
+  - Held against the people on `main` (the same day, after 1a5e4053 brought them: TB-291,
+    TB-292): nothing of the card within 6.5 m before a person or within his body. The lodge's
+    barrel stood 5.5 m before the porter (east of its door; now at the lodge's north-west
+    corner), the carpenter's bench 3.4 m at his left hand and the cart 6.4 m at his right (the
+    bench now behind his left hand, the cart 0.8 m east): the nearest thing before the mason is
+    6.9 m off, before the carpenter none, the widow's and the recruits' 8.5 m and more.
 - **Built 2027-01-02 (board card TB-290): the church road and the way to the cloister marked.**
   `dressing.csv` (21 rows) and `boxes.csv` (20 caps):
   - **The church road**: a `lantern_post` every 30 to 35 m on its south-east side from the

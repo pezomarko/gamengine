@@ -1279,8 +1279,8 @@ the church's works,cut stone,cut_blocks,102758,114442,9408,90,1,ground,,,a secon
 the church's works,cut stone,cut_blocks,102758,114259,9408,75,1,ground,,,at the crane's foot (TB-290)
 the church's works,timber,timber_stack,102320,114144,9408,0,1,ground,,,"squared timber for the roof, behind the carpenter along the pad's west edge (TB-290)"
 the church's works,timber,timber_stack,102387,114141,9408,3,1,ground,,,the second stack beside it (TB-290)
-the church's works,the carpenter's bench,workbench,102301,114400,9408,0,1,ground,,,"at the carpenter's left hand on the pad's west edge, off his front (TB-290)"
-the church's works,the cart,cart,102566,114118,9408,0,1,ground,,,"the cart that brought the timber, its shafts to the east (TB-290)"
+the church's works,the carpenter's bench,workbench,102296,114349,9408,0,1,ground,,,"behind the carpenter's left hand on the pad's west edge, off his front (TB-290)"
+the church's works,the cart,cart,102592,114118,9408,0,1,ground,,,"the cart that brought the timber, its shafts to the east (TB-290)"
 the church's works,lime,sack,102758,114669,9408,25,1,ground,,,lime for the mortar at the scaffold's south end (TB-290)
 the church's works,lime,sack,102768,114640,9408,100,1,ground,,,(TB-290)
 the church's works,a bucket,bucket,102813,114723,9408,0,1,ground,,,by the mortar tub (TB-290)
@@ -1290,7 +1290,7 @@ the monastery's court,the wash trough,trough,94662,108512,8960,0,1,ground,,,"the
 the monastery's court,a bucket,bucket,94678,108451,8960,0,1,ground,,,by the wash trough (TB-290)
 the monastery's court,a bench under the lime,bench,94416,107152,8960,328,1,ground,,,"under the court's lime, south-east of its trunk (TB-290)"
 the porter's lodge,a bench by the door,bench,92704,106774,8960,90,1,ground,,,against the lodge's north wall west of its door (TB-290)
-the porter's lodge,a barrel,barrel,92854,106781,8960,0,1,ground,,,east of the lodge's door (TB-290)
+the porter's lodge,a barrel,barrel,92627,106790,8960,0,1,ground,,,"at the lodge's north-west corner, off the porter's front (TB-290)"
 the porter's lodge,firewood,woodpile,92594,106678,8962,180,1,ground,,,"against the lodge's west gable, its log ends to the west (TB-290)"
 the guest hall,firewood,woodpile,95186,107402,8960,180,1,ground,,,"against the west gable north of its door, the log ends to the court (TB-290)"
 the guest hall,a barrel,barrel,95181,107178,8960,0,1,ground,,,south of the west door (TB-290)
