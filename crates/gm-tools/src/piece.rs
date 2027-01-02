@@ -1228,7 +1228,10 @@ mod tests {
         // The chapter house (the same day): its walls with a door and two openings on the walk
         // and two windows east, the door's frame, the prior's seat and cloth, a clip; its
         // benches and lamps.
-        assert_eq!((t.brushes.len(), t.things.len()), (164, 249));
+        // The writing room and the library (the same day): the north range's walls with a door
+        // from the walk and seven windows, the library's wall and door, the door's frame, two
+        // clips; their desks, lecterns, presses, books and lamps.
+        assert_eq!((t.brushes.len(), t.things.len()), (189, 315));
         let lit = t.things.iter().filter(|e| e.when.is_some()).count();
         assert_eq!(lit, 12, "six letters, plain and lit, each by its question");
         let t = table("church");
@@ -1382,16 +1385,22 @@ mod tests {
         // The kitchen's fire and 23 wall lamps (the kitchen's, the passage's, two at the
         // south door, ten in the refectory, three in the cellar, two in the storeroom, four in
         // the chapter house), each a flame and its light.
-        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 24);
-        assert_eq!(text.matches("\"classname\" \"light\"").count(), 24);
-        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 23);
+        // With the writing room's six and the library's three (the same day), 32.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 33);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 33);
+        assert_eq!(text.matches("\"model\" \"lantern\"").count(), 32);
         // The refectory's two rows along the walls and its high table, the kitchen's, the
-        // cellar's two and the storeroom's one: 27 tables; the refectory's 23 benches and
-        // the chapter house's ten round its walls.
-        assert_eq!(text.matches("\"model\" \"table\"").count(), 27);
+        // cellar's two and the storeroom's one, the writing room's and the library's: 29
+        // tables; the refectory's 23 benches and the chapter house's ten round its walls.
+        assert_eq!(text.matches("\"model\" \"table\"").count(), 29);
         assert_eq!(text.matches("\"model\" \"bench\"").count(), 33);
         // The cellar's casks in three stacks of nine, the storeroom's six, the kitchen's two.
         assert_eq!(text.matches("\"model\" \"barrel\"").count(), 35);
+        // The writing room's four desks under its windows, a lectern in it and one in the
+        // library, seven presses in the writing room and twenty in the library.
+        assert_eq!(text.matches("\"model\" \"writing_desk\"").count(), 4);
+        assert_eq!(text.matches("\"model\" \"lectern\"").count(), 2);
+        assert_eq!(text.matches("\"model\" \"bookcase\"").count(), 27);
         for want in [
             "\"classname\" \"gm_flame\"\n\"origin\" \"-904 -800 40\"\n\"size\" \"1.4\"",
             "\"model\" \"campfire_logs\"",
@@ -1632,6 +1641,33 @@ mod tests {
             [300.0, 64.0],
         ];
         println!("{}", walk("cloister", &chapter, 2.0));
+        // The writing room and the library (the same day): from the garth across the north walk
+        // past brother Krševan's post, in at the door, round the lectern and the table, through
+        // the library's door, down it between its presses and back, and out onto the garth.
+        let writing = [
+            [40.0, 300.0],
+            [40.0, 600.0],
+            [64.0, 700.0],
+            [140.0, 780.0],
+            [140.0, 845.0],
+            [-240.0, 845.0],
+            [-240.0, 760.0],
+            [-100.0, 720.0],
+            [380.0, 720.0],
+            [380.0, 800.0],
+            [500.0, 800.0],
+            [500.0, 740.0],
+            [860.0, 740.0],
+            [860.0, 860.0],
+            [500.0, 860.0],
+            [500.0, 800.0],
+            [380.0, 800.0],
+            [140.0, 720.0],
+            [64.0, 700.0],
+            [40.0, 600.0],
+            [40.0, 300.0],
+        ];
+        println!("{}", walk("cloister", &writing, 2.0));
         // The church: in at the west door, up the nave and through the crossing and the
         // choir, up the dais's three steps to the altar's foot (the Rite's goal is at x
         // 2,464), back to the crossing, out at the north door; in at it again and out at the

@@ -178,8 +178,9 @@ pub const FIRST: Counts = Counts {
     // 4 m cells; 34 fewer since the stream's beds were widened to a cell, TB-88).
     waters: 137,
     // 43 since the cloister's kitchen and refectory are rooms (2027-01-02, TB-297), 45
-    // since its cellar and storeroom are, 46 since its chapter house is.
-    areas: 46,
+    // since its cellar and storeroom are, 46 since its chapter house is, 48 since its writing
+    // room and library are.
+    areas: 48,
     // 91 since S7's arm to the Training Yard (2026-12-31, TB-199).
     // 95 since TB-262 (2026-12-31): the Dungeon on S6, S7 and S14, the Monastery on S14. 96
     // since its follow-up (2027-01-01): the Dungeon on S4. 97 since S7's arm to the
@@ -237,7 +238,7 @@ pub const LAKE: Counts = Counts {
     // the six pans (W8 1.5: the whole country's water, whichever zones a build opens).
     waters: 283,
     // Lake Country's four and the three gates'.
-    areas: 53,
+    areas: 55,
     signs: 109,
     // The first build's 20, the valley's goal beyond the Narrows (now in a zone of the land)
     // Lake Country's two and the three gates'.
@@ -274,7 +275,7 @@ pub const COUNTRY: Counts = Counts {
     waters: 283,
     // The Broken Bridge's, the Sea Bridge's and the Old Causeway's areas and the last two's
     // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
-    areas: 67,
+    areas: 69,
     signs: 139,
     goals: 36,
     spawns: 280,
