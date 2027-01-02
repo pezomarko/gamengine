@@ -1596,6 +1596,7 @@ a = "prior Dobrovit"
 line = "The prior of the house. He built its church."
 prompt = "Talk to prior Dobrovit"
 hello = "Welcome to the monastery. Newcomers begin at those dummies."
+done = "You know the house now. Go in peace."
 
 # The house's eight brethren (TB-291, 2027-01-01; docs/story/content/PEOPLE.md 6), each at his
 # office's place: Krševan and Stjepan are the story's, with lines of their own from it; the others
@@ -3066,6 +3067,17 @@ letter = "Dobro"
 ask = "The Rite woke {ability} in your weapon. Do you know what woke? Use it."
 do = "Use {ability}, your signature. A miss is no answer."
 letter = "Jest"
+
+# Prior Dobrovit's count (TB-307, 2027-01-01; working text): the story's own sentence, then what
+# he asks. A quest of another giver has a name of its own, the line at its answer (`done`), the
+# line that sends the player back (`back`) and the giver's thanks.
+[quest.count_brethren]
+name = "Count My Brethren"
+ask = "I had nine brethren. I have eight. Greet each where he works, then come back to me."
+do = "Brethren greeted: {done} of {max}."
+back = "Return to prior Dobrovit."
+thanks = "Eight. Then the house still stands. Thank you."
+done = "You have greeted all of the prior's brethren."
 
 # His own sentence for an ability, in place of `ask`, where he has one: the key is the ability's.
 # Optional rows: an ability that is renamed keeps its sentence ({ability} is its name), and one
