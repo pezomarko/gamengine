@@ -5845,7 +5845,14 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   lets go of its own alone; where one of its marks falls on him, that mark is taken for not
   free, as with anybody standing there. Rejected: seating him as the Sparring Master sits
   (SKILLS.md 2), which every client draws as the rest since 2026-12-26 (LOOK.md 13.15); the
-  kneel at an altar drawn by each client, gone since that day.
+  kneel at an altar drawn by each client, gone since that day. *(2027-01-02)* The name over a
+  seated or kneeling body, the words said over it and the numbers over its head stand 28
+  units lower than a standing man's, as a crouched one's stand 22 lower (`crouch_drop_of`):
+  the sacristan's hung a head over him. Seen so, a kneeling man's name is drawn only where
+  his head can be seen, as anybody's: from before the sacristan the pew before him hides it.
+  The sacristan kneels in the church at his post (TB-291's, 385 units from the altar's
+  point); the Rite's scene played at that altar takes its own cast and leaves him on his
+  knees, through it and after.
   The brethren's look (`monk`) has an idle of its own: empty-handed, arms folded into the
   sleeves (`anims.toml`, a row of the look for `hold = "empty"`); one who holds a tool
   stands in the tool's stance as anybody does. A look's row cannot tell one brother from
