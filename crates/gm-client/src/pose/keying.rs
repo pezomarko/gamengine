@@ -62,9 +62,15 @@ impl Spread {
         let strike = at(windup).max(1);
         let rest = at(windup + active).max(strike + 1);
         let end = at(stop).max(rest + 1);
+        // (A cast goes on from its strike at the clip's own pace, `clip_seconds`: one without an
+        // active part is not held there for the frame that its two marks are apart.)
+        let through = match m.player.kind {
+            Kind::Cast => (windup + (rest - strike) as f32 * STEP).min(stop),
+            _ => windup + active,
+        };
         Spread {
             frames: [strike, rest, end],
-            secs: [windup, windup + active, stop],
+            secs: [windup, through, stop],
         }
     }
 

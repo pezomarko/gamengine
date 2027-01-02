@@ -858,7 +858,9 @@ fn a_weapon_s_blows_are_those_the_game_strikes_with_it() {
         desk.take_weapon(weapon);
         let mut names: Vec<String> = Vec::new();
         for m in &desk.moves {
-            if !m.name.is_empty() && !names.contains(&m.name) {
+            // (A movement that nobody plays is on every weapon's list.)
+            let played = !matches!(m.player.who, Who::Nobody(_));
+            if played && !m.name.is_empty() && !names.contains(&m.name) {
                 names.push(m.name.clone());
             }
         }
@@ -873,7 +875,8 @@ fn a_weapon_s_blows_are_those_the_game_strikes_with_it() {
     assert_eq!(of("spear", "spear"), "thrust");
     assert_eq!(of("staff", "staff"), "sweep");
     assert_eq!(of("staff", "thorn_staff"), "sweep");
-    assert_eq!(of("blade", "sword"), "pommel");
+    // (The pommel's blow is a recorded one since 2026-12-31, no movement of grips.toml.)
+    assert_eq!(of("blade", "sword"), "");
     assert_eq!(of("blade", "hammer"), "slam");
     assert_eq!(of("bow", "bow"), "");
     assert_eq!(of("shield", "shield"), "");
@@ -1391,8 +1394,9 @@ fn a_movement_of_his_own_is_made_given_planted_and_saved() {
             _ => assert_eq!(a, b),
         }
     }
-    let row = "ability = \"chill_wave\"\nclip = \"staff_burst\"\n";
-    let put = "ability = \"chill_wave\"\nclip = \"cast\"\nlegs = \"idle\"\npath = \"ledeni_dah\"\n";
+    let row = "ability = \"chill_wave\"\nclip = \"staff_breath\"\ntwo = \"over\"\n";
+    let put = "ability = \"chill_wave\"\nclip = \"cast\"\ntwo = \"over\"\nlegs = \"idle\"\n\
+               path = \"ledeni_dah\"\n";
     assert_eq!(new, old.replace(row, put));
     let grips = std::fs::read_to_string(&path).expect("the grips");
     assert!(grips.starts_with(&repo()));
@@ -1424,7 +1428,11 @@ fn the_rows_are_the_built_set_s_own() {
             let plays = (p.clip, p.legs, p.path, p.speed, p.flags);
             (p.state, p.hold, who, plays)
         };
-        let mut all: Vec<_> = set.plays.iter().map(row).collect();
+        // (What nobody plays is the bench's own to show: no key of an ability has a space.)
+        let loose = |p: &&gm_model::clips::Play| {
+            !of(&set.abilities, p.ability).is_some_and(|key| key.contains(' '))
+        };
+        let mut all: Vec<_> = set.plays.iter().filter(loose).map(row).collect();
         all.sort();
         all
     };
@@ -1440,12 +1448,12 @@ fn a_player_without_a_row_gets_one_of_its_own() {
     let mut desk = desk_on(&path);
     desk.take_hold("staff");
     let was = desk.table.rows.plays.clone();
-    // Frost Nova goes by the staff's casts: its row is the one the game picks for its time.
-    let nova = ability("frost_nova", Kind::Cast);
-    desk.look_at(nova.clone());
+    // The Seal goes by the staff's casts: its row is the one the game picks for its time.
+    let seal = ability("seal_of_silence", Kind::Cast);
+    desk.look_at(seal.clone());
     let recorded = desk.words_of_play(desk.strikes().expect("a player"));
     desk.set_legs(Some("idle"));
-    let own = nova.rows(&desk.table.rows.plays);
+    let own = seal.rows(&desk.table.rows.plays);
     assert_eq!(own.len(), 1);
     assert!(own[0].hold == "any" && own[0].legs.as_deref() == Some("idle"));
     assert_eq!(desk.words_of_play(desk.strikes().expect("it")), recorded);
@@ -1890,6 +1898,7 @@ fn a_movement_is_made_and_given_by_hand() {
     assert!(h.panel.list.is_none() && h.state.typing_in().is_none());
     // The legs one after another, and from the list by a click.
     h.click("pose.stands.plus");
+    h.click("pose.stands.plus");
     let after = h.desk.strikes().and_then(|m| m.legs);
     h.click("pose.stands");
     words(&mut h, "planted");
@@ -1897,7 +1906,7 @@ fn a_movement_is_made_and_given_by_hand() {
     h.frame();
     h.frame();
     let legs = h.desk.strikes().and_then(|m| m.legs).expect("legs");
-    assert!(h.desk.is_clip(legs, "idle") && Some(legs) != after);
+    assert!(h.desk.is_clip(legs, "idle") && after.is_some() && Some(legs) != after);
     // Escape closes a list and changes nothing; Ctrl+S closes it and saves.
     let rows = h.desk.table.rows.clone();
     h.click("pose.plays");

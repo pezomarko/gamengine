@@ -94,7 +94,11 @@ fn every_weapon_lists_all_that_the_game_plays_with_it() {
         for (key, _) in &acted.acts {
             assert!(has(key_of(&w.key, key)), "{key} of {}", w.key);
         }
-        assert_eq!(has(key_of(&w.key, "reload")), acted.fires, "{}", w.key);
+        // (Every gun is loaded, the pistol of the left arm too: what `fires` is the right
+        // hand's.)
+        let gun = acted.acts.iter().any(|(_, a)| a.firearm.is_some());
+        assert_eq!(has(key_of(&w.key, "reload")), gun, "{}", w.key);
+        assert!(gun || !acted.fires, "{}", w.key);
         for word in [
             "grip", "stand", "walk", "jog", "sprint", "guard", "parry", "air",
         ] {

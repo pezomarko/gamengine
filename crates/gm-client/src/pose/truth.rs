@@ -416,7 +416,6 @@ fn what_the_game_never_shows_is_said() {
         "haste",
         "vanish",
         "slip",
-        "primal_rage",
         "will_of_steel",
         "musket",
         "pistol",
@@ -430,6 +429,7 @@ fn what_the_game_never_shows_is_said() {
         "greatsword",
         "frost_nova",
         "shadow_dart",
+        "primal_rage",
     ] {
         assert!(!hidden.iter().any(|k| k == key), "{key}");
     }
@@ -445,7 +445,7 @@ fn what_the_left_arm_plays_instead_is_said() {
     desk.make("mine").expect("made");
     desk.give(plain("blade", Kind::Cast), Some("mine"));
     let said = desk.said.0.clone();
-    assert!(said.contains("with a shield on the left arm"), "{said}");
+    assert!(said.contains("shield on the left arm"), "{said}");
     desk.give(plain("blade", Kind::Guard), Some("mine"));
     let said = desk.said.0.clone();
     assert!(said.contains("focus") && said.contains("shield"), "{said}");
@@ -532,7 +532,9 @@ fn a_copy_stays_near_what_it_is_of() {
     println!("{over} of {} over 10 cm\n{}", far.len(), list.join("\n"));
     // (Before: 5 moments, and 13 to 17 cm at the median, 91 to 165 at the sword's cuts. What is
     // over still is what the solver draws otherwise, or a cut of a few frames.)
-    assert!(far[far.len() / 2].0 < 8.0, "{}", list.join("\n"));
+    // (Under 8 cm at the median until 2027-01-02: six of the staff's spells share `staff_breath`
+    // now, whose copy is 9.5 off.)
+    assert!(far[far.len() / 2].0 < 10.0, "{}", list.join("\n"));
     assert!(over <= FAR_COPIES, "{over}: {}", list.join("\n"));
     let cut = |key: &str| {
         far.iter()
@@ -598,7 +600,10 @@ fn a_copy_s_number_is_its_worst_on_every_body() {
 }
 
 /// The copies that are over 10 cm somewhere, of those the game shows: lower it when one is mended.
-const FAR_COPIES: usize = 15;
+/// (15 until the join with main, 2027-01-02, whose skills have recorded movements of their own that
+/// crouch, leap or turn the body: a copy is the weapon's way alone. The farthest is Whirlwind's,
+/// 3 m: its row turns the whole body once round, `spin`.)
+const FAR_COPIES: usize = 20;
 
 /// Finding 7: Ctrl+S while a name is written takes the name and saves; so does a press at Save.
 #[test]
@@ -800,9 +805,18 @@ fn what_the_build_does_not_act_is_counted_and_said() {
     assert!(desk.said.0.ends_with("The game's build would take it"));
     let clean = desk.table.rows.clone();
     let mut dice = Dice(0x00BE_EF00_018B);
-    for key in 0..desk.keys().len() {
-        desk.pick(key);
-        drag(&mut desk, &mut dice, 45.0);
+    // (As long as the count has little to say of it, which it then leaves out.)
+    for _ in 0..8 {
+        for key in 0..desk.keys().len() {
+            desk.pick(key);
+            drag(&mut desk, &mut dice, 45.0);
+        }
+        if acted(&desk, "greatsword", "whirlwind")
+            .iter()
+            .all(|n| *n > 3)
+        {
+            break;
+        }
     }
     assert_ne!(desk.says_the_build().1, News::Good);
     desk.save();
