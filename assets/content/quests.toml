@@ -99,3 +99,13 @@ giver = "prior"
 speak = ["krsevan", "stjepan", "gardener", "cook", "sacristan", "infirmarian", "mason", "carpenter"]
 after = "yard"
 map = "town"
+
+# The gardener's basket of herbs for the infirmary (TB-308, 2027-01-02): taken from him in the
+# herb garden, carried across the precinct to the infirmarian's porch. One basket, nothing to
+# count. Open after the Yard.
+[[quest]]
+key = "herbs"
+giver = "gardener"
+carry = "infirmarian"
+after = "yard"
+map = "town"

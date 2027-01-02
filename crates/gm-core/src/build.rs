@@ -2276,7 +2276,8 @@ mod tests {
                 "toma_second",
                 "toma_weapon",
                 "toma_signature",
-                "count_brethren"
+                "count_brethren",
+                "herbs"
             ]
         );
         let mut cells: Vec<Cell> = pack.quests.iter().filter_map(|q| q.cell()).collect();
@@ -2285,7 +2286,16 @@ mod tests {
         let letters: Vec<Option<u8>> = pack.quests.iter().map(|q| q.letter).collect();
         assert_eq!(
             letters,
-            [Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), None]
+            [
+                Some(1),
+                Some(2),
+                Some(3),
+                Some(4),
+                Some(5),
+                Some(6),
+                None,
+                None
+            ]
         );
         // The first three against a Sparring Master, the others against whoever it tells on.
         let against: Vec<&str> = pack
@@ -2296,7 +2306,7 @@ mod tests {
                 crate::trial::Deed::Speak { .. } | crate::trial::Deed::Carry { .. } => "",
             })
             .collect();
-        assert_eq!(against, ["yard", "yard", "yard", "", "", "", ""]);
+        assert_eq!(against, ["yard", "yard", "yard", "", "", "", "", ""]);
         for q in &pack.quests {
             let carried: Vec<_> = pack.trials.iter().filter(|t| t.key == q.key).collect();
             assert_eq!(carried.len(), 1, "{}", q.key);

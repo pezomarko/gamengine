@@ -152,7 +152,17 @@ mod tests {
             ]
         );
         let count = &pack.quests[6];
-        assert_eq!(pack.quests.len(), 7);
+        assert_eq!(pack.quests.len(), 8);
+        // (TB-308) the gardener's basket for the infirmarian.
+        let herbs = &pack.quests[7];
+        let basket = Deed::Carry {
+            to: "infirmarian".into(),
+        };
+        assert_eq!(
+            (herbs.key.as_str(), herbs.giver.as_str()),
+            ("herbs", "gardener")
+        );
+        assert_eq!((&herbs.deed, herbs.after.as_str()), (&basket, "yard"));
         let brethren = [
             "krsevan",
             "stjepan",
@@ -177,7 +187,7 @@ mod tests {
         let yard = pack.trials.iter().find(|t| t.key == "yard").unwrap();
         assert_eq!(yard.creature, "yard_master");
         let acts: Vec<_> = pack.quests.iter().flat_map(QuestDef::acts).collect();
-        assert_eq!(acts.len(), 6 + 1 + 8);
+        assert_eq!(acts.len(), 6 + 1 + 8 + 2);
         assert_eq!(pack.trials[pack.trials.len() - acts.len()..].to_vec(), acts);
         // The seven stages are what they were: a question completes none.
         assert_eq!(pack.stages.len(), 7);

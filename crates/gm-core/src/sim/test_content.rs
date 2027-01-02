@@ -4792,6 +4792,17 @@ pub fn pack(rate: TickRate) -> ContentPack {
         map: "town".into(),
         letter: None,
     });
+    // The gardener's basket for the infirmarian (TB-308).
+    pack.quests.push(QuestDef {
+        key: "herbs".into(),
+        giver: "gardener".into(),
+        deed: Deed::Carry {
+            to: "infirmarian".into(),
+        },
+        after: "yard".into(),
+        map: "town".into(),
+        letter: None,
+    });
     pack.carry_quests();
     // GEAR.md 7: the two-handers are heavy blows. (The bow drew on an arrow stack for a
     // day, 2026-10-16; its draw costs stamina and nothing else since GEAR.md 11,
