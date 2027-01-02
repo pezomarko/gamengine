@@ -706,7 +706,11 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   newcomer of one of those bodies wears the same look: nothing else is there to wear
   without a new cast row. 2027-01-02 (TB-297): `carter`, a guest at table in the cloister's
   refectory, in the thiefman's look (the man in charcoal with two belts, an infiltrator),
-  empty-handed; a body's look no person wore before.
+  empty-handed; a body's look no person wore before. 2027-01-02 (TB-351): `servant`, who walks
+  a round through the court's first view, in the weaponsmith's look (a working man in shirt
+  sleeves, a striker; the miller's at the mill, far off), and `carter_boy`, seated by the salt
+  cart in the court, in the whelp's body look (an infiltrator; the Swordsman's in the Yard);
+  both empty-handed.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 

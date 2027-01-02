@@ -1320,8 +1320,10 @@ fn the_dressing_stands_where_its_table_says() {
     // 2027-01-02): the scaffold, the crane, cut stone, timber, a bench, a cart, lime, a bucket;
     // 24 more since the outer court is dressed (TB-290): benches, a trough, firewood, stores;
     // 21 more since the church road and the way to the cloister are marked (TB-290): 18
-    // lanterns, two wayside crosses, a bench.
-    assert_eq!(rows.len(), 1330);
+    // lanterns, two wayside crosses, a bench. 9 more since the court's first view is alive
+    // (TB-351, 2027-01-02): the salt cart, its load and goods, a pot over a fire (the fire's
+    // logs a prop, as the camps' are) and a bucket.
+    assert_eq!(rows.len(), 1339);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

@@ -4551,9 +4551,9 @@ pub fn pack(rate: TickRate) -> ContentPack {
         },
     ];
     // The house's eight brethren (TB-291, 2027-01-01) and its guests and the host's recruits
-    // (TB-292) and the refectory's carter (TB-297): persons as the porter is, each his own
-    // role (and so his own words), the brethren strikers in their one look, the others in
-    // their bodies' frames.
+    // (TB-292) and the refectory's carter (TB-297), and the court's servant and the carter's
+    // boy (TB-351): persons as the porter is, each his own role (and so his own words), the
+    // brethren strikers in their one look, the others in their bodies' frames.
     let [hammer, staff, dagger, greatsword, kick] =
         ["hammer", "staff", "dagger", "greatsword", "kick"].map(|k| id(&pack, k));
     let person = |key: &str, name: &str, frame: ArchetypeFrame, primary| CreatureDef {
@@ -4622,6 +4622,13 @@ pub fn pack(rate: TickRate) -> ContentPack {
         ),
         person("recruit_bow", "Recruit", ArchetypeFrame::Striker, hammer),
         person("carter", "Carter", ArchetypeFrame::Infiltrator, dagger),
+        person("servant", "Servant", ArchetypeFrame::Striker, hammer),
+        person(
+            "carter_boy",
+            "Carter's Boy",
+            ArchetypeFrame::Infiltrator,
+            dagger,
+        ),
     ];
     pack.creatures.extend(people);
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {

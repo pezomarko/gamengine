@@ -1300,6 +1300,15 @@ the guest hall,a crate,crate,95184,107078,8960,8,1,ground,,,(TB-290)
 the guest hall,sacks,sack,96045,107533,8888,70,1,ground,,,by the north door (TB-290)
 the guest hall,sacks,sack,96070,107542,8887,10,1,ground,,,(TB-290)
 the guest hall,a cart,cart,96176,107712,8887,80,1,ground,,,"unloaded by the north door, its shafts to the north (TB-290)"
+the monastery's court,a cart,cart,93872,109136,9012,300,1,ground,,,"the carter's salt cart on the bank below the Yard, west of its street, 22 m from the Gateway's mouth and 37 deg right of the mouth's line through the signpost, its side to the mouth, its shafts to the court (TB-351)"
+the monastery's court,the cart's load,sack,93866,109179,9056,20,1,the cart's bed,,,"on the cart's bed (no collider) (TB-351)"
+the monastery's court,the cart's load,sack,93838,109163,9056,100,1,the cart's bed,,,"on the cart's bed (no collider) (TB-351)"
+the monastery's court,the cart's load,sack,93865,109148,9056,55,1,the cart's bed,,,"on the cart's bed (no collider) (TB-351)"
+the monastery's court,the cart's goods,barrel,93842,109217,9018,0,1,ground,,,"unloaded behind the cart, off the boy's front (TB-351)"
+the monastery's court,the cart's goods,barrel,93817,109202,9017,0,1,ground,,,(TB-351)
+the monastery's court,the cart's goods,crate,93786,109190,9016,300,1,ground,,,"behind the cart on its far side; nothing stacked (the monastery's rule against the Leap) (TB-351)"
+the monastery's court,the fire's pot,camp_tripod,94768,109152,9006,15,1,ground,,"the fire's under it (gm_flame 1.6, light 250, as placed)","over the fire's logs (a gm_prop, as the camps' are: the dressing's check lets a pot stand in its fire, not a fire in its pot), its pot in the flame; the fire in the open on the bank east of the Yard's street, 14 m from the Gateway's mouth and 36 deg left of its line, 5.5 m off the church road's formation, its flame smoking by day; the servant's stop at its south-west side (TB-351)"
+the monastery's court,a bucket,bucket,94819,109136,9003,30,1,ground,,,"by the fire, the water the servant brings from the well (TB-351)"
 the infirmary,firewood,woodpile,92144,108080,8947,0,1,ground,,,"against the east wall between two buttresses south of the door, the log ends to the court (TB-290)"
 the infirmary,firewood,woodpile,92144,108240,8952,0,1,ground,,,the next bay north (TB-290)
 the infirmary,a bench for the sick,bench,92147,108723,8967,0,1,ground,,,"against the east wall between two buttresses north of the door, behind the infirmarian (TB-290)"

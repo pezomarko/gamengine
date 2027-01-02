@@ -486,6 +486,22 @@
 }
 {
 "classname" "gm_creature"
+"creature" "servant"
+"encounter" "servant"
+"origin" "95088 107136 9000"
+"angle" "180"
+"stops" "94736 108528 9000 180 25; 94720 109104 9045 45 40"
+}
+{
+"classname" "gm_creature"
+"creature" "carter_boy"
+"encounter" "carter_boy"
+"origin" "93931 109152 9055"
+"angle" "45"
+"pose" "sit"
+}
+{
+"classname" "gm_creature"
 "creature" "watchman"
 "encounter" "watch_west"
 "origin" "50534 96199 7767"
@@ -3078,6 +3094,23 @@
 "light" "250"
 "_color" "255 150 70"
 "origin" "94771 109805 9176"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "94768 109152 9006"
+"angle" "0"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "94768 109152 9030"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "94768 109152 9046"
 }
 {
 "classname" "gm_flame"
