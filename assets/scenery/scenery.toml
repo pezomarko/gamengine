@@ -1450,6 +1450,22 @@ boxes = [
   { solid = "shadow_only", mins = [-30, -124, 0], maxs = [30, 124, 28] },
 ]
 
+[grain_stand]
+source = ["fp:T_Trim_Cloth_BaseColor"]
+licence = "CC0-1.0"
+place = "a stand of standing grain for the body of a field (TB-288: the house's fields): 8 m along the model's Y, 4 m across its X, a ridged top 0.7 to 0.84 m high, its long sides stalks under a ragged fringe of ears to 0.92 m; laid by the land's fields rule side by side every 4 m and end to end every 8 m, behind one band of the real strip (grain_strip) where a body comes near; opaque and one-sided in flat colours on a 128 atlas; not detail (a crop shows on a phone too); stops nobody (a body wades through a field); the box is the stand's footprint for the dressing's check, inset 4 units from its edges so that stands side by side do not meet"
+triangles = 152
+texture = 128
+bytes = 7832
+etc_bytes = 7794
+cutout = false
+mins = [-67, -128, 0]
+maxs = [67, 128, 32]
+blocks = false
+boxes = [
+  { solid = "shadow_only", mins = [-60, -124, 0], maxs = [60, 124, 22] },
+]
+
 [sheaf]
 source = ["fp:T_Trim_Cloth_BaseColor"]
 licence = "CC0-1.0"

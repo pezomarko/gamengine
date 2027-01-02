@@ -3188,6 +3188,27 @@ the scarecrow as "a thin dark post with a small round head, no arms".
 
 **Bytes**: the pack is 170 models of 176, desktop 8,467,666 and phone 148 models 7,260,177.
 
+### 14.6s The body of a field of grain (2027-01-02, board card TB-288)
+
+The house's fields (WORLD.md 16) want standing grain over hectares, and the real strip is
+1,080 triangles for 8 by 2 m (67 a square metre: a hectare about 675,000). So a field's
+standing part is a cheaper stand, laid by the land's fields rule, with one band of the real
+strip along the ways where a body comes near.
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `grain_stand`: 8 m along the model's Y and 4 m across, a mass of stalks to 0.6 m, its top four ridges along the rows to 0.64 to 0.7 m, its long sides under a fringe of twelve ears to 0.76 to 0.82 m leaning a hand out, its ends the ridges' profile, 32 ears standing 0.15 to 0.3 m proud of its top a metre apart; no face under it | 152, 128 | 7,832 / 7,794 | no (its box the footprint, 4 units in from its edges so that stands side by side do not meet) |
+
+- 4.75 triangles a square metre, a fourteenth of the strip's. Beside the real strip (a test
+  patch, the frames kept outside the repository): at 5 m it is a block with ears and the strip
+  is stalks; at 30 m the strip still shows its stalks and the stand is an even gold mass
+  under a ragged top; at 150 m they are one field. From inside a field or along its top a stand without ears read as a yellow floor.
+- Rejected: fins of stalks in rows (one-sided faces seen from both sides: twice the
+  triangles, and the TB-329 strip's first form, "a flat yellow wall"); a `_crown` far model
+  for the strip (a model gives way to its crown at seven of its heights, 6 m for grain).
+
+**Bytes**: the pack is 171 models of 176, desktop 8,475,498 and phone 149 models 7,267,971.
+
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
 Three findings. Taken: `rewrite` could overwrite a box's own `mins` if a box were laid out
