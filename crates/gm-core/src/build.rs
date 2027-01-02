@@ -2262,14 +2262,18 @@ mod tests {
                 "toma_body",
                 "toma_second",
                 "toma_weapon",
-                "toma_signature"
+                "toma_signature",
+                "count_brethren"
             ]
         );
         let mut cells: Vec<Cell> = pack.quests.iter().filter_map(|q| q.cell()).collect();
         cells.sort_by_key(|c| Cell::ALL.iter().position(|o| o == c));
         assert_eq!(cells, Cell::ALL);
         let letters: Vec<Option<u8>> = pack.quests.iter().map(|q| q.letter).collect();
-        assert_eq!(letters, [1, 2, 3, 4, 5, 6].map(Some));
+        assert_eq!(
+            letters,
+            [Some(1), Some(2), Some(3), Some(4), Some(5), Some(6), None]
+        );
         // The first three against a Sparring Master, the others against whoever it tells on.
         let against: Vec<&str> = pack
             .quests
@@ -2279,7 +2283,7 @@ mod tests {
                 crate::trial::Deed::Speak { .. } => "",
             })
             .collect();
-        assert_eq!(against, ["yard", "yard", "yard", "", "", ""]);
+        assert_eq!(against, ["yard", "yard", "yard", "", "", "", ""]);
         for q in &pack.quests {
             let carried: Vec<_> = pack.trials.iter().filter(|t| t.key == q.key).collect();
             assert_eq!(carried.len(), 1, "{}", q.key);
@@ -2301,8 +2305,12 @@ mod tests {
         // The change, made to a copy of the fixture whose acts are carried again after it.
         let refused = |change: &dyn Fn(&mut ContentPack)| -> ContentError {
             let mut p = pack.clone();
-            let quests: Vec<String> = p.quests.iter().map(|q| q.key.clone()).collect();
-            p.trials.retain(|t| !quests.contains(&t.key));
+            // (Every quest's acts, its parts' too.)
+            let acts: Vec<String> = (p.trials.iter())
+                .filter(|t| p.is_quest_act(&t.key))
+                .map(|t| t.key.clone())
+                .collect();
+            p.trials.retain(|t| !acts.contains(&t.key));
             change(&mut p);
             p.carry_quests();
             p.validate(rate).expect_err("refused")

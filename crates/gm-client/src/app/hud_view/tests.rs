@@ -2164,7 +2164,7 @@ fn the_question_heard_last_stands_under_the_objective() {
         .max_by_key(|l| l.len())
         .expect("lines");
     let said = gm_words::fill(line, &[("ability", longest.as_str().into())]);
-    let who = ["toma", "prior", "ciril", "monk"]
+    let who = ["toma", "prior", "ciril", "krsevan"]
         .map(|role| gm_words::find("person", role, "name").expect("a person's name"))
         .into_iter()
         .max_by_key(|n| n.chars().count())

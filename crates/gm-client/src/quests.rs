@@ -518,6 +518,8 @@ mod tests {
             map: "town".into(),
             letter: None,
         };
+        // (The prior's own count of the brethren set aside: this quest is his one.)
+        pack.quests.retain(|q| q.giver != "prior");
         pack.trials.extend(greet.acts());
         pack.quests.push(greet);
         let q = pack.quests.last().expect("the quest").clone();
