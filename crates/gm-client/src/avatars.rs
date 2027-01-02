@@ -79,9 +79,8 @@ pub struct Body {
     pub anim: u8,
     /// Crouched (MODES.md 3.5): the squat over the stance, the body `CROUCH_DROP` lower.
     pub crouched: bool,
-    /// Frame and aspect mask as in the snapshot's spawn info.
+    /// The frame as in the snapshot's spawn info.
     pub frame: u8,
-    pub aspects: u8,
     /// The body it is (BODIES.md 3.1), an index into the pack's bodies, when the zone
     /// said one: it wears its body's official look (CONTENT.md 3.2) before its frame's.
     pub body: Option<u16>,
@@ -150,6 +149,12 @@ struct Track {
     posed: Option<Posed>,
     /// How its hands are closed (MODELS.md 9.2).
     hands: Shapes,
+}
+
+/// Whether a body drawn dead in frame `now` was not drawn in the one before (`seen`: the last
+/// it was in, if it is known at all): its death was not in sight, and is not played.
+fn died_unseen(state: u8, seen: Option<u64>, now: u64) -> bool {
+    state == anim::DEAD && seen.is_none_or(|last| last + 1 < now)
 }
 
 /// A body as it was drawn: in which frame, with what model, posed how and where in the world,
@@ -1013,6 +1018,14 @@ impl Avatars {
                 off: grips[1].as_ref(),
             }),
         };
+        // One that died out of sight is found lying, whatever it did when it was last seen.
+        if died_unseen(
+            body.anim,
+            self.tracks.get(&body.key).map(|t| t.seen),
+            self.frame,
+        ) {
+            self.tracks.remove(&body.key);
+        }
         let track = self.tracks.entry(body.key).or_insert_with(|| Track {
             animator: Animator::new(body.anim),
             last: body.origin,
@@ -1228,7 +1241,7 @@ impl Avatars {
                 });
             }
         }
-        // The marks round a body (its aspects' ring, its name) are the frame's: the
+        // The marks round a body (its side's ring, its name) are the frame's: the
         // effects and the HUD draw them (LOOK.md 13); nothing solid stands for them.
         let _ = (feet, boxes);
     }
@@ -1287,7 +1300,6 @@ impl Avatars {
                     key: i as u32,
                     feet: m.origin + feet,
                     yaw: m.yaw,
-                    aspects: crowd_aspects(i),
                 })
                 .collect();
             fight.frame(n, &members, camera);
@@ -1317,7 +1329,6 @@ impl Avatars {
                 anim: state,
                 crouched: false,
                 frame,
-                aspects: crowd_aspects(i),
                 body: None,
                 named: None,
                 status: 0,
@@ -1488,12 +1499,6 @@ fn shown(name: &str, t: f32, times: Option<Act>) -> (u8, f32, Option<Act>) {
     }
 }
 
-/// The elements of member `i` of the offline crowd: one each, the six in turn.
-#[cfg(not(target_arch = "wasm32"))]
-fn crowd_aspects(i: usize) -> u8 {
-    1 << (i % 6)
-}
-
 /// What member `i` of an offline crowd of `len` plays at `time` seconds and frame `n`: the
 /// stance, the ground speed it runs on the spot at, and the times of what it acts. Its
 /// round of six stances by the clock, three seconds each, at a run; or what
@@ -1553,6 +1558,20 @@ fn crowd_stance(
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    /// TB-281: a body that left sight alive and is dead when it comes back (within the two
+    /// seconds its animation is remembered) lies; one drawn the frame before falls.
+    #[test]
+    fn a_death_out_of_sight_is_not_played() {
+        assert!(died_unseen(anim::DEAD, None, 9), "never seen before");
+        assert!(died_unseen(anim::DEAD, Some(7), 9), "a frame without it");
+        assert!(!died_unseen(anim::DEAD, Some(8), 9), "it dies in sight");
+        assert!(
+            !died_unseen(anim::DEAD, Some(9), 9),
+            "drawn twice in a frame"
+        );
+        assert!(!died_unseen(anim::IDLE, None, 9));
+    }
 
     #[test]
     fn a_body_s_atlas_is_read_for_an_outfit_and_let_go_after_the_last() {
@@ -1730,7 +1749,6 @@ pub fn stall_keeper(stall: &gm_net::control::StallEntry, camera: Vec3) -> Body {
         anim: anim::IDLE,
         crouched: false,
         frame: stall.frame,
-        aspects: 0,
         body: stall.body,
         named: None,
         status: 0,

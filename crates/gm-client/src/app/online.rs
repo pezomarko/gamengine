@@ -1248,6 +1248,7 @@ impl App {
         self.screens.notices.clear();
         self.scene.entities.clear();
         self.scene.bodies.clear();
+        self.scene.glides = Glides::default();
         self.scene.squad_view.clear();
         self.scene.party_view.clear();
         self.scene.target_view = None;
@@ -1476,6 +1477,7 @@ impl App {
         self.own_held(&predicted);
         self.script_target(&predicted, &seen);
         self.scene.falls_short = self.sight_falls_short(&seen);
+        self.glide_bars(frame_dt, &seen);
         self.hud_views(&seen);
         self.others_in_sight(frame_dt, &predicted, &seen);
         self.hear(frame_dt, &predicted, &seen);
@@ -3661,6 +3663,17 @@ impl App {
         });
     }
 
+    /// The bars a frame on (`Glides`), before anything is drawn of them.
+    fn glide_bars(&mut self, frame_dt: f32, seen: &Seen) {
+        let own = self.online.as_ref().and_then(|o| o.client.as_ref());
+        let own = own.filter(|c| c.synced() && c.own_alive).map(|c| {
+            let pools = [c.own_health as f32, c.mover.stamina, c.mover.focus];
+            (pools, c.mover.seated())
+        });
+        let others = seen.others.iter().filter_map(|e| Some((e.id, e.health?)));
+        self.scene.glides.step(frame_dt, own, others);
+    }
+
     /// What the HUD shows of the squad, of the party and of the creature being fought:
     /// the one the squad is ordered onto, or else the nearest one that is hurt; in the
     /// RPG mode the target's frame (MODES.md 5.2).
@@ -3680,7 +3693,7 @@ impl App {
                 let was = before.iter().any(|b| b.id == m.id && b.beside);
                 MateSeen {
                     id: m.id,
-                    health: e.and_then(|e| e.health),
+                    health: self.scene.glides.health(m.id),
                     alive: e.map(|e| e.alive()),
                     dist,
                     beside: beside(dist, was),
@@ -3727,7 +3740,7 @@ impl App {
             Some(TargetSeen {
                 id,
                 side,
-                health: e.health,
+                health: self.scene.glides.health(id),
                 aspects,
                 status: e.status,
             })
@@ -4025,7 +4038,10 @@ impl App {
                 &e,
                 &shown,
                 side,
-                (max_health, if weighed { aspects } else { 0 }),
+                (
+                    self.scene.glides.health(e.id).zip(max_health),
+                    if weighed { aspects } else { 0 },
+                ),
                 (camera, taller),
             );
         }
@@ -4040,8 +4056,16 @@ impl App {
         let stance = facing.stance(e.anim, travel, frame_dt);
         let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
-        let look = o.looks.get(&e.id).copied().unwrap_or_default();
+        let look = o.looks.get(&e.id).copied();
         let body = o.bodies.get(&e.id).copied();
+        // (Asked for before it is waited for: in a browser the asking begins the fetch.)
+        let named = look
+            .and_then(|look| named_look(&mut self.content, self.active.as_mut(), &o.props, look));
+        let who = (body, frame);
+        if not_itself_yet(&self.content, o.pack.as_ref(), &o.props, look, who) {
+            return;
+        }
+        let look = look.unwrap_or_default();
         let wearer = wearing_as(&self.content, o.pack.as_ref(), &o.props, look, body);
         let worn = worn_overlay(
             &mut self.content,
@@ -4066,10 +4090,9 @@ impl App {
             pitch: e.pitch,
             anim,
             body,
-            named: named_look(&mut self.content, self.active.as_mut(), &o.props, look),
+            named,
             crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
             frame,
-            aspects,
             status: e.status,
             model: o.names.get(&e.id).and_then(|n| n.2),
             distance: (e.pos - camera).length(),
@@ -4092,11 +4115,11 @@ impl App {
         e: &gm_net::client::RenderEntity,
         name: &str,
         side: BodySide,
-        known: (Option<u16>, u8),
+        known: (Option<(f32, u16)>, u8),
         seen: (Vec3, f32),
     ) {
         let (camera, taller) = seen;
-        let (max_health, aspects) = known;
+        let (health, aspects) = known;
         let head = e.pos + Vec3::Z * (40.0 + taller - crouch_drop_of(e));
         let dist = (head - camera).length();
         if name.is_empty() || dist >= 900.0 || world.trace(Hull::Point, camera, head).fraction < 1.0
@@ -4112,10 +4135,7 @@ impl App {
             element: gm_core::matrix::Aspects(aspects & gm_core::matrix::Element::MASK)
                 .iter()
                 .next(),
-            health: e
-                .health
-                .zip(max_health)
-                .map(|(h, max)| h as f32 / max.max(1) as f32),
+            health: health.map(|(h, max)| h / max.max(1) as f32),
             points: None,
         });
     }
@@ -4343,6 +4363,10 @@ impl App {
                     stall.frame,
                 );
                 keeper.named = named_look(content, self.active.as_mut(), props, look);
+                let who = (stall.body, stall.frame);
+                if not_itself_yet(content, o.pack.as_ref(), props, Some(look), who) {
+                    continue;
+                }
                 keeper.prop = held_prop(content, self.active.as_mut(), props, look);
                 keeper.off = off_prop(content, self.active.as_mut(), props, look);
                 self.scene.bodies.push(keeper);
@@ -5008,6 +5032,11 @@ impl App {
         let build = &c.sheet.build;
         let look = o.looks.get(&c.my_id).copied().unwrap_or_default();
         let frame = gm_model::rig::frame_index(build.frame);
+        // (Nobody until its look is here, as with every other body: `not_itself_yet`.)
+        let key = body_key(o.pack.as_ref(), build.body);
+        if self.content.look_to_come(key, frame) {
+            return None;
+        }
         let worn = worn_overlay(
             &mut self.content,
             self.active.as_mut(),
@@ -5035,7 +5064,6 @@ impl App {
             // (MODES.md 12).
             crouched: c.mover.crouched || c.mover.duck > 0.0,
             frame,
-            aspects: build.aspects.0,
             status: c.mover.statuses.mask(),
             model: o.names.get(&c.my_id).and_then(|n| n.2),
             distance: 0.0,

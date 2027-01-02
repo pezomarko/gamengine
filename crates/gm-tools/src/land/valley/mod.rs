@@ -10,6 +10,7 @@
 //! (W10 1.4); so the pair's nodes are the pair's, to the bit, in the first build.
 
 pub mod dressing;
+pub mod fields;
 pub mod forest;
 pub mod ground;
 pub mod kinds;

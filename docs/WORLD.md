@@ -4625,6 +4625,23 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     its west gable off the court's firewood); the lodge 1.3 m north so that the bounds miss the
     precinct wall (its north wall would stand on the court's bench and barrel); the back wall
     against the bounds' edge (a slot of 1.4 m behind it a body walks into and out of).
+  - **Eleven tiles, no more (the same day, the merged run's web check).** Every tile a piece's
+    map names is a layer of that piece's own texture array (256 a side with its levels, about
+    350 KB a layer where the adapter takes no compressed tiles), and the WebGL2 build passes
+    each layer's upload through the page's memory, where the WebGPU build does not. The
+    lodge's seventeen took the browser's land page at the Gateway from 62,259,200 to
+    68,419,584 bytes of wasm memory, over `[web] max_wasm_memory_bytes` (67,108,864); the
+    house's fields, the orchard's track and the seated guests moved it by under 0.1 MB. So the
+    lodge gave up six: the hearth, its cheeks and hood wear the walls' `stone_wall` (the fire's
+    flame, light and logs stay; no `soot_stone`, no `coals`), the threshold the floor's
+    `paving`, the leaf and the chest's lid the frame's `wood_dark` (no `wood_plank`), the
+    chest's band the roof's `roof_slate` (no `metal_iron`), the mattress the walls'
+    `plaster_warm` (no `cloth_cream`). Eleven layers; the page measured 66.1 to 66.5 MB (10 to
+    15 pages of 64 KB under the line, five pages the noise of one tree from run to run). Each
+    further layer of a piece within the Gateway's reach costs about five pages, whether or not
+    another piece wears the same tile (each piece has an array of its own), and no piece has
+    fewer than six (`skip`, `clip`, `trigger`, `sky_day` and its tiles): another room the page
+    builds as the lodge's would take it over the line again (measured here only for the lodge).
 - **Built 2027-01-02 (with board card TB-298): two guests seated**, now that a post may sit
   (`"pose" "sit"`, TB-339): each block's origin over a bench's seat, the zone sets him on it.
   - The pilgrim (the elder's man) on the bench south of the court's well (TB-290's; land 2948.5,
@@ -4635,6 +4652,16 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     m), facing the altar; he stood in the row behind it. The widow is 14.5 m from him.
   - Rejected: the carter at the refectory's table and a writer at a desk seated (the pose reads
     as a man on a bench with open ground before him, not at a table).
+  - **Moved 2027-01-02 (board card TB-343): the pilgrim and his bench to the Gateway.** By the
+    well he sat 42 m from the Yard's Gateway's mouth (2954, 3423 m), behind the signpost on
+    the mouth's line, where no name shows (28 m): the first view of the court still read empty.
+    His bench now stands 14 m before the mouth, west of the Yard's street on the bank below the
+    Yard (land 2945, 3412 m, its foot 9011 u), 26 degrees right of the mouth's line through the
+    signpost, and he sits on it facing the mouth (51 degrees). The well keeps its south-east
+    bench. The nearest speaker is 30 m off, the well's rest spawns 19 m; nothing stands within
+    6.5 m before him. Rejected: a second guest (a person row, its words and the content's
+    bundle, for the same view); a bench east of the street (45 degrees off the mouth's line, at
+    the frame's edge).
 - **Built 2027-01-02 (board card TB-299): the masters' shelter a room, the valley's fifth
   piece.** The shelter between the Yard's north wall and the west ring (TB-199's 6 by 4 m, the
   quarry's model `quarry_shelter` on a solid box: a body stopped at it) is a piece of its own,
@@ -4857,6 +4884,12 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: a new way or a trodden line for the cloister (the ground's rules: a road
     reshapes it; a kind line is code); posts on the road's north-west side (the orchard's rows);
     lighting the lanterns (they stand unlit by day, as the Green's).
+- **Cured 2027-01-02 (TB-288's branch): the orchard off the worn track.** The orchard's rule was
+  made before TB-338 drew the worn track to the cloister (`[court_ways] track_m`), and a trunk
+  stood 0.76 m from the track's line, inside its half width, between its points (3180, 3598)
+  and (3147, 3603.5). `[scatter] precinct_orchard` keeps every trunk more than `track_off_m`
+  (4 m: the track's half width of 2.1 m, a trunk's reach and a hand) off the track's line: the
+  orchard's 81 trees are 78 (`the_precinct_orchard_keeps_its_way_and_its_sights` holds it).
 - **Built 2027-01-02 (board card TB-338): a path under the feet wherever a post leads.** The
   court's level area took its kind (`bo_rough`) over every way that crossed it: the church road
   from the gate to east of the well (90 m), the foot of the Yard's street that a newcomer walks
@@ -4899,6 +4932,69 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     the cloister (a way's formation shapes the ground it crosses, 60 m out); worn earth for the
     court's road (the precinct's ways are gravel everywhere else; the Yard's street inside the
     Yard is its worn earth, `[yard]`).
+- **Built 2027-01-02 (board card TB-288): the house's own fields in the precinct's north
+  strip.** North of the church and the cloister the precinct was bare grass to the wall (about
+  7 ha; the owner: the zone "feels empty, can we add some crops there"). A field is ground
+  first, painted by rule, with few standing things, drawn only within a reach: a hectare of the
+  real grain strips would be about 675,000 triangles. `[fields]` (params.toml; `fields.rs`,
+  `kinds.rs`, `strewn.rs`):
+  - **Plots**, rectangles of natural ground each wearing its kind: the vineyard on the
+    north-west hill, which faces south-east to the sun at 9 degrees, too steep for plough and
+    cart (`bo_soil`); the grain field north of the cloister, its west part standing
+    (`bo_field`) and its east part reaped (`bo_rough`, the drier grass, for the stubble: on
+    `bo_field` the stooks stood on a green crop); a ploughed field east of the headland way (`bo_soil`); a
+    sown field before the track between the church and the cloister (`bo_field`, the next crop
+    in its rows, seen from the round); the hay meadow north of the church and the lower meadow
+    west of the cloister, mown in swathes 4 m wide every 12 m (`bo_rough`, the drier grass, in
+    the grass kept). A balk of grass a cell wide parts each plot from the ways.
+  - **Cart ways** of packed earth (`bo_yard`, as the court's track; no road's kind, so no
+    way's cost moves), a cell wherever its middle lies within 2.1 m of the line: the headland
+    way from the court's track north to the wall, the cloister's way along the top of its north
+    bank and up to the vineyard's gate, the church's way along the foot of its north bank and
+    down the bank to the north door. The lines lie on the cells' middles (a line on a cell edge
+    drew a way two cells wide).
+  - **Rows by rule** (the vineyards' rule of the terraces made general): lines so many metres
+    apart inside a rectangle, a thing every so many metres along them, or one line with gaps;
+    the model's Y along the line; where a row has a seed, a draw turns each thing and moves it up
+    to a metre. A spot is kept where its cell still wears the plot's kind, off every solid, piece,
+    placed thing, way and tree as the vineyards' are. The grid rules (the meadows' rocks, the
+    haystacks on `bo_field`) leave the plots alone. Single things stand where the table says.
+  - **What stands**: 120 lengths of vine in ten rows 4.5 m apart, the vineyard fenced on its
+    south and east sides with the gate's leaf standing open; the grain field's standing part as
+    200 stands of `grain_stand` (CONTENT.md 14.6t: 232 triangles for 8 by 4 m in four rows, a
+    fifth of the strip's triangles a metre) inside a band of the real `grain_strip` on all four
+    of its edges (42), so that a body that comes up to the grain meets the strip; 86 stooks in
+    the reaped part, a cart at its edge by the headland way, a scarecrow in each of the reaped
+    field and the vineyard (their posts capped, TB-242); twelve haystacks and a second cart in
+    the meadows: 522 things, 136,052 triangles. TB-288's tester on the first form (stands of a
+    mass with a straight side, the strip on two edges only): from 5 to 13 m the stands' east and
+    north edges read as "a raised slab with a straight brown side wall, like a thick plate laid
+    on the ground"; so the strip bands every edge and the stand is rows with the soil between.
+  - **Drawn within 400 m** (`TileData::within_m`, a strewn rock's reach): from the track between
+    the church and the cloister the strip's far corners are 230 to 290 m off, and at 300 m the
+    fields' far corners were cut from the views 175 m over the precinct. Beyond the reach the
+    plots' ground shows the fields.
+  - **The wall**: nothing a body may stand on (the carts, the haystacks) within 40 m of it, the
+    caps' reach (`wall_caps`); the fences' tops (27 units) are under the caps' margin of 32.
+  - A test holds it (`the_house_s_fields_are_worked_land`).
+  - Rejected: the real strip over the whole standing part (about 505,000 triangles for its
+    0.75 ha); a stand as a mass with a ridged top and side walls (a floor seen along it and a
+    plate seen beside it, the tester's words above); planting the strip as dressing rows (no reach: drawn
+    to 2.4 km); a new kind for stubble or a mown meadow (every kind is a row of the client's
+    compiled wear table: a client change).
+- **Built 2027-01-02 (board card TB-289): a field each side of the path outside the gate.** A
+  newcomer leaves the monastery by the abbey path through its meadow (K06) between the avenue's
+  oaks. By the same `[fields]` rule, two plots on natural ground: east of the avenue the gate's
+  field, standing grain (48 stands of `grain_stand` inside a band of 20 real strips on all four
+  of its edges: the path, the forecourt and the cart track pass beside it) and south of it a
+  ploughed field, a way of packed earth to it
+  from the path between two of the avenue's trees; west of the avenue, between it and the grove,
+  a reaped field, its stubble `bo_rough`, with 18 stooks. Nothing of the wood is cut: the plots lie in the meadow's open
+  ground, 17 m and more off the avenue's trees, and no tree moves (the land's tree counts are
+  the same). The kept views: from the cart track (V37) the wall and the gate stand over the
+  reaped field's stooks, which are 1 m high; from the shrine on the abbey path (V26) the fields
+  lie beyond the rise. No haystack or cart outside the wall: each would stand over a body's eye
+  on the first walk's lines of sight.
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

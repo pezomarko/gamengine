@@ -466,8 +466,8 @@
 "classname" "gm_creature"
 "creature" "pilgrim"
 "encounter" "pilgrim"
-"origin" "94352 108208 9000"
-"angle" "82.5"
+"origin" "94240 109184 9051"
+"angle" "51"
 "pose" "sit"
 }
 {

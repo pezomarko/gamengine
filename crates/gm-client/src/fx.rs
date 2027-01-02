@@ -2809,7 +2809,8 @@ pub enum Ring {
     Chosen,
 }
 
-/// The ring of a body's side (LOOK.md 13), outside the ring of its elements.
+/// The ring of a body's side (LOOK.md 13): the only one at its feet. (Its elements had one
+/// inside it until 2027-01-01: the HUD says them.)
 pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
     let at = feet + Vec3::Z * 0.6;
     match ring {
@@ -2898,28 +2899,6 @@ pub fn ward(mesh: &mut FxMesh, room: &gm_core::collide::Aabb, feet: Vec3, time: 
     }
 }
 
-/// The ring at a body's feet in the colours of its aspects (MODELS.md 9: whatever a body
-/// wears, its elements are read at a glance): one aspect the whole ring, two a half each,
-/// none (neutral, MATRIX.md 5) no ring.
-pub fn aspect_ring(mesh: &mut FxMesh, feet: Vec3, yaw: f32, aspects: u8) {
-    let which: Vec<usize> = (0..crate::avatars::ASPECT_COLOURS.len())
-        .filter(|i| aspects & (1 << i) != 0)
-        .take(2)
-        .collect();
-    let at = feet + Vec3::Z * 0.5;
-    for (k, a) in which.iter().enumerate() {
-        let c = crate::avatars::ASPECT_COLOURS[*a];
-        let ink = [c[0], c[1], c[2], 0.85];
-        let angles = match (which.len(), k) {
-            (1, _) => (0.0, 360.0),
-            (_, 0) => (yaw, yaw + 180.0),
-            _ => (yaw + 180.0, yaw + 360.0),
-        };
-        mesh.sector(at, angles, (11.0, 14.0), ink, ink);
-        mesh.sector(at, angles, (8.5, 11.0), fade(ink, 0.0), fade(ink, 0.45));
-    }
-}
-
 /// What one frame's effects came to (LOOK.md 13.6): the triangles of the renderer's one
 /// draw of them and the bytes it uploads for them (all of them, 28 a vertex), over the
 /// frames counted, as the mean and the most. A frame is counted once by its number: a
@@ -2966,7 +2945,7 @@ pub mod crowd {
     use super::*;
 
     /// One kind of what a body in a fight draws, as the offline crowd draws it: what every
-    /// body has (the rings at its feet, its shadow), what a wind-up's recipe draws (nothing, for
+    /// body has (the ring at its feet, its shadow), what a wind-up's recipe draws (nothing, for
     /// one that names none), a blow's slash, a bolt
     /// in flight, an area and its burst, a hit's spark and light (its number is the HUD's,
     /// which no bench draws).
@@ -3165,7 +3144,6 @@ pub mod crowd {
         pub key: u32,
         pub feet: Vec3,
         pub yaw: f32,
-        pub aspects: u8,
     }
 
     /// The points of a pose (as `Effects::points` lists them) of a body that swings a
@@ -3187,7 +3165,7 @@ pub mod crowd {
     /// that is a function of the frame's number and its index alone (no clock, nothing
     /// random), drawn through what the online frame draws a fight with: the zone's word of a
     /// blow (`seen_hit`: the spark, the light), the body (`fighter`: the wedge, the slash), a
-    /// bolt (`projectile`), an area (`area`: the disc, the burst), the rings at its feet; then
+    /// bolt (`projectile`), an area (`area`: the disc, the burst), the ring at its feet; then
     /// `draw` and `end`, as `App::marks` does. Its shadow is the frame's (`blobs`).
     pub struct CrowdFight {
         pub kinds: Kinds,
@@ -3308,7 +3286,6 @@ pub mod crowd {
                         1 | 3 | 5 => side_ring(mesh, m.feet, Ring::Ally),
                         _ => {}
                     }
-                    aspect_ring(mesh, m.feet, m.yaw, m.aspects);
                 }
                 if has(Kind::Wedge) || has(Kind::Slash) {
                     // What the body is told it does: the wind-up only where its wedge is
@@ -3393,7 +3370,6 @@ pub mod crowd {
                         0.0,
                     ),
                     yaw: 180.0,
-                    aspects: 1 << (i % 6),
                 })
                 .collect()
         }
@@ -3460,9 +3436,8 @@ pub mod crowd {
 
         /// Each kind draws alone, so that it is priced by difference, and all of them
         /// together draw what each drew, frame by frame; none draws nothing, and the
-        /// shadows are the frame's (`blobs`). The rings: every member's element (two
-        /// discs, 192 triangles), the one fought's two lines (192), the squad's dashes (72
-        /// each). No bolt flies at the camera the crowd faces.
+        /// shadows are the frame's (`blobs`). The rings: the one fought's two lines (192
+        /// triangles), the squad's dashes (72 each). No bolt flies at the camera the crowd faces.
         #[test]
         fn each_kind_draws_alone_and_all_of_them_together() {
             let members = crowd(16);
@@ -3479,7 +3454,7 @@ pub mod crowd {
                 tris(one(Kind::Shadow)).iter().all(|t| *t == 0),
                 "the frame's"
             );
-            let rings = 16 * 192 + 192 + 3 * 72;
+            let rings = 192 + 3 * 72;
             assert!(tris(one(Kind::Rings)).iter().all(|t| *t == rings));
             let mut sum = vec![0; 240];
             for kind in Kind::EVERY {
@@ -3507,7 +3482,7 @@ pub mod crowd {
         #[test]
         fn the_fight_draws_by_the_recipes() {
             let members = crowd(16);
-            let rings = 16 * 192 + 192 + 3 * 72;
+            let rings = 192 + 3 * 72;
             let mut bare = CrowdFight::new(Kinds::all(), Book::default());
             for n in 0..120 {
                 assert_eq!(drawn(&mut bare, n, &members).len() / 3, rings, "frame {n}");
@@ -4614,8 +4589,6 @@ mod tests {
             side_ring(&mut mesh, Vec3::new(0.0, -280.0, 0.0), Ring::Own);
             side_ring(&mut mesh, Vec3::new(-60.0, 80.0, 0.0), Ring::Ally);
             side_ring(&mut mesh, Vec3::new(100.0, 50.0, 0.0), Ring::Foe);
-            aspect_ring(&mut mesh, Vec3::new(100.0, 50.0, 0.0), 90.0, 0b1);
-            aspect_ring(&mut mesh, Vec3::new(-60.0, 80.0, 0.0), 45.0, 0b10_0100);
             let feet = [
                 (Vec3::new(0.0, -280.0, 0.0), 1.0),
                 (Vec3::new(100.0, 50.0, 40.0), 1.0),
@@ -4643,10 +4616,11 @@ mod tests {
     /// LOOK.md 13.14; it was 229,182, of which the blows took 21,954 and the area 5,604. The
     /// join of that day: nine of its trails are nearer its eye than `shot::TRAIL_NEAR` and are
     /// drawn in five pieces for one, 216 vertices more than 201,624; with every trail a streak
-    /// the frame was that one to the bit.)
+    /// the frame was that one to the bit. 2027-01-01, the rings of the elements gone: two of 576
+    /// vertices in each of the sixty frames, 201,840 before.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (201_840, 13_512_626_103_368_890_866));
+        assert_eq!(online_fight(), (132_720, 3_416_903_016_327_620_474));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the

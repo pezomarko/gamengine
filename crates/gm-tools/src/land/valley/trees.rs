@@ -1559,7 +1559,10 @@ pub fn orchard_sights(v: &Valley) -> Result<Vec<[P; 3]>> {
 /// parallel to the way from the court to the church, between two of its points, at the rule's
 /// offsets (+ to the way's left, the north-west), a place every `every_m` along from half that
 /// in; a place is kept where the trees' keep (`ok`) lets it stand, outside the keep-outs (the
-/// training ground's terraces) and outside every sight the rule keeps open. Each: its place,
+/// training ground's terraces), outside every sight the rule keeps open and, where the valley
+/// draws the worn track to the cloister (`[court_ways] track_m`, TB-338, drawn after the
+/// orchard), more than `track_off_m` off the track's line (2027-01-02: a trunk stood 0.76 m
+/// from it, inside its half width). Each: its place,
 /// its scale (1 + 0.2 d0 of the rule's draw at the place), its yaw (360 d1).
 pub fn precinct_orchard(v: &Valley, ok: &dyn Fn(f64, f64) -> bool) -> Result<Vec<(P, f64, f64)>> {
     fn key(k: &str) -> [&str; 3] {
@@ -1595,6 +1598,21 @@ pub fn precinct_orchard(v: &Valley, ok: &dyn Fn(f64, f64) -> bool) -> Result<Vec
                 .unwrap_or_default()
         })
         .collect();
+    let track: Vec<P> = if v.params.contains_key("court_ways") {
+        v.pts(&["court_ways", "track_m"])?
+    } else {
+        Vec::new()
+    };
+    let track_off = if track.is_empty() {
+        0.0
+    } else {
+        v.f64(&key("track_off_m"))?
+    };
+    let off_track = |p: P| {
+        track
+            .windows(2)
+            .all(|w| to_segment(p, w[0], w[1]) > track_off)
+    };
     let lengths: Vec<f64> = line.windows(2).map(|w| dist(w[0], w[1])).collect();
     let total: f64 = lengths.iter().sum();
     let mut out = Vec::new();
@@ -1623,6 +1641,7 @@ pub fn precinct_orchard(v: &Valley, ok: &dyn Fn(f64, f64) -> bool) -> Result<Vec
                 || sights
                     .iter()
                     .any(|[e, a, b]| in_sight(p, *e, *a, *b, margin))
+                || !off_track(p)
                 || !ok(p[0], p[1])
             {
                 continue;

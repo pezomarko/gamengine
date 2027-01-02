@@ -69,6 +69,8 @@ gltf = { version = "1.4.1", default-features = false, features = ["names", "util
 ktx2 = "0.5.0"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 walkdir = "2.5.0"
+# A JPEG decoder alone (MIT, Apache-2.0 or Zlib; one dependency, zune-core): a filmed take on the pose bench.
+zune-jpeg = "0.5.15"
 
 # testing
 criterion = "0.8.2"
@@ -95,6 +97,10 @@ opt-level = 2
 # Workspace members are not covered by "*". These two do the numeric work of model ingestion
 # (texture resampling, rasterising); unoptimised, their tests take minutes.
 [profile.dev.package.gm-model]
+opt-level = 2
+
+# (And the grips' count, `gm_content::held`: the content's check, and the pose bench's tests.)
+[profile.dev.package.gm-content]
 opt-level = 2
 
 [profile.dev.package.gm-ingest]

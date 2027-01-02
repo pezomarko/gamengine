@@ -1285,7 +1285,7 @@ the church's works,lime,sack,102758,114669,9408,25,1,ground,,,lime for the morta
 the church's works,lime,sack,102768,114640,9408,100,1,ground,,,(TB-290)
 the church's works,a bucket,bucket,102813,114723,9408,0,1,ground,,,by the mortar tub (TB-290)
 the monastery's court,a bench by the well,bench,94624,108304,8960,322,1,ground,,,"south-east of the well, 9 m from it, off its rest place's spawns; along its round (TB-290)"
-the monastery's court,a bench by the well,bench,94352,108208,8960,90,1,ground,,,"south of the well, 9 m from it, off its spawns and 10 m off the church road (TB-290)"
+the monastery's court,a bench by the Gateway,bench,94240,109184,9011,51,1,ground,,,"west of the Yard's street 14 m before the Gateway's mouth, on the bank below the Yard, facing the mouth: the pilgrim on it is the first man a newcomer sees in the court (TB-343; TB-290 set it south of the well, 9 m from it, at 94352 108208 8960)"
 the monastery's court,the wash trough,trough,94662,108512,8960,0,1,ground,,,"the wash trough east of the well, 8 m from it, 7 m off the church road (TB-290)"
 the monastery's court,a bucket,bucket,94678,108451,8960,0,1,ground,,,by the wash trough (TB-290)
 the monastery's court,a bench under the lime,bench,94416,107152,8960,328,1,ground,,,"under the court's lime, south-east of its trunk (TB-290)"

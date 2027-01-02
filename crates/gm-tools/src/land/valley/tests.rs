@@ -571,9 +571,23 @@ fn the_precinct_orchard_keeps_its_way_and_its_sights() {
         .iter()
         .filter(|r| r.rule == "precinct orchard")
         .collect();
+    // And off the worn track to the cloister drawn after it (TB-338; the cure of 2027-01-02).
+    let track = v.pts(&["court_ways", "track_m"]).unwrap();
+    let track_off = v
+        .f64(&["scatter", "precinct_orchard", "track_off_m"])
+        .unwrap();
     let (mut left, mut near) = (0, f64::MAX);
     for r in &orchard {
         assert_eq!(t.models[r.model].key, "orchard_tree");
+        let off = track
+            .windows(2)
+            .map(|w| super::trees::to_segment(r.at, w[0], w[1]))
+            .fold(f64::MAX, f64::min);
+        assert!(
+            off > track_off,
+            "an orchard tree {off:.2} m from the track to the cloister at {:?}",
+            r.at
+        );
         let (d, w) = way
             .windows(2)
             .map(|w| (super::trees::to_segment(r.at, w[0], w[1]), w))
@@ -2621,6 +2635,117 @@ fn the_court_s_ways_are_drawn_under_the_feet() {
             kind_at(b, x, y),
             "bo_rough",
             "the court's grass at ({x}, {y})"
+        );
+    }
+}
+
+#[test]
+fn the_house_s_fields_are_worked_land() {
+    // TB-288 (docs/WORLD.md 16, the valley's `[fields]`): the precinct's north strip as the
+    // house's fields. Each plot wears its kind (the meadows their mown swathes), the cart ways
+    // are packed earth and a balk of grass parts the grain from the headland way; inside the
+    // plots stands nothing but the fields' own things (no rock, no haystack of the fields'
+    // rule), each drawn within the table's reach; the rows are there; nothing a body may stand
+    // on (a cart, a haystack) within 40 m of the wall (its caps' reach).
+    let b = first();
+    for (x, y, want, what) in [
+        (3002.0, 3730.0, "bo_field", "the grain field"),
+        (3070.0, 3730.0, "bo_rough", "the reaped field's stubble"),
+        (2890.0, 3762.0, "bo_soil", "the vineyard"),
+        (3150.0, 3702.0, "bo_soil", "the ploughed field"),
+        (3078.0, 3642.0, "bo_field", "the sown field"),
+        (3318.0, 3702.0, "bo_grass", "the hay meadow's unmown part"),
+        (
+            3250.0,
+            3654.0,
+            "bo_grass",
+            "the hay meadow between its swathes",
+        ),
+        (3250.0, 3650.0, "bo_rough", "a swathe of the hay meadow"),
+        (2870.0, 3702.0, "bo_rough", "a swathe of the lower meadow"),
+        (3114.0, 3702.0, "bo_yard", "the headland way"),
+        (
+            3002.0,
+            3670.0,
+            "bo_yard",
+            "the cloister's way to the fields",
+        ),
+        (3202.0, 3646.0, "bo_yard", "the church's way to the fields"),
+        (
+            3110.0,
+            3702.0,
+            "bo_grass",
+            "the balk between the grain and the headland way",
+        ),
+        (2970.0, 3278.0, "bo_field", "the gate's field"),
+        (2970.0, 3230.0, "bo_soil", "the gate's ploughed field"),
+        (2850.0, 3278.0, "bo_rough", "the gate's reaped field"),
+        (2914.0, 3282.0, "bo_yard", "the way to the gate's field"),
+    ] {
+        assert_eq!(kind_at(b, x, y), want, "{what} at ({x}, {y})");
+    }
+    let v = b.valley.as_ref().unwrap();
+    let fields = super::fields::Fields::of(v).unwrap().unwrap();
+    let wall: Vec<f64> = v.f64s(&["things", "monastery", "wall", "rect_m"]).unwrap();
+    let mut by: std::collections::BTreeMap<(String, String), usize> = Default::default();
+    for (k, i) in b.source.instances.iter().enumerate() {
+        let (x, y) = (f64::from(i.at[0]) / 128.0, f64::from(i.at[1]) / 128.0);
+        let Some(plot) = fields.plot_at([x, y]) else {
+            continue;
+        };
+        let model = b.source.models[usize::from(i.model)].as_str();
+        let theirs = fields
+            .rows
+            .iter()
+            .filter(|r| r.plot == plot.key)
+            .map(|r| r.model.as_str())
+            .chain(
+                fields
+                    .things
+                    .iter()
+                    .filter(|t| t.plot == plot.key)
+                    .map(|t| t.model.as_str()),
+            )
+            .any(|m| m == model);
+        assert!(theirs, "a {model} in the {} at ({x:.1}, {y:.1})", plot.key);
+        assert_eq!(
+            b.source.within_m.get(k).copied(),
+            Some(fields.reach_m),
+            "the {model} at ({x:.1}, {y:.1}) is drawn within the fields' reach"
+        );
+        if ["cart", "haystack"].contains(&model) {
+            let off = (x - wall[0])
+                .min(wall[2] - x)
+                .min(y - wall[1])
+                .min(wall[3] - y);
+            assert!(
+                off >= 40.0,
+                "the {model} at ({x:.1}, {y:.1}) is {off:.1} m off the wall"
+            );
+        }
+        *by.entry((plot.key.clone(), model.to_string())).or_default() += 1;
+    }
+    println!("the house's fields: {by:?}");
+    for (plot, model, least) in [
+        ("vineyard", "vine_row", 100),
+        ("vineyard", "fence", 40),
+        ("grain", "grain_stand", 180),
+        ("grain", "grain_strip", 40),
+        ("reaped", "sheaf", 60),
+        ("reaped", "cart", 1),
+        ("meadow", "haystack", 9),
+        ("lower meadow", "haystack", 3),
+        ("the gate's field", "grain_stand", 40),
+        ("the gate's field", "grain_strip", 18),
+        ("the gate's reaped field", "sheaf", 15),
+    ] {
+        let n = by
+            .get(&(plot.to_string(), model.to_string()))
+            .copied()
+            .unwrap_or(0);
+        assert!(
+            n >= least,
+            "{n} {model} in the {plot}, {least} or more wanted"
         );
     }
 }

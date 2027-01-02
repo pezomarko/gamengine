@@ -3208,7 +3208,8 @@ and library), so the land's instances do not change.
   books is hundreds of brushes, and the bake pays for every face); one model of a shelf's row of
   books set into brush presses (more rows to place, and the same triangles).
 
-**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816.
+**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816. With 14.6o to 14.6q merged beside them (2027-01-02), 174 of 176, desktop 8,477,150 and
+phone 151 models 7,264,752.
 
 ### 14.6s The grain and the scarecrow remade (2027-01-02, board card TB-329)
 
@@ -3230,6 +3231,30 @@ the scarecrow as "a thin dark post with a small round head, no arms".
   times, and the story's present is the winter before Lent).
 
 **Bytes**: the pack is 170 models of 176, desktop 8,467,666 and phone 148 models 7,260,177.
+
+### 14.6t The body of a field of grain (2027-01-02, board card TB-288)
+
+The house's fields (WORLD.md 16) want standing grain over hectares, and the real strip is
+1,080 triangles for 8 by 2 m (67 a square metre: a hectare about 675,000). So a field's
+standing part is a cheaper stand, laid by the land's fields rule, inside a band of the real
+strip on every edge a body comes to.
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `grain_stand`: 8 m along the model's Y and 4 m across, four rows along it 1 m apart, each a ridge of stalks 0.7 m across at its foot leaning in to a ragged crest 0.7 to 0.88 m high, eight ears over each crest, the field's soil seen in the 0.3 m between the rows; no straight side, no face under it | 232, 128 | 11,536 / 11,479 | no (its box the footprint, 4 units in from its edges so that stands side by side do not meet) |
+
+- 7.25 triangles a square metre, a ninth of the strip's. The land lays the real strip along
+  every edge of a field's standing part, the stands inside it. Its first form (TB-288's first
+  commit: a mass 0.6 m high with a ridged top, side walls under a fringe of ears and ears over
+  its top, 152 triangles) read, to the card's tester, as "a raised slab with a straight brown
+  side wall, like a thick plate laid on the ground" from 5 to 13 m, and inside it as "a yellow
+  floor with cones"; in rows with soil between, from inside and from 2 to 13 m it reads as rows
+  of grain, faceted; from 30 m on as the field's body (frames kept outside the repository).
+- Rejected: one-sided fins of stalks (seen from both sides: twice the triangles, and the TB-329
+  strip's first form, "a flat yellow wall"); a `_crown` far model for the strip (a model gives
+  way to its crown at seven of its heights, 6 m for grain).
+
+**Bytes**: the pack is 171 models of 176, desktop 8,479,202 and phone 149 models 7,271,656.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

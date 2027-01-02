@@ -1121,6 +1121,63 @@ def grain_strip():
     return p
 
 
+def _face(pts, outward, tint):
+    """One flat face through `pts` in a flat colour, its corners put counter-clockwise seen from
+    the side `outward` (a vector) points to, so that its one side shows there."""
+    a, b, c = pts[0], pts[1], pts[2]
+    u = [b[k] - a[k] for k in range(3)]
+    v = [c[k] - a[k] for k in range(3)]
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    if sum(n[k] * outward[k] for k in range(3)) < 0:
+        pts = pts[::-1]
+    xs = [[q[k] for q in pts] for k in range(3)]
+    spans = [max(s) - min(s) for s in xs]
+    across, up = [k for k in range(3) if k != spans.index(min(spans))]
+    return panel(pts, WHITE, across, up, tint=tint)
+
+
+GRAIN_STALK = flat(176, 142, 72)
+
+
+def grain_stand():
+    """A stand of standing grain for the body of a field (TB-288): 8 m along the model's Y and 4 m
+    across its X, drawn where a field is seen from beyond a few metres, the real strips
+    (grain_strip, 1,080 triangles for 8 by 2 m) along every edge a body reaches. Four rows along
+    it 1 m apart, each a ridge of stalks 0.7 m across at its foot leaning in to a ragged crest
+    0.7 to 0.88 m high (no straight side anywhere: TB-288's tester, of a first form with a mass
+    and a wall, "like a thick plate laid on the ground"), the field's soil seen in the 0.3 m
+    between the rows, from above and from inside; eight ears over each row's crest. No face
+    under it (it stands on the ground); stands side by side and end to end are one field. Here
+    the recipe's x is the model's Y (along) and its y the model's -X."""
+    p = []
+    L, HALF, STEPS = 4.0, 0.35, 8
+    for r, yc in enumerate((-1.5, -0.5, 0.5, 1.5)):
+        crest = []
+        for i in range(STEPS + 1):
+            x = -L + 2 * L * i / STEPS
+            z = 0.7 + 0.18 * (((i * 5 + r * 3) % 7) / 6.0)
+            dy = 0.06 * (((i * 3 + r) % 3) - 1)
+            crest.append((x, yc + dy, z))
+        tint = GRAIN_PALE if r % 2 else GRAIN
+        for side in (1.0, -1.0):
+            yb = yc + HALF * side
+            for i in range(STEPS):
+                xa, xb = crest[i][0], crest[i + 1][0]
+                p.append(_face([(xa, yb, 0.0), (xb, yb, 0.0), crest[i + 1], crest[i]], (0, side, 0.3),
+                               tint if i % 2 else GRAIN_STALK))
+        for end, c in ((1.0, crest[-1]), (-1.0, crest[0])):
+            p.append(_face([(c[0], yc - HALF, 0.0), (c[0], yc + HALF, 0.0), c], (end, 0, 0), GRAIN_STALK))
+        for i in range(STEPS):
+            k = r * STEPS + i
+            a = crest[i]
+            x = a[0] + 0.5 + 0.15 * (((k * 7) % 5) - 2) / 2.0
+            z = (crest[i][2] + crest[i + 1][2]) / 2.0
+            lean = (0.1 * math.cos(math.radians(47 * k)), 0.1 * math.sin(math.radians(47 * k)))
+            p.append(_spike(x, yc, z - 0.08, z + 0.12 + 0.06 * ((k * 13) % 3), 0.06, lean,
+                            GRAIN_EAR if k % 3 else GRAIN_PALE, turn=23 * k))
+    return p
+
+
 def sheaf():
     """A stook of the harvest: six sheaves of grain, each tied at its waist, stood leaning together,
     1 m high and 0.8 m across at the foot."""
@@ -1620,6 +1677,8 @@ def valley_things(model):
     many = dict(flat_kw, texture=128, island_margin=0.02)
     model('bean_row', bean_row(), **many)
     model('grain_strip', grain_strip(), **many)
+    # The body of the house's fields behind the strips (TB-288).
+    model('grain_stand', grain_stand(), **many)
     model('sheaf', sheaf(), **flat_kw)
     model('scarecrow', scarecrow(), **flat_kw)
     model('barrow', barrow(), **flat_kw)

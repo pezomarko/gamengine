@@ -918,11 +918,11 @@ fn assemble(
         b.out.instances.extend(housed);
         for t in &strewn.things {
             let detail = valley::dressing::model(table, &t.model)?.tier == scenery::Tier::Detail;
-            b.out.within_m.push(if detail {
+            b.out.within_m.push(t.reach_m.unwrap_or(if detail {
                 valley::strewn::COVER_WITHIN_M
             } else {
                 valley::strewn::STANDING_WITHIN_M
-            });
+            }));
         }
         b.out.instances.extend(thrown);
         for s in thrown_solids {

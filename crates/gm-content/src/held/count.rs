@@ -302,7 +302,7 @@ pub struct Row {
     pub ground: usize,
 }
 
-fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
+pub fn row(world: &World, body: &Body, weapon: &Weapon, stance: &Stance) -> Row {
     let from = (stance.from / super::DT).ceil() as usize;
     let judged: Vec<Judged> = (world.play(body, weapon, stance).iter().skip(from))
         .map(|f| judge(world, body, weapon, f.both, f))

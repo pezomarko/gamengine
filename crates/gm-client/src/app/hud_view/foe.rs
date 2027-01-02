@@ -142,7 +142,7 @@ pub(super) fn hud_target<C: HudCanvas>(
     let numbers = t.health.map(|(have, max)| {
         say(
             W::UiHudTargetHealth,
-            &[("n", have.into()), ("max", max.into())],
+            &[("n", (have.round() as i64).into()), ("max", max.into())],
         )
     });
     let nw = numbers
@@ -164,7 +164,7 @@ pub(super) fn hud_target<C: HudCanvas>(
     }
     y += 17.0 * s;
     if let Some((have, max)) = t.health {
-        let part = have as f32 / max.max(1) as f32;
+        let part = have / max.max(1) as f32;
         ui.meter(
             Rect::new(x, y, right - x, 9.0 * s),
             "",

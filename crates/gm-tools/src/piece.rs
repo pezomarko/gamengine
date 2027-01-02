@@ -1513,11 +1513,24 @@ mod tests {
         for want in [
             "\"classname\" \"gm_flame\"\n\"origin\" \"104 166 30\"\n\"size\" \"1\"",
             "\"classname\" \"light\"\n\"origin\" \"104 166 44\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
-            " coals 0 0 0 1 1",
+            " stone_wall 0 0 0 1 1",
             " paving 0 0 0 1 1",
             " roof_slate 0 0 0 1 1",
         ] {
             assert!(text.contains(want), "{want}");
+        }
+        // Eleven tiles and no more (2027-01-02): each is a layer of the piece's texture array,
+        // whose upload the WebGL2 build passes through the page's memory; the lodge's seventeen
+        // took the Gateway's page over its line. The six it gave up wear the tiles it has.
+        for gone in [
+            "coals",
+            "soot_stone",
+            "stone_trim",
+            "cloth_cream",
+            "wood_plank",
+            "metal_iron",
+        ] {
+            assert!(!text.contains(&format!(" {gone} ")), "{gone}");
         }
         // The roof's underside and its gables' faces wear the walls' plaster (`under_roof`).
         assert!(text.contains("underside and its ends `plaster_warm`, the lodge's plaster"));

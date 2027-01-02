@@ -9,6 +9,8 @@
 //! - [`anim`]: the shared animation set: the procedural poses and the clips' player.
 //! - [`hand`]: the hand's shape, a layer over any pose, measured on the body's own mesh.
 //! - [`rest`]: the resting pose, solved for each body so that what touches the ground does.
+//! - [`reach`]: an arm or a leg bent to a place, its elbow or knee staying on its side.
+//! - [`keyed`]: a pose set by hand over a clip, and the clip that is baked of the two.
 //! - [`clips`]: authored clips for that set (`clips.gmk`, MODELS.md 9.1) and their sampler.
 //! - [`mannequin`]: the generated stand-in figure and its finer variants.
 //! - [`det`]: the arithmetic every machine agrees on, for what must hash the same everywhere.
@@ -40,6 +42,7 @@ pub mod format;
 pub mod fx;
 pub mod grip;
 pub mod hand;
+pub mod keyed;
 pub mod manifest;
 pub mod mannequin;
 pub mod music;
@@ -47,11 +50,13 @@ pub mod patch;
 pub mod png;
 pub mod pose;
 pub mod raster;
+pub mod reach;
 pub mod report;
 pub mod rest;
 pub mod rig;
 pub mod smallfont;
 pub mod sound;
+pub mod steady;
 pub mod stow;
 pub mod worldpack;
 

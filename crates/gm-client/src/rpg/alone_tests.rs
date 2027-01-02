@@ -7,7 +7,7 @@ use gm_core::matrix::Aspects;
 use gm_core::sim::{Company, Driver, Input, Mover, Nearby, Zone, step_mover, yaw_toward};
 use gm_core::tick::TickRate;
 use gm_core::trace::CollisionWorld;
-use gm_core::vocab::{Ability, Mode};
+use gm_core::vocab::{Ability, Mode, Origin, Verb};
 
 use super::{Act, Body, Hands, Rpg, RpgFrame, Word};
 use crate::teach::How;
@@ -39,6 +39,19 @@ fn on_a_bar(pack: &ContentPack) -> Vec<(String, Ability)> {
     let all = pack.abilities.iter();
     all.filter(|d| d.slot != Slot::Guard && Mode::Rpg.holds(d))
         .map(|d| (d.key.clone(), d.ability.clone()))
+        .collect()
+}
+
+/// The keys of the skills that lay an area at a point and can have it clicked.
+pub(super) fn laid_by_a_click() -> Vec<String> {
+    let aims = |ab: &Ability| {
+        (ab.steps.iter()).any(
+            |s| matches!(&s.verb, Verb::AreaEffect(a) if matches!(a.origin, Origin::Aim { .. })),
+        )
+    };
+    let all = on_a_bar(&content(TickRate::TOWN)).into_iter();
+    all.filter(|(_, ab)| aims(ab) && matches!(How::of(ab), How::Place | How::Side))
+        .map(|(key, _)| key)
         .collect()
 }
 
