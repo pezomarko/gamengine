@@ -4611,10 +4611,11 @@ mod tests {
     /// join of that day: nine of its trails are nearer its eye than `shot::TRAIL_NEAR` and are
     /// drawn in five pieces for one, 216 vertices more than 201,624; with every trail a streak
     /// the frame was that one to the bit. 2027-01-01, the rings of the elements gone: two of 576
-    /// vertices in each of the sixty frames, 201,840 before.)
+    /// vertices in each of the sixty frames, 201,840 before. 2027-01-02, the own body's ring
+    /// gone: 288 vertices in each of the sixty frames, 132,720 before.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (132_720, 3_416_903_016_327_620_474));
+        assert_eq!(online_fight(), (115_440, 3_063_175_308_362_710_810));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the
