@@ -550,9 +550,9 @@ impl Companion {
     }
 
     /// Where to rest when it would shut a narrow way where it is and no place by its
-    /// commander is left (he sits in an alcove): the nearest spot it can walk to that shuts
-    /// none, and nobody stands on.
-    fn step_aside(&mut self, s: &Senses<'_>) -> Option<Vec3> {
+    /// commander `c` is left (he sits in an alcove): the nearest spot it can walk to that
+    /// shuts none, and nobody stands on, within reach of him.
+    fn step_aside(&mut self, s: &Senses<'_>, c: &Body) -> Option<Vec3> {
         let me = s.pos();
         let taken = |at: Vec3| {
             let other = |b: &&Body| b.alive && b.id != s.id;
@@ -570,7 +570,10 @@ impl Companion {
         if !shuts {
             return None;
         }
-        let good = |at: &Vec3| !taken(*at) && !shuts_a_way(s.world, *at);
+        // (Within reach of him: from a passage it was still coming along, the nearest such
+        // spot was a room off it, 12 m from him; TB-342.)
+        let by_him = |at: &Vec3| (*at - c.pos).truncate().length() <= STAY;
+        let good = |at: &Vec3| by_him(at) && !taken(*at) && !shuts_a_way(s.world, *at);
         let rings =
             (1..=(OUT_OF_IT / CELL) as i32).flat_map(|ring| (0..16).map(move |i| (ring, i)));
         let spots = rings.filter_map(|(ring, i)| {
@@ -639,7 +642,7 @@ impl Companion {
                 && !in_sight(s.world, c, s.pos())
                 && s.nav.reachable(s.pos(), c.pos);
             let rests = c.vel.truncate().length() < 10.0 && self.place.is_none();
-            self.aside = rests.then(|| self.step_aside(s)).flatten();
+            self.aside = rests.then(|| self.step_aside(s, c)).flatten();
             self.clear = self
                 .place
                 .and_then(|i| place_of(s.nav, c, i))
@@ -1179,9 +1182,9 @@ mod tests {
         let view = ZoneView::of(&zone, &|_| None);
         let s = view.senses(&zone, me, &world, &nav).unwrap();
         assert!(s.body(leader).is_some() && shuts_a_way(&world, s.pos()));
-        assert_eq!(mind.step_aside(&s), None);
+        assert_eq!(mind.step_aside(&s, s.body(leader).unwrap()), None);
         assert_eq!(mind.shuts, Some((s.pos(), false)), "it has its answer");
-        assert_eq!(mind.step_aside(&s), None);
+        assert_eq!(mind.step_aside(&s, s.body(leader).unwrap()), None);
     }
 
     /// A world that counts what it is asked.
