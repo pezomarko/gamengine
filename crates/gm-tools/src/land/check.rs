@@ -150,7 +150,7 @@ pub const FIRST: Counts = Counts {
     // TB-301, TB-300): theirs. Five more since the court's first view is alive (TB-351,
     // 2027-01-02): the boxes of the salt cart, its two barrels and its crate, and of the fire's
     // logs (a prop).
-    unseen: 54049,
+    unseen: 54054,
     // bo_pine, bo_tree (the pair's), then the valley's nineteen models in `[trees] models`'
     // order (nine more since TB-208: oak_old, ash_old, birch, edge_tree, fir, snag, log_fallen,
     // oak_giant, lime_giant),
@@ -207,8 +207,8 @@ pub const FIRST: Counts = Counts {
     // barrel 26, crate 8, bucket 8, cart 9, sack 22.
     instances: &[
         13433, 652, 7366, 4700, 2798, 5031, 999, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
-        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
-        11, 9, 24, 2, 7, 972, 4, 4, 7, 22, 15, 8, 19, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
+        745, 262, 133, 9, 1, 5, 3, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
+        11, 9, 26, 2, 8, 972, 4, 4, 8, 22, 15, 9, 22, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
         3, 1, 2, 1, 2, 1, 4, 2, 2046, 248, 4, 4, 2, 2, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy; the porter's lodge since
@@ -268,12 +268,12 @@ pub const LAKE: Counts = Counts {
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models; and the first build's TB-242 clips (and the
     // forest's, TB-207, and its clumps', TB-208, as the first build's).
-    unseen: 62421,
+    unseen: 62426,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
         13433, 9017, 7366, 4700, 2798, 5031, 999, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
-        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
-        11, 9, 24, 2, 7, 972, 4, 4, 7, 22, 15, 8, 19, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
+        745, 262, 133, 9, 1, 5, 3, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
+        11, 9, 26, 2, 8, 972, 4, 4, 8, 22, 15, 9, 22, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
         3, 1, 2, 1, 2, 1, 4, 2, 2046, 248, 4, 4, 2, 2, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 4,
@@ -307,13 +307,13 @@ pub const COUNTRY: Counts = Counts {
     // 17).
     solids: 11_228,
     // With the first build's TB-242 clips and its forest (TB-207, TB-208).
-    unseen: 117892,
+    unseen: 117897,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
         13433, 64478, 7366, 4700, 2798, 5031, 999, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
-        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
-        11, 9, 24, 2, 7, 972, 4, 4, 7, 22, 15, 8, 19, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
+        745, 262, 133, 9, 1, 5, 3, 28, 1, 1, 29, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
+        11, 9, 26, 2, 8, 972, 4, 4, 8, 22, 15, 9, 22, 1, 152, 1422, 1, 2, 3, 264, 264, 44, 90, 133,
         3, 1, 2, 1, 2, 1, 4, 2, 2046, 248, 4, 4, 2, 2, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ],
     zones: 9,

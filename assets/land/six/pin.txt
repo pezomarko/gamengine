@@ -1,20 +1,20 @@
 # The land as `gm-tools land build` writes it from its inputs (docs/WORLD.md 15): the
 # land's hash, then each file's length and FNV-1a 64. Written by `land build --pin`;
 # `land build --check` and the generator's test rebuild it and compare.
-land 0xe626b06ecc8cdfb0
-land.gmlm 152320 0xe626b06ecc8cdfb0
+land 0xb2d579387247b6a6
+land.gmlm 152519 0xb2d579387247b6a6
 pieces/church.bsp 269556 0x55e164b39fada85f
 pieces/church.lit 281600 0xb6d613e89e05f981
 pieces/cloister.bsp 500072 0x69f3fd11cbd201cc
 pieces/cloister.lit 341768 0xcc67ee443dfa471b
 pieces/east_gate.bsp 95372 0x3fba3a200d63031e
 pieces/east_gate.lit 116456 0xfae5bc2453fd192f
-pieces/infirmary.bsp 168996 0x0f337c6a4b4d8db5
-pieces/infirmary.lit 105260 0xe30bd529ef8ae712
-pieces/masters_shelter.bsp 58236 0xafd0e5c201041605
+pieces/infirmary.bsp 147612 0xdc66a99fdde3b68d
+pieces/infirmary.lit 66152 0x614aff7f0eff9736
+pieces/masters_shelter.bsp 59532 0xde65b200ab1bacb3
 pieces/masters_shelter.lit 10544 0x06e45e1945cd989d
-pieces/monastery_barn.bsp 124336 0x2703a524d883b365
-pieces/monastery_barn.lit 78560 0x42fab2a23a51acfa
+pieces/monastery_barn.bsp 117656 0x681d4c8a6d837528
+pieces/monastery_barn.lit 65420 0xdba9a4519bf9d31c
 pieces/north_gate.bsp 100744 0xbb613721e9e25377
 pieces/north_gate.lit 120320 0x6ab0b005799de46e
 pieces/porter_lodge.bsp 84012 0x548bf3713c7966fb
@@ -869,7 +869,7 @@ tiles/c11_r1.gmlt 177 0x80e04a1c05d7a7a3
 tiles/c11_r10.gmlt 20834 0xb458f495917a5764
 tiles/c11_r11.gmlt 12638 0xc722fa8e7ff2a59b
 tiles/c11_r12.gmlt 5912 0x8589fb480654202f
-tiles/c11_r13.gmlt 14299 0x266cf1eebe5f9d22
+tiles/c11_r13.gmlt 14463 0x6f6196c578aaf4cd
 tiles/c11_r14.gmlt 15677 0x7ba547ece7057e1c
 tiles/c11_r15.gmlt 25160 0xc6a7911ec19cdc60
 tiles/c11_r16.gmlt 5245 0x6c54541935c80274
