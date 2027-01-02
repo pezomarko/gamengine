@@ -1818,6 +1818,10 @@ impl Renderer {
             place,
             seen: false,
         });
+        // Its uploads are sent now, and their staging let go, not held with the next
+        // piece's (WEB.md 3.2: a piece's is its layers, 0.35 MB each in a browser).
+        gpu.queue.submit(std::iter::empty());
+        let _ = gpu.device.poll(wgpu::PollType::Poll);
     }
 
     /// What this frame draws of the land's pieces: each whose bounds are in view, with
