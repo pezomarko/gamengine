@@ -103,18 +103,27 @@ const ONE_SHUTS: f32 = 120.0;
 const BEFORE_THE_MOUTH: [f32; 2] = [24.0, 48.0];
 
 /// Whether `at` is in a way a person who walks shuts (TB-346): two walls FACING each other across
-/// it (along one of four axes, each trace ends on a wall and their planes face each other) less
-/// than [`ONE_SHUTS`] apart. An inside corner is no way: its two walls meet at a right angle,
-/// though the axis aslant through it ends on both (the cloister kitchen's hearth stands 22 units
-/// from its wall, and the cook's stop before it is in that corner).
+/// it less than [`ONE_SHUTS`] apart: along one of four axes, each trace ends on a wall that the
+/// axis meets square on (within 25 degrees: every pair of walls has an axis so near its own)
+/// and the two walls face each other. An inside corner is no way: its two walls meet at a right
+/// angle, though the axis aslant through it ends on both (the cloister kitchen's hearth stands
+/// 22 units from its wall, and the cook's stop before it is in that corner). Nor is the end of
+/// a way, beyond it: the axis aslant from the cook's hearth ends on the work table's side and on
+/// the wall, which face each other 83 units apart, but 65 units east of him.
 fn in_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
     (0..4).any(|i| {
         let dir = yaw_vectors(i as f32 * 45.0).0;
         let there = world.trace(Hull::Point, at, at + dir * ONE_SHUTS);
         let back = world.trace(Hull::Point, at, at - dir * ONE_SHUTS);
-        there.fraction + back.fraction < 1.0 && there.plane_normal.dot(back.plane_normal) < -0.5
+        there.fraction + back.fraction < 1.0
+            && there.plane_normal.dot(back.plane_normal) < -0.5
+            && there.plane_normal.dot(dir) < -SQUARE
+            && back.plane_normal.dot(dir) > SQUARE
     })
 }
+
+/// How square on an axis meets a wall for the wall to be across it: the cosine of 25 degrees.
+const SQUARE: f32 = 0.9;
 
 /// Whether his middle at `at` is in such a way or before its mouth ([`BEFORE_THE_MOUTH`], in
 /// eight ways, where nothing stands between).
@@ -151,6 +160,18 @@ fn body_shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
         || sides
             .into_iter()
             .any(|side| world.trace(Hull::Point, at, side).fraction >= 1.0 && in_a_way(world, side))
+}
+
+/// Where a body let down from `at` stands: its middle as he asks the question at, 24 units
+/// over the floor. A land's places are written higher (the cook's stops at 40 over his
+/// kitchen's floor), over the kitchen's work table (26 units high), which a body at the floor
+/// walks into.
+fn standing(world: &dyn CollisionWorld, at: Vec3) -> Vec3 {
+    let down = world.trace(Hull::Player, at, at - Vec3::Z * 128.0);
+    match down.start_solid || down.fraction >= 1.0 {
+        true => at,
+        false => down.end,
+    }
 }
 
 /// What a walker has found out about the ground of his round (TB-346): whether his body
@@ -258,10 +279,12 @@ impl Round {
         }
     }
 
-    /// The stops of his round at which his body shuts a narrow way ([`body_shuts_a_way`]): a
-    /// fault of the land's row (TB-346). He stands there as written.
+    /// The stops of his round at which his body, standing there, shuts a way
+    /// ([`body_shuts_a_way`] at [`standing`]): a fault of the land's row (TB-346). He stands
+    /// there as written.
     pub(super) fn stops_in_a_way(&self, world: &dyn CollisionWorld) -> Vec<usize> {
-        let shut = |(i, s): (usize, &Stop)| body_shuts_a_way(world, s.at).then_some(i);
+        let shut =
+            |(i, s): (usize, &Stop)| body_shuts_a_way(world, standing(world, s.at)).then_some(i);
         self.stops.iter().enumerate().filter_map(shut).collect()
     }
 
@@ -587,6 +610,18 @@ mod tests {
                 "at {x} {y}"
             );
         }
+        // The work table (34 by 90, its south end 83 units from the wall) 65 units east of the
+        // hearth's stop: the aslant axis from the stop ends on it and on the wall, which face
+        // each other; the stop is beyond the way between them, not in it. Between them is.
+        world.push(Vec3::new(215.0, 867.0, 0.0), Vec3::new(249.0, 957.0, 26.0));
+        assert!(
+            !body_shuts_a_way(&world, Vec3::new(150.0, 800.0, 24.0)),
+            "beyond its end"
+        );
+        assert!(
+            body_shuts_a_way(&world, Vec3::new(232.0, 830.0, 24.0)),
+            "between them"
+        );
     }
 
     /// TB-346: the walker's width is his own (120). A passage of 4 m (128 units, the cloister's
@@ -687,7 +722,8 @@ mod tests {
 
     /// TB-346, a look at a built land (`GM_LAND=DIR`, `gm-tools land build first --out DIR`):
     /// for every person with `stops`, which of his stops his body shuts a way at, and where on
-    /// the straight lines between them (a step of 16 units; his real way bends round things).
+    /// the straight lines between them (a step of 16 units, each let down to where a body
+    /// stands; his real way bends round things).
     #[test]
     #[ignore = "a look: needs a built land in GM_LAND"]
     fn where_the_land_s_walkers_would_shut_a_way() {
@@ -715,15 +751,22 @@ mod tests {
                     .filter(|n| n.len() >= 3)
                     .map(|n| Vec3::new(n[0], n[1], n[2])),
             );
-            let shut: Vec<usize> = (0..round.len())
-                .filter(|&i| body_shuts_a_way(&world, round[i]))
+            // (As the zone asks it when it reads the land: `walk_rounds`.)
+            let stops: Vec<Stop> = round
+                .iter()
+                .map(|&at| Stop {
+                    at,
+                    yaw: None,
+                    secs: None,
+                })
                 .collect();
+            let shut = Round::new(stops, 1, 1).stops_in_a_way(&world);
             let (mut steps, mut shuts, mut runs) = (0, 0, Vec::new());
             for i in 0..round.len() {
                 let (a, b) = (round[i], round[(i + 1) % round.len()]);
                 let n = ((b - a).truncate().length() / 16.0).ceil().max(1.0) as usize;
                 for k in 0..n {
-                    let p = a + (b - a) * (k as f32 / n as f32);
+                    let p = standing(&world, a + (b - a) * (k as f32 / n as f32));
                     steps += 1;
                     if body_shuts_a_way(&world, p) {
                         shuts += 1;
