@@ -441,7 +441,7 @@ impl Looks<'_> {
                     a.slot == slot && a.ability.firearm.is_some()
                 })
             };
-            of(hand, Slot::Primary) || of(off, Slot::Secondary)
+            of(hand, Slot::Primary) || (!hand.is_empty() && of(off, Slot::Secondary))
         };
         if mode == Mode::Fps && (two || pack.is_none_or(gun)) {
             ""

@@ -222,7 +222,10 @@ impl Ring {
         };
         let mut zone = Zone::new(common::RATE, seed, vec![spawn], pack.clone());
         let post = |(encounter, origin): &(&str, Vec3)| CreatureSpawn {
-            creature: "yard_master".into(),
+            creature: match *encounter {
+                "range" => "dummy".into(),
+                _ => "yard_master".into(),
+            },
             encounter: encounter.to_string(),
             origin: *origin,
             yaw: 180.0,
@@ -531,6 +534,21 @@ fn a_master_strikes_nobody_first() {
         0,
         "he struck first at who came back"
     );
+}
+
+#[test]
+fn a_master_strikes_his_pupil_among_the_dummies() {
+    let here = MASTER - Vec3::X * 50.0;
+    let dummies = [Vec3::Y, -Vec3::X, -Vec3::Y].map(|way| ("range", here + way * 38.0));
+    let posts = [&[("yard", MASTER)], &dummies[..]].concat();
+    let mut ring = Ring::new(&content(), &posts, 1);
+    let him = ring.master("yard");
+    let (me, _) = ring.join(SOLDIER, -50.0, true);
+    ring.hold(me, buttons::PRIMARY, 200);
+    ring.hold(me, 0, 10_000);
+    assert!(ring.struck(me, him) > 0, "the pupil's blow did not land");
+    assert!(ring.struck(him, me) > 1, "he holds his blows back");
+    assert!(ring.hits.iter().all(|h| h.0 != him || h.1 == me));
 }
 
 /// Every man of that name counts, whatever the map calls his post (A-8, C-8: the one by the

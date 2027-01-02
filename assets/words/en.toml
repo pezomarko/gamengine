@@ -2420,7 +2420,7 @@ arena_do = "Fight other bound characters."
 # a step is on the map alone). `_here`: the objective in the place itself; `_first`, `_rules`
 # and `_leave`: the banner of the first time there.
 arena_step = "The Arena is open to you. Bound characters fight each other there."
-arena_away = "The Arena is open to you. Its gate is in the Town, and Travel goes there."
+arena_away = "The Arena is open to you. Travel goes there."
 arena_here = "Strike whoever has a red name. Blue names are on your side."
 arena_first = "Blue names fight beside you. Strike whoever has a red one."
 arena_rules = "No rounds and no prize. Who falls is up again in a moment."
