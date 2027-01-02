@@ -4526,6 +4526,18 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     wall, the camera had no room and the frame was the body's own back.)
   - No two people who speak stand within 6.5 m: the cook and the carter are 17 m apart,
     Stjepan 36 m from the cook.
+  - **Moved the same day (the other session's TB-295 and TB-346): the cook's post and his
+    passage stop.** The walkers' rule (a walker never comes to a stand between two solids under
+    120 u apart, furniture a body cannot step over counts, nor within 48 u of a door's mouth)
+    asks it of every stop of a round. His post lay in the 83 u gap between the work table (26 u
+    high: a wall to a body) and the south wall, and a body there shut it; it is the kitchen's
+    south-east corner now (local -688, -904; land 2978.5, 3587.75), facing the table and the
+    hearth (135 degrees), the way by the door and round the table open. His stop in the screens
+    passage is 1 m west of its middle line (land 95392, 114840 u), where a player walking up
+    the middle was held by him; the middle and 80 u on the east side stay free. The points are
+    the other session's, by its rule; the carter is 14.7 m from him. The kitchen's two sacks
+    (which stop nobody) stood on that corner and by his way to the door: they lie 1.5 m west
+    along the south wall (local -736, -906 and -762, -900), 48 u from his post.
 - **Built 2027-01-02 (board card TB-297, its fourth room): the chapter house.** The east range
   ("chapter house, dormitory over") stood as one closed box. Its middle is the chapter house now,
   one storey (the dormitory over it is not built), in the cloister's piece as the other rooms
@@ -4642,6 +4654,14 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     another piece wears the same tile (each piece has an array of its own), and no piece has
     fewer than six (`skip`, `clip`, `trigger`, `sky_day` and its tiles): another room the page
     builds as the lodge's would take it over the line again (measured here only for the lodge).
+  - **Its door admits the minds (the same day, the other session's finding on TB-342).** The
+    minds' grid stands its nodes on cell centres (land x and y 16 mod 32) and sweeps a 32 u
+    body from centre to centre; the doorway was clear only from the west jamb (local x 234) to
+    the open leaf's edge (284), which holds no centre's span, so no companion could walk in.
+    The leaf stands open behind the east jamb (x 290..296) and the doorway is clear from 234
+    to 290: `gm-tools land nav` finds a way from the court point (92806, 106796) to the room
+    point (92786, 106634), where it found no node inside. The rule for every room: a door's
+    clear opening holds a 32 u span centred on 16 mod 32 (64 u clear always does).
 - **Built 2027-01-02 (with board card TB-298): two guests seated**, now that a post may sit
   (`"pose" "sit"`, TB-339): each block's origin over a bench's seat, the zone sets him on it.
   - The pilgrim (the elder's man) on the bench south of the court's well (TB-290's; land 2948.5,
@@ -4662,6 +4682,249 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     6.5 m before him. Rejected: a second guest (a person row, its words and the content's
     bundle, for the same view); a bench east of the street (45 degrees off the mouth's line, at
     the frame's edge).
+- **Built 2027-01-02 (board card TB-299): the masters' shelter a room, the valley's fifth
+  piece.** The shelter between the Yard's north wall and the west ring (TB-199's 6 by 4 m, the
+  quarry's model `quarry_shelter` on a solid box: a body stopped at it) is a piece of its own,
+  `masters_shelter.csv`, written as the lodge's:
+  - **Its place.** The model's footprint to the unit (land 2916 to 2922 by 3520.81 to 3524.81
+    m, its door on the rings' side where the model's is, at x 2920.3 m), its bounds the land's
+    4 m grid round it, x 2912..2924, y 3520..3528 m (origin 93184, 112640, 9162; local x 0..384,
+    y 0..256, z -128..768: its roof's clip reaches the monastery's 9,900 u). Its floor is
+    286.3125 m, the height the ground had at the bounds' south edge, 0.56 m under the model's
+    floor; its eaves and ridge stand where the model's stood (9,263 and 9,302 u), so its
+    outline from the rings and the Yard is the model's.
+  - **Its room** (5.25 by 3.25 m inside, walls of dark boards on a field-stone footing, under
+    thatch, the roof's flat underside the ceiling at 3.15 m): the door 1.75 by 2.5 m in a
+    light timber frame, a barred window in each gable. The masters' table under the west
+    window with bread and cheese, a bench at it and one along the south wall facing the door,
+    the practice weapons (`weapon_stand`) west of the door, a brazier in the south-east corner
+    under the east window (a flame of 0.8 and a light of 200), a wall lamp over the weapons
+    (160). Every model of it is one the valley places already.
+  - The tester's cure (the same day): the brazier stood in the door's line and beside the south
+    bench, so a body walking in at the door's middle met its corner and one walking along the
+    bench stepped into its fire. The table stands against the north wall west of the door with
+    a bench before it, the south bench in the south-west, the brazier in the south-east corner
+    47 units from the bench's end, the weapons against the east gable beside it: the door's
+    line (local x 250 to 282) runs clear to the south wall.
+  - The walk: from the rings' side in at the door, down the door's line to the south wall and
+    out (64 and 20 ticks a second, never held); 43 of 43 drops stand and go off. The roof is
+    clip-capped from its eaves, the windows too.
+  - Bytes: `masters_shelter.bsp` 58,236 and `.lit` 10,544.
+  - **Eight tiles** (the same day, as the porter's lodge's eleven: every tile a piece's map names
+    is a layer of its own texture array, which the WebGL2 build holds in the page's memory):
+    the floor, the sill, the door's frame and the windows' bars wear the walls' `wood_dark` (no
+    `wood_plank`, no `metal_iron`); with `meadow`, `stone_rough` and `thatch` it names three of
+    its own beside the five every piece has (`skip`, `clip`, `trigger`, the sky's).
+  - **On the land** (the same day): its name in the pieces' lists, the model's row of
+    `buildings.csv` and its three boxes (walls, roof, the roof's clip) gone. Its pad,
+    `[levels] monastery` `masters_shelter`, is its bounds' rect at 286.3125 m, after the
+    Yard's and the rings' pads: it stands on the bank between them, whose last level rows of
+    nodes are 4 m outside the bounds (the Yard's at y 3516, 285.0 m; the rings' at y 3532,
+    288.0 m), and a pad after them keeps both for any level from 285.33 to 287.0 m (the banks'
+    fill of 1 in 2 and cut of 1 in 1.5 over those 4 m). Its level is the height the bounds'
+    south edge had (the Yard's cut, 9,161.75 units), so the cell of the Yard's north wall
+    moves a quarter unit at its north corners and nothing else of the Yard does. The twelve
+    nodes of the bounds alone move (read from the built land's tiles): the south row a
+    quarter unit, the middle 0.31 to 0.63 m down, the north row 1.16 m down, so the rings'
+    south lip, 3528 to 3532 m (outside the west ring's rail, which begins at 3534.06), is a
+    bank of 1.69 m over 4 m (23 degrees) from the shelter's door up to the rings' level, where
+    it rose 0.52 m. No node outside the bounds, no tree, strewn thing or solid moved; one tile
+    (c11_r13) and `land.gmlm` are written again. The trial's goal (3538 m), the three
+    masters' posts (3545 m, where each also rests on his knee between bouts and after
+    yielding), the Sparring Master's post in the Yard, the rails and the way through the
+    Yard's north gap are as they were. The masters' stores (two barrels by the east wall,
+    inside the bounds) stand on the pad, 7 and 14 units lower than on the bank.
+  - A named place, `masters_shelter` ("Masters' Shelter"), a `gm_area` of the room before the
+    monastery's with the lodge's air.
+  - Rejected: the floor on the rings' level with a step down to the Yard's side (any level
+    over 287.0 m raises the Yard's last row of nodes), the piece moved off the model's place
+    (no need: the pad holds both terraces where it is), a pad before the terraces' (their
+    banks then cut the bounds' south row to 286.31 m and fill the north row to 287.48 m: no
+    level holds the whole rect).
+  - Rejected: the rack of the Yard (`rack_long`, 180 units: longer than the room is deep);
+    the walls of `wood_plank` (light boards, a new box beside the model's dark ones).
+  - **A clip over the brazier and the weapons (the same day, the infirmary's tester).** A jump
+    from the floor by the brazier landed a body on it, in its fire, and from there on the
+    weapon stand. A clip box stands over both from their tops (36 units) to the ceiling, x 284
+    to 308 over their colliders (284 to 311), 2 units clear of the door's line (250 to 282): a
+    body walking the line that touches a box is held (the walk test held it at 282). `clip` is
+    one of the tiles every piece has, so no layer more. `masters_shelter.bsp` 59,212 bytes,
+    the `.lit` as it was.
+- **Built 2027-01-02 (board card TB-301): the infirmary a ward, the valley's sixth piece.** The
+  infirmary on the court's west side (W10 5.9's 40 by 14 m, the model `infirmary` at 3 on a
+  solid box, its door painted on) is a piece of its own, `infirmary.csv`, written by a script
+  kept outside the repository from the model's footprint:
+  - **Its place.** The model's footprint (land 2865 to 2879 by 3370 to 3410 m), its bounds the
+    land's 4 m grid round it, x 2864..2880, y 3368..3412 m (origin 91648, 107776, 8960; local x
+    0..512, y 0..1408, z -128..640), its floor at the court's 280.0 m.
+  - **Its ward** (12.5 by 38.5 m inside, the roof's flat underside the ceiling at 6.25 m):
+    plaster over a stone plinth, two rows of windows on both long sides as the model's (eight
+    below, seven above), the door 2 by 3 m in the middle of the east side under a little slate
+    hood, six buttresses. Sixteen beds with their heads to the long walls (22 units high, a body
+    walks round them), two hearths on the west wall under the model's two chimneys, the
+    infirmarian's table of pots and herbs with a bench on the ward's axis, four wall lamps, a
+    water barrel. Every model of it is one the valley places already.
+  - **Its door** is 64 units clear (local y 672 to 736), so that it holds two cells of the minds'
+    grid (land y 16 mod 32): a companion can walk in (COORD's rule of 2027-01-02, after the
+    porter's lodge's door held none).
+  - The walk: from the court in at the door, along the axis past the table to the north end and
+    out (64 and 20 ticks a second, never held); 437 of 437 drops stand and go off. The roof is
+    clip-capped from the door's hood to the model's 9,550 u, the window bands too.
+  - Bytes: `infirmary.bsp` 168,996 and `.lit` 105,260: more than the card's 40 to 150 KB, the
+    ward being the valley's second largest room after the church.
+  - **Eleven tiles** (the same day, as the porter's lodge's): the hearths, their cheeks and hoods
+    wear the walls' `stone_wall` (the fires' flames, lights and logs stay; no `soot_stone`, no
+    `coals`), the mattresses the walls' `plaster_warm` (no `cloth_cream`), the threshold the
+    floor's `paving` (no `stone_trim`): fifteen before.
+  - **On the land** (the same day): its name in the pieces' lists, the model's row of
+    `buildings.csv` and its three boxes (walls, roof, the roof's clip) gone; the model `infirmary`
+    is placed nowhere now and leaves the land's list (it stays in the scenery table). Its pad,
+    `[levels] monastery` `infirmary`, is its bounds' rect at the court's 280.0 m (the ground
+    there 278.7 to 280.5 m); the court's pad is 16 m east and keeps its level. The sixty nodes of
+    the bounds alone move (read from the built land's tiles); no node outside them, no tree,
+    strewn thing or solid. The infirmary's tile and three more are written again (the models
+    after `infirmary` in the land's list move down one).
+  - A named place, `infirmary` ("Infirmary"), a `gm_area` of the ward before the monastery's with
+    the cloister's rooms' air (the band 96 units).
+  - The infirmarian stands inside his ward now, 3 m in from the door and 1 m north of its lane
+    (the piece's local 376, 768; land 2875.75, 3392 m), facing the door: the first a body coming
+    in sees. He stood 3 m outside its east wall until the ward was a room; the herbs quest holds
+    his role, not a place (COORD's answer of 06:09).
+  - Counts: `pieces` +1 (first 7, lake and country 10), `areas` +1, `solids` and `unseen` -1
+    each, `infirmary` out of the instances; the level areas 16.
+  - **Its hearths raised (the same day, its tester's look).** The hearth stones were 14 units,
+    a step: every body walked onto one and stood in the fireplace between the cheeks, the flame
+    at its feet. They were raised to 20 units and were still a step: the ward's paving is 2
+    units thick, so a height is counted over the floor a body walks on, not over the piece's
+    z 0 (at 20 the stone stood 18 over the paving; the tester's body walked from x 124 onto it
+    at both hearths). They are 24 units now, 22 over the paving as the beds' 20 clear the step,
+    and the logs, the flame and the light stand 10 units higher than at first. The porter's
+    lodge had the same arithmetic: its hearth 14 units (12 over its paving) and the gate's
+    chest 20 (18): both are 24 now, the lodge's fire 10 units higher. The masters' brazier
+    (its collider 33 over the boards) and the barn (no hearth; its haymow's foot 70) clear it.
+  - **The infirmarian on the door's axis (the same day, its tester's look).** At local 376, 768,
+    1 m north of the door's lane, the wall hid him from the court and from 2 m before the door:
+    not seen, not named, E did nothing. He stood on the door's axis 3 m in, and a body walking
+    straight in stopped against him; he stands 3 m in and 40 units south of the axis now (local
+    360, 664; land 2875.25, 3388.75 m), facing the door (20 degrees): in its view from the court
+    (the door's 64 units show 630 to 780 at his depth from 4 m out) and out of the straight lane.
+  - **The sick (the same day, its tester's look: sixteen beds and nobody in them, so the hall
+    read empty after the first look).** Nobody lies, as no lying pose is drawn (another card's);
+    with the stances there are: a pilgrim sick with a fever seated on west bed 7 (local 88,
+    1136, the mattress's top 22 units his seat) and a recruit of the Yard with a cracked head,
+    whom the infirmarian's line speaks of, seated on east bed 2 (local 424, 272), both facing
+    the aisle; a servant of the house kneeling before hearth 1 (local 132, 392), facing the
+    fire he keeps. Each speaks (`pilgrim_sick`, `hurt_recruit`, `infirmary_servant`: persons as
+    the carter, CONTENT.md 3.5); the nearest two speakers are 9.9 m apart (the recruit and the
+    servant), the infirmarian 12.3 to 15.8 m from each. None is a brother: the house's
+    brethren are eight and the ninth is missing (the story's), so the tester's "brother on his
+    bed" and "brother kneeling" became a guest and a servant. The seated pose is the bench's (a
+    knee up, the feet on the seat): on a bed it reads as a man sitting up on it, not on its
+    edge.
+  - **A cross on the north apex (the same day, its tester: the outside plainer than the model,
+    both gables blank, the windows frameless holes).** A stone cross stands on the ridge's
+    north end where the model had one (its shaft and arms, the walls' `stone_wall`: no layer
+    more): 5,268 bytes (`infirmary.bsp` 147,612, `.lit` 66,152). Left out for the phone's
+    world budget, with what they cost: frames round the court's face's fifteen windows (a sill
+    and a lintel of the door's dark wood each) 40,424 bytes, more than the line leaves after
+    the cross (about 31,000); a window in each gable, after them, not tried.
+- **Built 2027-01-02 (board card TB-300): the monastery's barn a room, the valley's seventh
+  piece.** The barn north-west of the court (W10 5.9's 36 by 12 m, a closed model on a solid box
+  with its great doors painted on) is a piece of its own, `monastery_barn.csv`, written from the
+  porter's lodge's table and placed as the others (2.2):
+  - **Its place.** The model's footprint to the unit (land 2879 to 2891 by 3452 to 3488 m: the
+    court's dressing stands at its great doors), its bounds the land's 4 m grid round that, x
+    2876..2892, y 3448..3492 m (origin 92032, 110336, 9112; local x 0..512, y 0..1408, z
+    -128..512): 3 m of grass west of it, 4 m at each gable and 1 m before the doors, the piece's
+    `meadow` at its floor's 284.75 m (the model's floor stood at 284.8).
+  - **Its room** (10.5 by 34.5 m inside, one storey, the roof's flat underside the ceiling at
+    7 m): walls of boards over a plinth of field stone 1.5 m high (`wood_dark` over
+    `stone_rough`; `wood_plank` until its tester's look, below), a thatched gable roof with a ridge of 11.25 m. The two great doors on the
+    court's side where the model has them (4 by 5 m each, land y 3459 to 3463 and 3477 to 3481
+    m), timber frames and a board sill, each pair of leaves standing open flat against the
+    wall; the model's two smaller doors on the west side shut. A frame of posts in both walls
+    at every bay of 6 m with tie beams under the ceiling, flush with it. Between the great
+    doors a threshing floor of boards with three stooks on it and a cart by the west wall, its
+    shafts to the north; north of the second door the haymow against the north gable (4.5 m,
+    a lower step of 2.25 m before it) and fallen hay; in the south bay sacks of grain in two
+    rows, three barrels, three crates and a basket; the house's tools on a rack and a barrow by
+    the hay. Four wall lamps (a flame of 0.5 and a light of 210 each): opposite each great door,
+    on the south gable and between the doors.
+  - The walk: from the court in at the first great door, past the cart along the threshing
+    floor's west edge, out at the second and back along the front (64 and 20 ticks a second,
+    never held); 415 of 423 drops on it stand and go off. The roof is clip-capped from its
+    eaves (TB-242); the tie beams meet the ceiling, so nothing stands on them. The threshing
+    floor and the fallen hay are flush (2 u), the haymow's lower step 72 u: no step a body
+    climbs by walking.
+  - Nothing new to fetch but the piece (`monastery_barn.bsp` 124,500 and `.lit` 78,560 bytes):
+    every model in it is placed in the valley already.
+  - **On the land** (the same day): its name in the pieces' lists, the model's row of
+    `buildings.csv` and its three boxes gone, its pad the bounds' own rect at 284.75 m
+    (`[levels] monastery monastery_barn`, after the lodge's): natural ground there is 283.6 to
+    285.1 m, and the Yard's pad (285.0 m) lies 6 m east, so neither bank reaches the other's
+    level ground or the Yard's west wall. A named place, Barn (`gm_area monastery_barn`, the
+    room inside the walls, the church's air). The court's sacks, barrel and crate at the doors
+    stand on the pad's edge (their feet 9112, 9110 and 9106 u), 0.5 m off the open leaves; the
+    cart stands away since TB-338. The minds' grid goes through both doors (`land nav
+    --probe`: from the court before each door to the threshing floor and inside the second).
+  - Rejected: the leaves swung in (the wall posts stand there); the threshing floor 2 u over
+    the earth (the walk's body rose onto it); the model's slit windows (the doors and four
+    lamps light it).
+  - **Its boards dark (the same day, its tester's look).** In sun the south gable of
+    `wood_plank` read lighter and more orange than the model's dark boards beside it. Every
+    board of the table (the walls, the threshing floor, the sills, the leaves, the roof's
+    underside and its gables' faces by `under_roof`) wears the frame's `wood_dark`: the barn
+    names nine tiles where it named ten (`clip`, `dirt`, `meadow`, `skip`, `sky_day`,
+    `stone_rough`, `thatch`, `trigger`, `wood_dark`), a layer fewer of its texture array for
+    the WebGL build. `monastery_barn.bsp` 124,336 bytes, the `.lit` as it was.
+- **The infirmary's and the barn's light coarser (2027-01-02, the phone's world budget).** With
+  the masters' shelter, the infirmary and the barn on one tree, `[art] phone world` counted
+  6,339,423 bytes against its 6,291,456: the three rooms' `.bsp` and `.lit` are 545,496 bytes,
+  and most of a room's bytes are its baked light (4 a luxel: 1 in the `.bsp`, 3 in the
+  `.lit`; the infirmary's plaster alone held 16,557 of its 33,945 luxels, the barn's boards
+  15,352 of its 25,391). The maps carry no lightmap scale of their own (no BSPX lump: the
+  crouched hull's merge refuses one), and a luxel is 16 texels, so a face's light is coarser
+  only where its tile is drawn larger. A piece's table may write a tile `NAME x2` (x3, x4):
+  its faces' texture scale, the tile drawn that many times as large and its light that many
+  times as coarse (`piece.rs`). The infirmary's plaster (walls, the roof's underside and
+  gables), its roofs' slate and tile trim and its grass, and the barn's roof thatch, beaten
+  earth and grass are drawn twice as large; the boards, the hay, the stone, the flagstones
+  and everything near the eye in small pieces stay as they were. The infirmary 20,479 luxels
+  (`.bsp` 143,712, `.lit` 64,796 bytes), the barn 21,089 (117,656 and 65,420): 85,568 bytes
+  fewer, the phone's world about 37,600 bytes under its line. Frames from the same eyes before
+  and after (kept outside the repository): the hearths' and lamps' pools and the windows'
+  light read as before; the earth's and the plaster's grain is coarser. Rejected: the barn's
+  boards twice as wide (33 KB more, but boards a hand wide read as planks from a shed); a
+  lightmap scale in a BSPX lump (the engine reads none).
+- **Built 2027-01-02 (board card TB-351): the court's first view alive.** From the Yard's
+  Gateway's mouth (2954, 3423 m, the testers' C1) a newcomer saw one seated pilgrim and nothing
+  that moved ("It feels empty ... no other people, animals, smoke, carts or clutter").
+  - **A servant who walks** (`servant`, a person row; the weaponsmith's look, empty-handed). His
+    post 3 m out of the guest hall's west gable, 4 m south of its door, facing the court; his
+    `stops` the wash trough by the well (2960.5, 3391.5 m, 25 s) and the fire by the Gateway
+    (2960, 3409.5 m, 40 s). 125 m at a walk, a round of 169 to 189 s (his post's time is drawn,
+    20 to 40 s), all of it inside the frame from C1 (107.5 degrees wide, from the camera 3.4 m
+    behind the body) and a third of it within the 28 m a name shows at. All of it lies east of
+    the Yard's street and the church road's bend, the land journey's way: he crosses the church
+    road's east arm, never the way the bot walks. His stops stand on open ground, 3.6 m or more
+    off a way's formation and 5 m off the well's rest spawns; nobody who speaks is within 15 m.
+  - **A fire in the open** on the bank east of the street, 14 m from the mouth and 36 degrees
+    left of its line: the camps' logs (a `gm_prop`, as theirs are: the dressing's check lets a
+    pot stand in its fire, not a fire in its pot), a `gm_flame` of 1.6 (by day it smokes as
+    coals do) and its light, a `camp_tripod` pot over it and a bucket beside it.
+  - **The carter's salt cart** on the bank west of the street, 22 m from the mouth and 37
+    degrees right of its line, its side to the mouth: three sacks on its bed, two barrels and a
+    crate behind it. **The carter's boy** (`carter_boy`, the whelp's body look) sits on the
+    ground at its shafts (`"pose" "sit"`), facing the mouth: 22 m from it, 9.7 m from the
+    pilgrim, nothing within 6.5 m before him. The refectory's carter (TB-297) brought the salt.
+  - Kept: nothing on a way's formation, on the lines from the Gateway to the gate and to the
+    signpost, or before the pilgrim; nothing stands on another; no new model. Only the places,
+    the dressing's rows and the content's two person rows change (the pins of the first build,
+    the lake and the country; the counts: 5 colliders, 9 instances, a prop).
+  - Rejected: the gate and the barn's doors in his round (west of the journey's way: he would
+    cross it twice a round); hens or a dog (the content has no such creature); a `gm_campfire`
+    under the fire (it smokes in full, but it is a rest, and its "Sit and rest" stands beside
+    the servant's stop, where `E` should speak to him).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`

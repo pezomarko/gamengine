@@ -313,8 +313,10 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     let keys: Vec<&str> = vg.levels.iter().map(|l| l.key.as_str()).collect();
     // 15 since 2026-12-30: the training ground's pads (`training_yard`, `training_rings`),
     // added to `[levels]` by TB-196; 13 since the heart's `yard` and `rings` went with the old
-    // site (TB-200, 2026-12-31); 14 since the porter's lodge's pad (TB-298, 2027-01-02).
-    assert_eq!(keys.len(), 14, "{keys:?}");
+    // site (TB-200, 2026-12-31); 14 since the porter's lodge's pad (TB-298, 2027-01-02); 15
+    // since the masters' shelter's (TB-299, the same day); 16 since the infirmary's (TB-301);
+    // 17 since the barn's (TB-300).
+    assert_eq!(keys.len(), 17, "{keys:?}");
     let c = &vg.cutting;
     println!(
         "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",
@@ -397,7 +399,18 @@ fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
     let v = b.valley.as_ref().unwrap();
     let ps = super::piece_places(v).unwrap();
     let names: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(names, ["church", "cloister", "smithy", "porter_lodge"]);
+    assert_eq!(
+        names,
+        [
+            "church",
+            "cloister",
+            "smithy",
+            "porter_lodge",
+            "masters_shelter",
+            "infirmary",
+            "monastery_barn"
+        ]
+    );
     assert_eq!(ps[0].offset, [102912, 115008, 9408]);
     assert_eq!(
         (ps[0].mins, ps[0].maxs),
@@ -408,6 +421,16 @@ fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
     // The porter's lodge (2027-01-02, TB-298) on its own pad, the outer court's level.
     assert_eq!(ps[3].offset, [92544, 106496, 8960]);
     assert_eq!((ps[3].mins, ps[3].maxs), ([0, 0, -128], [384, 384, 256]));
+    // The masters' shelter (2027-01-02, TB-299) on its own pad, on the bank between the
+    // Yard's terrace and the rings', after both: at the bounds' south edge's height.
+    assert_eq!(ps[4].offset, [93184, 112640, 9162]);
+    assert_eq!((ps[4].mins, ps[4].maxs), ([0, 0, -128], [384, 256, 768]));
+    // The infirmary (2027-01-02, TB-301) on its own pad at the outer court's level.
+    assert_eq!(ps[5].offset, [91648, 107776, 8960]);
+    assert_eq!((ps[5].mins, ps[5].maxs), ([0, 0, -128], [512, 1408, 640]));
+    // The monastery's barn (2027-01-02, TB-300) on its own pad at the model's floor.
+    assert_eq!(ps[6].offset, [92032, 110336, 9112]);
+    assert_eq!((ps[6].mins, ps[6].maxs), ([0, 0, -128], [512, 1408, 512]));
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
     for p in &ps {
         for k in 0..2 {
@@ -1320,8 +1343,10 @@ fn the_dressing_stands_where_its_table_says() {
     // 2027-01-02): the scaffold, the crane, cut stone, timber, a bench, a cart, lime, a bucket;
     // 24 more since the outer court is dressed (TB-290): benches, a trough, firewood, stores;
     // 21 more since the church road and the way to the cloister are marked (TB-290): 18
-    // lanterns, two wayside crosses, a bench.
-    assert_eq!(rows.len(), 1330);
+    // lanterns, two wayside crosses, a bench. 9 more since the court's first view is alive
+    // (TB-351, 2027-01-02): the salt cart, its load and goods, a pot over a fire (the fire's
+    // logs a prop, as the camps' are) and a bucket.
+    assert_eq!(rows.len(), 1339);
     let models = &b.source.models;
     for r in &rows {
         let found = b.source.instances.iter().any(|i| {

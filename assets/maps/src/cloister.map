@@ -2188,14 +2188,14 @@
 }
 {
 "classname" "gm_prop"
-"origin" "-688 -904 0"
+"origin" "-736 -906 0"
 "model" "sack"
 "angle" "20"
 "tier" "detail"
 }
 {
 "classname" "gm_prop"
-"origin" "-712 -900 0"
+"origin" "-762 -900 0"
 "model" "sack"
 "angle" "80"
 "tier" "detail"

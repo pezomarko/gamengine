@@ -543,7 +543,7 @@ fn flash() -> Vec<FxVertex> {
 fn rings() -> Vec<FxVertex> {
     let mut mesh = FxMesh::default();
     let feet = Vec3::new(-60.25, 80.5, 3.0);
-    for ring in [Ring::Own, Ring::Ally, Ring::Foe, Ring::Chosen] {
+    for ring in [Ring::Ally, Ring::Foe, Ring::Chosen] {
         side_ring(&mut mesh, feet, ring);
     }
     mesh.verts
@@ -652,6 +652,7 @@ fn cases() -> Vec<(&'static str, Vec<FxVertex>)> {
 /// its edge (LOOK.md 13.14; 638,064 vertices before). The join of that day gave the slash
 /// `slim = 0.4`: as many vertices in "slash, every shape", at other places. The same day the
 /// rings lost the nine of a body's elements (576 vertices each of the 6,552 before).
+/// On 2027-01-02 the own body's gold ring went (288 of the 1,368 before).
 const PINNED: [(&str, usize, u64); 13] = [
     ("slash", 6_102, 17_030_777_686_508_809_055),
     ("slash, every shape", 17_586, 3_631_596_582_194_876_521),
@@ -661,7 +662,7 @@ const PINNED: [(&str, usize, u64); 13] = [
     ("area and burst", 615_552, 13_557_458_857_949_312_673),
     ("spark", 9_600, 12_881_431_615_291_740_131),
     ("flash", 27, 9_778_474_845_447_562_063),
-    ("rings", 1_368, 16_210_229_113_645_474_334),
+    ("rings", 1_080, 5_107_373_349_161_751_742),
     ("marks", 720, 9_658_868_504_253_100_781),
     ("shadows", 288, 15_526_662_935_654_025_505),
     ("room's edge", 2_928, 4_187_930_215_388_799_390),

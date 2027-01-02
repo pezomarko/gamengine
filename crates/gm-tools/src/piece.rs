@@ -16,6 +16,11 @@
 //! - `tex` is a tile, or tiles for parts: `paving (top); skip (sides, bottom)`; a face looks
 //!   up (top), down (bottom) or neither (sides). `plaster_warm; stone_wall (lowest 32)` is a
 //!   course of the second from the brush's foot to 32 units over the floor, the first above.
+//!   A tile written `plaster_warm x2` is drawn twice as large (its faces' texture scale 2,
+//!   2 to 4 allowed), and so is its baked light: a luxel is 16 texels, so the face's
+//!   lightmap holds a quarter of the luxels, and the piece's `.bsp` and `.lit` a quarter of
+//!   the bytes for it (2027-01-02: the infirmary's and the barn's plain walls, roofs and
+//!   grounds, for the phone's world budget; docs/WORLD.md 16).
 //! - A thing is a model of the scenery table (its colliders are its row's boxes, as every
 //!   generator writes them), a `gm_flame` (`size` in the note), a `light` (`light` and
 //!   `_color` in the note) or the `gm_spawn` that `map check` asks of every map.
@@ -442,6 +447,18 @@ impl Tex {
                 }
             }
         }
+        // A tile is one word, or one word and how many times as large it is drawn (`x2`).
+        for tile in [&all, &top, &sides, &bottom]
+            .into_iter()
+            .flatten()
+            .chain(course.as_ref().map(|c| &c.0))
+        {
+            if let Some((_, n)) = tile.split_once(' ')
+                && !matches!(n, "x2" | "x3" | "x4")
+            {
+                bail!("`{tile}`: a tile is a name, or a name and x2, x3 or x4");
+            }
+        }
         let or = |slot: Option<String>, part: &str| {
             slot.or_else(|| all.clone())
                 .ok_or_else(|| anyhow!("`{s}` names no tile for its {part}"))
@@ -621,6 +638,9 @@ fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
         "cloister" => Some(("plaster_warm", "the ranges' plaster")),
         "smithy" => Some(("wood_dark", "the shed's timber")),
         "porter_lodge" => Some(("plaster_warm", "the lodge's plaster")),
+        "masters_shelter" => Some(("wood_dark", "the shelter's boards")),
+        "infirmary" => Some(("plaster_warm x2", "the ward's plaster")),
+        "monastery_barn" => Some(("wood_dark", "the barn's boards")),
         _ => None,
     }
 }
@@ -1086,7 +1106,30 @@ pub fn generate(table: &Table) -> Result<String> {
     if !t.things.iter().any(|e| e.what == "gm_spawn") {
         bail!("the piece has no gm_spawn, which `map check` asks of every map");
     }
-    Ok(m.finish())
+    Ok(drawn_larger(&m.finish()))
+}
+
+/// The faces of a tile written `NAME xN` (`Tex::parse`) with the texture scale N: every
+/// brush writer sets a face's tile as `NAME 0 0 0 1 1`.
+fn drawn_larger(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let (body, end) = match line.strip_suffix('\n') {
+            Some(body) => (body, "\n"),
+            None => (line, ""),
+        };
+        if let Some(head) = body.strip_suffix(" 0 0 0 1 1")
+            && let Some((tile, n)) = head.rsplit_once(' ')
+            && let Some(n) = n
+                .strip_prefix('x')
+                .filter(|n| matches!(*n, "2" | "3" | "4"))
+        {
+            out.push_str(&format!("{tile} 0 0 0 {n} {n}{end}"));
+        } else {
+            out.push_str(line);
+        }
+    }
+    out
 }
 
 /// The piece's name and its map's text, from the table at `path` (`gm-tools map gen-piece`).
@@ -1115,7 +1158,15 @@ mod tests {
     const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src");
 
     /// The pieces committed so far, by name.
-    const PIECES: [&str; 4] = ["smithy", "cloister", "church", "porter_lodge"];
+    const PIECES: [&str; 7] = [
+        "smithy",
+        "cloister",
+        "church",
+        "porter_lodge",
+        "masters_shelter",
+        "infirmary",
+        "monastery_barn",
+    ];
 
     fn table(name: &str) -> Table {
         let path = std::path::Path::new(LAND).join(format!("{name}.csv"));
@@ -1150,6 +1201,17 @@ mod tests {
         assert!(Tex::parse("paving (top)").is_err(), "no tile for the sides");
         assert!(Tex::parse("a; b").is_err(), "two tiles for every face");
         assert!(Tex::parse("a (front)").is_err());
+        // A tile drawn twice as large (2027-01-02): its faces' texture scale 2.
+        let t = Tex::parse("plaster_warm x2; stone_wall (lowest 24)").unwrap();
+        assert_eq!(t.sides.as_str(), "plaster_warm x2");
+        assert!(Tex::parse("plaster_warm x5").is_err(), "2 to 4 times");
+        assert!(Tex::parse("plaster warm").is_err(), "a tile is one word");
+        assert_eq!(
+            drawn_larger(
+                "( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) plaster_warm x2 0 0 0 1 1\n( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) paving 0 0 0 1 1\n"
+            ),
+            "( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) plaster_warm 0 0 0 2 2\n( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) paving 0 0 0 1 1\n"
+        );
         assert_eq!(
             Shape::parse("prism-xz", "x,z 8,144 8,160 248,112 248,96 y 24..360").unwrap(),
             Shape::Prism {
@@ -1271,6 +1333,55 @@ mod tests {
         // its cheeks, hood and chimney, the bed and its mattress, the door's leaf, the chest and
         // its band, three clips; its things, two fires' flames and lights, and the spawn.
         assert_eq!((t.brushes.len(), t.things.len()), (42, 15));
+        // The masters' shelter (2027-01-02, TB-299): the model's footprint on the 4 m grid
+        // round it, on the bank between the Yard's terrace and the rings'; its clip to the
+        // monastery's 9900 u, so its bounds reach 768 u up.
+        let t = table("masters_shelter");
+        assert_eq!(
+            (t.study.as_str(), t.name.as_str()),
+            ("W10", "masters_shelter")
+        );
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            ([93184, 112640, 9162], [0, 0, -128], [384, 256, 768], 64)
+        );
+        // Its floors and sill, four walls in eleven rows round a door and two windows, the
+        // door's frame, four window bars, the roof, four clips (one over the brazier and the
+        // weapons since its second tester: a jump landed on them); its things, two fires'
+        // flames and lights, and the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (27, 13));
+        // The infirmary (2027-01-02, TB-301): the model's footprint on the 4 m grid round it, on
+        // the court's west grass; its clip to the model's 9550 u.
+        let t = table("infirmary");
+        assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "infirmary"));
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            ([91648, 107776, 8960], [0, 0, -128], [512, 1408, 640], 64)
+        );
+        // Its floors and sill, the long walls in bands round two rows of windows and the door,
+        // the gables, the door's frame and hood, six buttresses, the roof and its eaves boards,
+        // two hearths with their cheeks, hoods and chimneys, sixteen beds and their mattresses,
+        // six clips, and the cross on the north apex (its shaft and arms); its things, the
+        // bedrolls, six fires' flames and lights, and the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (111, 41));
+        // The monastery's barn (2027-01-02, TB-300): the model's footprint on the 4 m grid round
+        // it, 3 m of the ground west of it, 4 m at its gables and 1 m before its great doors.
+        let t = table("monastery_barn");
+        assert_eq!(
+            (t.study.as_str(), t.name.as_str()),
+            ("W10", "monastery_barn")
+        );
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            ([92032, 110336, 9112], [0, 0, -128], [512, 1408, 512], 64)
+        );
+        // Its ground, its floor in four rows round the threshing floor level with it, two sills,
+        // four walls in eight rows round two great doors, their frames, leaves and braces, nine
+        // battens on the court's side, two shut doors with their lintels, ten posts and five tie
+        // beams, the haymow in two rows and fallen hay, the roof and its clip; its things, the
+        // cart, stooks, sacks, barrels, crates, tools, four lamps with their flames and lights,
+        // the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (63, 37));
     }
 
     #[test]
@@ -1473,8 +1584,8 @@ mod tests {
             );
         }
         for want in [
-            "\"classname\" \"gm_flame\"\n\"origin\" \"104 166 30\"\n\"size\" \"1\"",
-            "\"classname\" \"light\"\n\"origin\" \"104 166 44\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
+            "\"classname\" \"gm_flame\"\n\"origin\" \"104 166 40\"\n\"size\" \"1\"",
+            "\"classname\" \"light\"\n\"origin\" \"104 166 54\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
             " stone_wall 0 0 0 1 1",
             " paving 0 0 0 1 1",
             " roof_slate 0 0 0 1 1",
@@ -1496,6 +1607,157 @@ mod tests {
         }
         // The roof's underside and its gables' faces wear the walls' plaster (`under_roof`).
         assert!(text.contains("underside and its ends `plaster_warm`, the lodge's plaster"));
+        // Nothing of the journey moves with it: the places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
+    #[test]
+    fn the_masters_shelter_holds_their_benches_a_table_a_brazier_and_weapons() {
+        // 2027-01-02, TB-299: the shelter by the rings a room the masters rest in; every model
+        // of it is one the valley places already.
+        let text = generate(&table("masters_shelter")).unwrap();
+        // The brazier's fire and the wall lamp, each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 2);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 2);
+        for (model, n) in [
+            ("bench", 2),
+            ("table", 1),
+            ("brazier", 1),
+            ("weapon_stand", 1),
+            ("lantern", 1),
+            ("bread_basket", 1),
+            ("cheese", 1),
+        ] {
+            assert_eq!(
+                text.matches(&format!("\"model\" \"{model}\"")).count(),
+                n,
+                "{model}"
+            );
+        }
+        for want in [
+            "\"classname\" \"gm_flame\"\n\"origin\" \"296 52 30\"\n\"size\" \"0.8\"",
+            "\"classname\" \"light\"\n\"origin\" \"296 52 48\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
+            " thatch 0 0 0 1 1",
+            " stone_rough 0 0 0 1 1",
+            " wood_dark 0 0 0 1 1",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        // The roof's underside and its gables' faces wear the walls' boards (`under_roof`).
+        assert!(text.contains("underside and its ends `wood_dark`, the shelter's boards"));
+        // Its tiles kept few (the WebGL build holds a layer of the piece's own array for each):
+        // no `wood_plank`, no `metal_iron`.
+        for gone in [" wood_plank 0 0 0 1 1", " metal_iron 0 0 0 1 1"] {
+            assert!(!text.contains(gone), "{gone}");
+        }
+        // Nothing of the trial moves with it: the rings' places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge", "gm_creature"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
+    #[test]
+    fn the_infirmary_holds_its_beds_its_fires_and_a_table_of_herbs() {
+        // 2027-01-02, TB-301: the infirmary a ward; every model of it is one the valley places
+        // already.
+        let text = generate(&table("infirmary")).unwrap();
+        // The two hearths and four wall lamps, each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 6);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 6);
+        for (model, n) in [
+            ("bedroll", 16),
+            ("table", 1),
+            ("bench", 1),
+            ("pots", 2),
+            ("basket", 1),
+            ("barrel", 1),
+            ("lantern", 4),
+            ("campfire_logs", 2),
+        ] {
+            assert_eq!(
+                text.matches(&format!("\"model\" \"{model}\"")).count(),
+                n,
+                "{model}"
+            );
+        }
+        // Its plaster, roofs and grass drawn twice as large, and so their light (2027-01-02,
+        // the phone's world budget): a quarter of the luxels on them; the stone and the
+        // flagstones as they were.
+        for want in [
+            " stone_wall 0 0 0 1 1",
+            " paving 0 0 0 1 1",
+            " plaster_warm 0 0 0 2 2",
+            " roof_slate 0 0 0 2 2",
+            " roof_tile 0 0 0 2 2",
+            " meadow 0 0 0 2 2",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        assert!(text.contains("underside and its ends `plaster_warm x2`, the ward's plaster"));
+        assert!(!text.contains(" x2 0 0 0 1 1"));
+        // Its tiles kept few (the WebGL build holds a layer of the piece's own array for each):
+        // no `soot_stone`, `coals`, `cloth_cream` or `stone_trim`.
+        for gone in [
+            " soot_stone 0",
+            " coals 0",
+            " cloth_cream 0",
+            " stone_trim 0",
+        ] {
+            assert!(!text.contains(gone), "{gone}");
+        }
+        // The infirmarian is the land's, as every person is.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge", "gm_creature"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
+    #[test]
+    fn the_monastery_s_barn_holds_its_threshing_floor_its_hay_its_grain_and_lamps() {
+        // 2027-01-02, TB-300: the barn north-west of the court a room, the valley's seventh
+        // piece.
+        let text = generate(&table("monastery_barn")).unwrap();
+        // Four wall lamps, each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 4);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 4);
+        for (model, n) in [
+            ("lantern", 4),
+            ("cart", 1),
+            ("sheaf", 3),
+            ("sack", 11),
+            ("barrel", 3),
+            ("crate", 3),
+            ("basket", 1),
+            ("tool_rack", 1),
+            ("barrow", 1),
+            // The leaves are boards of the table, not the pair's `door` model.
+            ("door", 0),
+        ] {
+            assert_eq!(
+                text.matches(&format!("\"model\" \"{model}\"")).count(),
+                n,
+                "{model}"
+            );
+        }
+        // The roof's thatch, the beaten earth and the grass drawn twice as large, and so
+        // their light (2027-01-02, the phone's world budget); the hay, the boards and the stone
+        // as they were.
+        for want in [
+            " thatch 0 0 0 1 1",
+            " thatch 0 0 0 2 2",
+            " dirt 0 0 0 2 2",
+            " meadow 0 0 0 2 2",
+            " stone_rough 0 0 0 1 1",
+            " wood_dark 0 0 0 1 1",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        // The roof's underside and its gables' faces wear the walls' boards (`under_roof`).
+        assert!(text.contains("underside and its ends `wood_dark`, the barn's boards"));
+        // Its boards dark, as the model's (2027-01-02, its tester: `wood_plank` read too light
+        // beside it), which is also one tile fewer for the WebGL build.
+        assert!(!text.contains(" wood_plank 0"));
         // Nothing of the journey moves with it: the places are the land's.
         for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
             assert!(!text.contains(&format!("\"{class}\"")), "{class}");
@@ -1773,6 +2035,45 @@ mod tests {
             [262.0, 340.0],
         ];
         println!("{}", walk("porter_lodge", &lodge, 2.0));
+        // The masters' shelter (2027-01-02, TB-299): from the rings' side in at its door,
+        // down the door's line to the south wall between the benches and the brazier, and out.
+        let shelter = [
+            [266.0, 230.0],
+            [266.0, 180.0],
+            [266.0, 120.0],
+            [266.0, 60.0],
+            [266.0, 120.0],
+            [266.0, 180.0],
+            [266.0, 230.0],
+        ];
+        println!("{}", walk("masters_shelter", &shelter, 2.0));
+        // The infirmary (2027-01-02, TB-301): from the court in at its door, along the ward's
+        // axis past the table to its north end, and back out.
+        let ward = [
+            [500.0, 704.0],
+            [420.0, 704.0],
+            [320.0, 704.0],
+            [320.0, 900.0],
+            [256.0, 1100.0],
+            [320.0, 900.0],
+            [320.0, 704.0],
+            [420.0, 704.0],
+            [500.0, 704.0],
+        ];
+        println!("{}", walk("infirmary", &ward, 2.0));
+        // The monastery's barn (2027-01-02, TB-300): from the court in at the first great door,
+        // north past the cart and along the threshing floor's west edge to the second, out into
+        // the court and back along the barn's front to the first.
+        let barn = [
+            [576.0, 416.0],
+            [420.0, 416.0],
+            [330.0, 416.0],
+            [330.0, 992.0],
+            [420.0, 992.0],
+            [576.0, 992.0],
+            [576.0, 416.0],
+        ];
+        println!("{}", walk("monastery_barn", &barn, 2.0));
     }
 
     /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
@@ -1954,6 +2255,9 @@ mod tests {
             ("cloister", 2.0),
             ("church", 24.0),
             ("porter_lodge", 2.0),
+            ("masters_shelter", 2.0),
+            ("infirmary", 2.0),
+            ("monastery_barn", 2.0),
         ] {
             let (world, t) = on_land(name);
             let o = glam::Vec3::new(t.offset[0] as f32, t.offset[1] as f32, t.offset[2] as f32);

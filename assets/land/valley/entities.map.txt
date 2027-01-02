@@ -100,6 +100,39 @@
 }
 {
 "classname" "gm_area"
+"key" "masters_shelter"
+"origin" "93408 112730 9546"
+"size" "168 104 1280"
+"ambience" "hall"
+"ambience_band" "48"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "infirmary"
+"origin" "91904 108480 9344"
+"size" "400 1232 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "monastery_barn"
+"origin" "92320 111040 9496"
+"size" "336 1104 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
@@ -400,9 +433,9 @@
 "classname" "gm_creature"
 "creature" "cook"
 "encounter" "cook"
-"origin" "95230 114840 9480"
-"angle" "30"
-"stops" "95424 114840 9480 270; 95424 114560 9480 270; 95150 114800 9480 180"
+"origin" "95312 114808 9480"
+"angle" "135"
+"stops" "95392 114840 9480 270; 95424 114560 9480 270; 95150 114800 9480 180"
 }
 {
 "classname" "gm_creature"
@@ -422,8 +455,32 @@
 "classname" "gm_creature"
 "creature" "infirmarian"
 "encounter" "infirmarian"
-"origin" "92224 108608 9009"
-"angle" "330"
+"origin" "92008 108440 9000"
+"angle" "20"
+}
+{
+"classname" "gm_creature"
+"creature" "pilgrim_sick"
+"encounter" "pilgrim_sick"
+"origin" "91736 108912 9020"
+"angle" "0"
+"pose" "sit"
+}
+{
+"classname" "gm_creature"
+"creature" "hurt_recruit"
+"encounter" "hurt_recruit"
+"origin" "92072 108048 9020"
+"angle" "180"
+"pose" "sit"
+}
+{
+"classname" "gm_creature"
+"creature" "infirmary_servant"
+"encounter" "infirmary_servant"
+"origin" "91780 108168 9000"
+"angle" "180"
+"pose" "kneel"
 }
 {
 "classname" "gm_creature"
@@ -483,6 +540,22 @@
 "encounter" "recruit_bow"
 "origin" "92992 110944 9160"
 "angle" "69"
+}
+{
+"classname" "gm_creature"
+"creature" "servant"
+"encounter" "servant"
+"origin" "95088 107136 9000"
+"angle" "180"
+"stops" "94736 108528 9000 180 25; 94720 109104 9045 45 40"
+}
+{
+"classname" "gm_creature"
+"creature" "carter_boy"
+"encounter" "carter_boy"
+"origin" "93931 109152 9055"
+"angle" "45"
+"pose" "sit"
 }
 {
 "classname" "gm_creature"
@@ -3078,6 +3151,23 @@
 "light" "250"
 "_color" "255 150 70"
 "origin" "94771 109805 9176"
+}
+{
+"classname" "gm_prop"
+"model" "campfire_logs"
+"origin" "94768 109152 9006"
+"angle" "0"
+}
+{
+"classname" "gm_flame"
+"size" "1.6"
+"origin" "94768 109152 9030"
+}
+{
+"classname" "light"
+"light" "250"
+"_color" "255 170 90"
+"origin" "94768 109152 9046"
 }
 {
 "classname" "gm_flame"

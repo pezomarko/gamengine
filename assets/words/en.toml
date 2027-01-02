@@ -1713,6 +1713,44 @@ line = "A guest of the house. He brought its salt and waits for his flour."
 prompt = "Talk to the carter"
 hello = "Salt up from the marsh, flour back down. The brothers feed whoever brings the salt."
 
+# The court's first view alive (TB-351, 2027-01-02): a servant who walks a round through what a
+# newcomer sees from the Yard's Gateway (the guest hall, the well, the fire by the Gateway), and
+# the carter's boy, seated by the salt cart in the court. Working text, listed for the story.
+[person.servant]
+name = "Servant"
+a = "a servant"
+line = "A servant of the house. He carries its water and waits on its guests."
+prompt = "Talk to the servant"
+hello = "From the well to the pot, from the pot to the guests. The Yard drinks what is left."
+
+[person.carter_boy]
+name = "Carter's Boy"
+a = "the carter's boy"
+line = "The carter's son. He minds the salt cart while his father eats."
+prompt = "Talk to the carter's boy"
+hello = "Father eats with the brothers. I mind the salt, or the pilgrims would season their soup."
+
+[person.pilgrim_sick]
+name = "Sick Pilgrim"
+a = "a sick pilgrim"
+line = "A guest of the house. A fever caught him on the road and keeps him here."
+prompt = "Talk to the sick pilgrim"
+hello = "The fever broke last night. The brothers say I may walk on by Sunday."
+
+[person.hurt_recruit]
+name = "Hurt Recruit"
+a = "a hurt recruit"
+line = "New to the king's host. The Yard cracked his head."
+prompt = "Talk to the hurt recruit"
+hello = "I looked away from the Sparring Master once. Only once."
+
+[person.infirmary_servant]
+name = "Servant"
+a = "a servant"
+line = "A servant of the house. He keeps the infirmary's fires."
+prompt = "Talk to the servant"
+hello = "The sick must not be cold. I have not let these fires go out all winter."
+
 # ---------- things in the world one can use (app/screens.rs:87-103) ----------
 [use]
 campfire = "Sit and rest"
@@ -2202,6 +2240,21 @@ line = "The house's books, shelved beside the writing room."
 name = "Porter's Lodge"
 the = "the porter's lodge"
 line = "The porter's room by the gate: his fire, his bed and the gate's keys."
+
+[place.masters_shelter]
+name = "Masters' Shelter"
+the = "the masters' shelter"
+line = "The sparring masters' room: benches, a brazier and the practice weapons."
+
+[place.infirmary]
+name = "Infirmary"
+the = "the infirmary"
+line = "The brothers' hall for the sick: its beds, its fires and its herbs."
+
+[place.monastery_barn]
+name = "Barn"
+the = "the barn"
+line = "The house's barn: its hay, its grain and its cart."
 
 [place.mill]
 name = "Mill"
