@@ -1303,11 +1303,11 @@ the guest hall,a cart,cart,96176,107712,8887,80,1,ground,,,"unloaded by the nort
 the infirmary,firewood,woodpile,92144,108080,8947,0,1,ground,,,"against the east wall between two buttresses south of the door, the log ends to the court (TB-290)"
 the infirmary,firewood,woodpile,92144,108240,8952,0,1,ground,,,the next bay north (TB-290)
 the infirmary,a bench for the sick,bench,92147,108723,8967,0,1,ground,,,"against the east wall between two buttresses north of the door, behind the infirmarian (TB-290)"
-the barn,sacks of grain,sack,92544,111462,9118,20,1,ground,,,north of the north great door (TB-290)
-the barn,sacks of grain,sack,92547,111491,9119,80,1,ground,,,(TB-290)
+the barn,sacks of grain,sack,92544,111462,9112,20,1,ground,,,"north of the north great door (TB-290); its foot on the barn's pad since it is a piece (TB-300, was 9118)"
+the barn,sacks of grain,sack,92547,111491,9112,80,1,ground,,,"(TB-290); on the pad (TB-300, was 9119)"
 the barn,a cart,cart,92352,109376,8987,60,1,ground,,,"between the infirmary's north end and the barn, where the court sees it past the Yard's south-west corner (TB-290, moved by TB-338)"
-the barn,a barrel,barrel,92544,110643,9090,0,1,ground,,,south of the south great door (TB-290)
-the barn,a crate,crate_big,92550,110598,9088,15,1,ground,,,(TB-290)
+the barn,a barrel,barrel,92544,110643,9110,0,1,ground,,,"south of the south great door (TB-290), 0.5 m off its open leaf; on the pad's edge (TB-300, was 9090)"
+the barn,a crate,crate_big,92550,110598,9106,15,1,ground,,,"(TB-290); on the pad's edge (TB-300, was 9088)"
 the church road,a lantern,lantern_post,95086,108842,8961,100.255,1,ground,,,"on the church road's south-east side, 28 m from the well's bend, its lamp over the way (TB-290)"
 the church road,a lantern,lantern_post,96175,109230,8972,123.791,1,ground,,,"on the church road's south-east side, 63 m from the well's bend, its lamp over the way (TB-290)"
 the church road,a lantern,lantern_post,96997,110054,9019,149.171,1,ground,,,"on the church road's south-east side, 98 m from the well's bend, its lamp over the way (TB-290)"

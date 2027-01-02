@@ -623,6 +623,7 @@ fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
         "porter_lodge" => Some(("plaster_warm", "the lodge's plaster")),
         "masters_shelter" => Some(("wood_dark", "the shelter's boards")),
         "infirmary" => Some(("plaster_warm", "the ward's plaster")),
+        "monastery_barn" => Some(("wood_plank", "the barn's boards")),
         _ => None,
     }
 }
@@ -1117,13 +1118,14 @@ mod tests {
     const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src");
 
     /// The pieces committed so far, by name.
-    const PIECES: [&str; 6] = [
+    const PIECES: [&str; 7] = [
         "smithy",
         "cloister",
         "church",
         "porter_lodge",
         "masters_shelter",
         "infirmary",
+        "monastery_barn",
     ];
 
     fn table(name: &str) -> Table {
@@ -1309,6 +1311,24 @@ mod tests {
         // two hearths with their cheeks, hoods and chimneys, sixteen beds and their mattresses,
         // six clips; its things, the bedrolls, six fires' flames and lights, and the spawn.
         assert_eq!((t.brushes.len(), t.things.len()), (109, 41));
+        // The monastery's barn (2027-01-02, TB-300): the model's footprint on the 4 m grid round
+        // it, 3 m of the ground west of it, 4 m at its gables and 1 m before its great doors.
+        let t = table("monastery_barn");
+        assert_eq!(
+            (t.study.as_str(), t.name.as_str()),
+            ("W10", "monastery_barn")
+        );
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            ([92032, 110336, 9112], [0, 0, -128], [512, 1408, 512], 64)
+        );
+        // Its ground, its floor in four rows round the threshing floor level with it, two sills,
+        // four walls in eight rows round two great doors, their frames, leaves and braces, nine
+        // battens on the court's side, two shut doors with their lintels, ten posts and five tie
+        // beams, the haymow in two rows and fallen hay, the roof and its clip; its things, the
+        // cart, stooks, sacks, barrels, crates, tools, four lamps with their flames and lights,
+        // the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (63, 37));
     }
 
     #[test]
@@ -1634,6 +1654,49 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_monastery_s_barn_holds_its_threshing_floor_its_hay_its_grain_and_lamps() {
+        // 2027-01-02, TB-300: the barn north-west of the court a room, the valley's seventh
+        // piece.
+        let text = generate(&table("monastery_barn")).unwrap();
+        // Four wall lamps, each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 4);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 4);
+        for (model, n) in [
+            ("lantern", 4),
+            ("cart", 1),
+            ("sheaf", 3),
+            ("sack", 11),
+            ("barrel", 3),
+            ("crate", 3),
+            ("basket", 1),
+            ("tool_rack", 1),
+            ("barrow", 1),
+            // The leaves are boards of the table, not the pair's `door` model.
+            ("door", 0),
+        ] {
+            assert_eq!(
+                text.matches(&format!("\"model\" \"{model}\"")).count(),
+                n,
+                "{model}"
+            );
+        }
+        for want in [
+            " thatch 0 0 0 1 1",
+            " dirt 0 0 0 1 1",
+            " stone_rough 0 0 0 1 1",
+            " wood_plank 0 0 0 1 1",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        // The roof's underside and its gables' faces wear the walls' boards (`under_roof`).
+        assert!(text.contains("underside and its ends `wood_plank`, the barn's boards"));
+        // Nothing of the journey moves with it: the places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
     /// A body walked by gm-core's mover along `route` (the piece's own x and y), on flat land
     /// level with the piece's floor and holed under its bounds, the piece placed as the land
     /// places it (WORLD.md 2.2), at 64 and 20 ticks a second; every tick it is in nothing,
@@ -1931,6 +1994,19 @@ mod tests {
             [500.0, 704.0],
         ];
         println!("{}", walk("infirmary", &ward, 2.0));
+        // The monastery's barn (2027-01-02, TB-300): from the court in at the first great door,
+        // north past the cart and along the threshing floor's west edge to the second, out into
+        // the court and back along the barn's front to the first.
+        let barn = [
+            [576.0, 416.0],
+            [420.0, 416.0],
+            [330.0, 416.0],
+            [330.0, 992.0],
+            [420.0, 992.0],
+            [576.0, 992.0],
+            [576.0, 416.0],
+        ];
+        println!("{}", walk("monastery_barn", &barn, 2.0));
     }
 
     /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
@@ -2114,6 +2190,7 @@ mod tests {
             ("porter_lodge", 2.0),
             ("masters_shelter", 2.0),
             ("infirmary", 2.0),
+            ("monastery_barn", 2.0),
         ] {
             let (world, t) = on_land(name);
             let o = glam::Vec3::new(t.offset[0] as f32, t.offset[1] as f32, t.offset[2] as f32);

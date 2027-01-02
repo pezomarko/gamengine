@@ -2213,6 +2213,11 @@ name = "Infirmary"
 the = "the infirmary"
 line = "The brothers' hall for the sick: its beds, its fires and its herbs."
 
+[place.monastery_barn]
+name = "Barn"
+the = "the barn"
+line = "The house's barn: its hay, its grain and its cart."
+
 [place.mill]
 name = "Mill"
 the = "the mill"

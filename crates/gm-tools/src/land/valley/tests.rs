@@ -314,8 +314,9 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     // 15 since 2026-12-30: the training ground's pads (`training_yard`, `training_rings`),
     // added to `[levels]` by TB-196; 13 since the heart's `yard` and `rings` went with the old
     // site (TB-200, 2026-12-31); 14 since the porter's lodge's pad (TB-298, 2027-01-02); 15
-    // since the masters' shelter's (TB-299, the same day); 16 since the infirmary's (TB-301).
-    assert_eq!(keys.len(), 16, "{keys:?}");
+    // since the masters' shelter's (TB-299, the same day); 16 since the infirmary's (TB-301);
+    // 17 since the barn's (TB-300).
+    assert_eq!(keys.len(), 17, "{keys:?}");
     let c = &vg.cutting;
     println!(
         "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",
@@ -406,7 +407,8 @@ fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
             "smithy",
             "porter_lodge",
             "masters_shelter",
-            "infirmary"
+            "infirmary",
+            "monastery_barn"
         ]
     );
     assert_eq!(ps[0].offset, [102912, 115008, 9408]);
@@ -426,6 +428,9 @@ fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
     // The infirmary (2027-01-02, TB-301) on its own pad at the outer court's level.
     assert_eq!(ps[5].offset, [91648, 107776, 8960]);
     assert_eq!((ps[5].mins, ps[5].maxs), ([0, 0, -128], [512, 1408, 640]));
+    // The monastery's barn (2027-01-02, TB-300) on its own pad at the model's floor.
+    assert_eq!(ps[6].offset, [92032, 110336, 9112]);
+    assert_eq!((ps[6].mins, ps[6].maxs), ([0, 0, -128], [512, 1408, 512]));
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
     for p in &ps {
         for k in 0..2 {

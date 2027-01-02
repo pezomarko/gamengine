@@ -678,6 +678,7 @@ mod tests {
             "porter_lodge",
             "masters_shelter",
             "infirmary",
+            "monastery_barn",
         ] {
             let report = check(&load(name), None);
             assert!(report.faults.is_empty(), "{name}: {:?}", report.faults);

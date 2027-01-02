@@ -218,8 +218,8 @@ pub fn air(v: &Valley) -> Result<Vec<(String, String)>> {
 
 /// A piece of the valley (W10 5.2): its name, its origin in the land (units) and its bounds
 /// about it, as its table (`church.csv`, `cloister.csv`, `smithy.csv`, `porter_lodge.csv`,
-/// `masters_shelter.csv`, `infirmary.csv`) gives them, read by the pieces' own reader (`crate::piece::Table`,
-/// the map generator's).
+/// `masters_shelter.csv`, `infirmary.csv`, `monastery_barn.csv`) gives them, read by the
+/// pieces' own reader (`crate::piece::Table`, the map generator's).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PieceAt {
     pub name: String,
@@ -229,7 +229,8 @@ pub struct PieceAt {
 }
 
 /// The pieces' places, from their tables (the porter's lodge since 2027-01-02, TB-298; the
-/// masters' shelter and the infirmary the same day, TB-299 and TB-301).
+/// masters' shelter, the infirmary and the monastery's barn the same day, TB-299, TB-301 and
+/// TB-300).
 pub fn piece_places(v: &Valley) -> Result<Vec<PieceAt>> {
     let mut out = Vec::new();
     for name in [
@@ -239,6 +240,7 @@ pub fn piece_places(v: &Valley) -> Result<Vec<PieceAt>> {
         "porter_lodge",
         "masters_shelter",
         "infirmary",
+        "monastery_barn",
     ] {
         let path = v.dir.join(format!("{name}.csv"));
         let text = std::fs::read_to_string(&path)
