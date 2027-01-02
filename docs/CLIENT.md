@@ -1154,7 +1154,10 @@ what `FromZone::Hit` says the own hand took off somebody's health; healed is wha
 fight ends, and as the zone is left, the sums are said in a toast and so in the chat's log:
 "Fight over: 1240 damage dealt, 310 healed.", "Dungeon, in all: 58700 damage dealt, 11200
 healed." (`app/tally.rs`). The count is kept whether or not it is shown, so switching it on
-in a fight shows the fight. Open: the squad's part and the party's are not counted; nothing
+in a fight shows the fight. It is one character's (2027-01-02, TB-320): who leaves for the
+characters' screen and comes in again, as itself or as another, begins at nothing, and
+nothing is said, for the chat's log is emptied there too; who was cut off and comes back into
+the same zone goes on. Open: the squad's part and the party's are not counted; nothing
 is written to a file.
 
 Where the lanes stand is a `HudLayout`, in pixels: `HudLayout::of(size, scale, touch)`
