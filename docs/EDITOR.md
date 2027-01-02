@@ -212,7 +212,12 @@ a plot, a pad, a way or a clearing is written in the item's own precision (the f
 its numbers have, at most two): a drag's centimetres on a table of whole metres shift nothing
 and dirty no number (3340 stays 3340, never 3339.99), a shift of nothing writes nothing, and a
 value is replaced in its own place on the line, so aligning spaces (`key = "green",  box`)
-stay. A set of a pad or a plot answers with warnings too: a pad's level more than 5 m from the
+stay; a nested table on the item's line (`swathes = { rect_m = [...], along = "y" }`) shifts
+its geometry with the item's, by the same rule (the tester's G4: the swathes had stayed behind).
+A thing is not in the way of itself: its own built instance (where its row stood when the land
+was built) and the solids its row `replaces` or `hides` are left out of its warnings (a shrine
+turned in place had been told it stood inside its own pillar and on its own instance). A set of
+a pad or a plot answers with warnings too: a pad's level more than 5 m from the
 ground under its middle ("a cliff, unless that is wanted"), a plot laid across a drawn solid 5 m
 long or more (a wall, a house; a haystack's own collider in its field is not one; a pad is
 not told: it stands under buildings by design), which the land's check does not see. A person

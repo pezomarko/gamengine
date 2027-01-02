@@ -201,8 +201,24 @@ impl Built {
 
     /// Why a thing should not stand at `(x, y)` with its foot at `z` (units), each a warning
     /// in words, or none: off every zone or in another one than `zone`; in the water; inside a
-    /// solid that is drawn (a wall, a house); inside a piece; on another thing.
-    pub fn trouble(&self, x: f64, y: f64, z: f64, zone: &str, name: &str) -> Vec<String> {
+    /// solid that is drawn (a wall, a house); inside a piece; on another thing. A thing is not
+    /// in the way of itself: `own` are the places (units) of its own built instance (where its
+    /// row stood when the land was built) and of the solids its row replaces or hides; a solid
+    /// whose footprint's middle and an instance that stand within 12 units of one of them are
+    /// left out.
+    pub fn trouble(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        zone: &str,
+        name: &str,
+        own: &[[f64; 2]],
+    ) -> Vec<String> {
+        let is_own = |px: f64, py: f64| {
+            own.iter()
+                .any(|o| (o[0] - px).abs() <= 12.0 && (o[1] - py).abs() <= 12.0)
+        };
         let mut out = Vec::new();
         match self.world.zone_at(x as f32, y as f32) {
             None => out.push(format!("{name} stands outside every zone of the land")),
@@ -240,6 +256,9 @@ impl Built {
             for &k in list {
                 let s = &solids[k];
                 let f = footprint(s);
+                if is_own(f64::from(s.at[0]), f64::from(s.at[1])) {
+                    continue;
+                }
                 if inside(&f.corners, x, y) && z + 8.0 >= f.base && z + 8.0 <= f.top {
                     out.push(format!(
                         "{name} stands inside a solid ({} high over {:.1} m of ground{})",
@@ -251,7 +270,7 @@ impl Built {
                 }
             }
         }
-        if let Some((i, d)) = self.nearest(x, y, 16.0)
+        if let Some((i, d)) = self.nearest_but(x, y, 16.0, &is_own)
             && d < 16.0
         {
             out.push(format!(
@@ -368,6 +387,17 @@ impl Built {
 
     /// The instance nearest to a point within `within` units, and how far.
     pub fn nearest(&self, x: f64, y: f64, within: f64) -> Option<(&Inst, f64)> {
+        self.nearest_but(x, y, within, &|_, _| false)
+    }
+
+    /// The nearest instance, leaving out those at places `skip` says are the thing's own.
+    fn nearest_but(
+        &self,
+        x: f64,
+        y: f64,
+        within: f64,
+        skip: &dyn Fn(f64, f64) -> bool,
+    ) -> Option<(&Inst, f64)> {
         let c = [(x / GRID).floor() as i32, (y / GRID).floor() as i32];
         let reach = (within / GRID).ceil() as i32;
         let mut best: Option<(&Inst, f64)> = None;
@@ -378,6 +408,9 @@ impl Built {
                 };
                 for &k in list {
                     let i = &self.instances[k];
+                    if skip(i.at[0], i.at[1]) {
+                        continue;
+                    }
                     let d = ((i.at[0] - x).powi(2) + (i.at[1] - y).powi(2)).sqrt();
                     if d <= within && best.is_none_or(|(_, b)| d < b) {
                         best = Some((i, d));

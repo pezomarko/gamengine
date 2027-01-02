@@ -727,7 +727,7 @@ fn shifted_cell(text: &str, dx: f64, dy: f64) -> Option<String> {
 }
 
 /// The values a move writes (`key`, the value's text).
-type Values = Vec<(&'static str, String)>;
+type Values = Vec<(String, String)>;
 
 /// The values that move a `params.toml` item or a clearing by `(dx, dy)` metres: every
 /// geometry it has, shifted in its own precision (G3: a drag's 0.01 m on a table of whole
@@ -746,7 +746,7 @@ fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<(Values, [
         let d = params::precision_of(v);
         applied = [params::snap(dx, d), params::snap(dy, d)];
         if let Some(cell) = shifted_cell(v, dx, dy) {
-            cs.push(("points_m", cell));
+            cs.push(("points_m".to_string(), cell));
         }
         return Ok((cs, applied));
     }
@@ -758,7 +758,7 @@ fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<(Values, [
         .item(t.line)
         .ok_or_else(|| anyhow!("no item at line {}", t.line + 1))?;
     let mut geometry = false;
-    for key in ["rect_m", "at_m", "centre_m", "line_m", "points_m", "box"] {
+    for key in GEOMETRY {
         let Some(text) = item.get(key) else {
             continue;
         };
@@ -769,27 +769,69 @@ fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<(Values, [
         } else {
             1.0
         };
-        let d = params::precision_of(text);
-        let (sx, sy) = (params::snap(dx / scale, d), params::snap(dy / scale, d));
-        if sx == 0.0 && sy == 0.0 {
+        let Some((value, shift)) = shifted_text(key, text, dx / scale, dy / scale) else {
+            continue;
+        };
+        applied = [shift[0] * scale, shift[1] * scale];
+        cs.push((key.to_string(), value));
+    }
+    // A nested table on the item's line (`swathes = { rect_m = [...], along = "y" }`, G4):
+    // its geometry shifts with the item's, each value in its own place and precision.
+    for (k, v) in &item.pairs {
+        if !v.trim_start().starts_with('{') {
             continue;
         }
-        applied = [sx * scale, sy * scale];
-        let s = shifted(&item.numbers(key), sx, sy);
-        cs.push((
-            key,
-            if key == "line_m" || key == "points_m" {
-                let pts: Vec<[f64; 2]> = s.chunks(2).map(|c| [c[0], c[1]]).collect();
-                params::point_list_at(&pts, d)
-            } else {
-                params::list_at(&s, d)
-            },
-        ));
+        let Some(nested) = params::pairs_of(v) else {
+            continue;
+        };
+        let mut text = v.clone();
+        let mut changed = false;
+        for (nk, nv) in &nested {
+            if !GEOMETRY.contains(&nk.as_str()) {
+                continue;
+            }
+            geometry = true;
+            let Some((value, _)) = shifted_text(nk, nv, dx, dy) else {
+                continue;
+            };
+            let Some((open, close)) = text.find('{').zip(text.rfind('}')) else {
+                continue;
+            };
+            if let Some((a, b)) = params::value_span(&text[open + 1..close], nk) {
+                let (a, b) = (open + 1 + a, open + 1 + b);
+                text = format!("{}{value}{}", &text[..a], &text[b..]);
+                changed = true;
+            }
+        }
+        if changed {
+            cs.push((k.clone(), text));
+        }
     }
     if !geometry {
         bail!("{} has nothing the editor can move", t.name);
     }
     Ok((cs, applied))
+}
+
+/// The keys of an item that are geometry in metres.
+const GEOMETRY: [&str; 6] = ["rect_m", "at_m", "centre_m", "line_m", "points_m", "box"];
+
+/// A geometry value's text shifted by `(dx, dy)` metres in its own precision, with the
+/// shift as written; none when the shift is nothing in that precision.
+fn shifted_text(key: &str, text: &str, dx: f64, dy: f64) -> Option<(String, [f64; 2])> {
+    let d = params::precision_of(text);
+    let (sx, sy) = (params::snap(dx, d), params::snap(dy, d));
+    if sx == 0.0 && sy == 0.0 {
+        return None;
+    }
+    let s = shifted(&params::numbers(text), sx, sy);
+    let value = if key == "line_m" || key == "points_m" {
+        let pts: Vec<[f64; 2]> = s.chunks(2).map(|c| [c[0], c[1]]).collect();
+        params::point_list_at(&pts, d)
+    } else {
+        params::list_at(&s, d)
+    };
+    Some((value, [sx, sy]))
 }
 
 /// A thing moved to `(x, y)` and, when given, turned to `yaw`: a row's foot follows the
@@ -873,7 +915,7 @@ pub fn move_to(
                 if value == current.trim() {
                     Vec::new()
                 } else {
-                    vec![("at_m", value)]
+                    vec![("at_m".to_string(), value)]
                 }
             } else {
                 let (cs, applied) = shifted_values(zone, &t, dx, dy)?;
@@ -882,13 +924,14 @@ pub fn move_to(
             };
             let turns = yaw.is_some_and(|v| (v - t.yaw).abs() > 0.05) && file == "params.toml";
             if turns {
-                cs.push(("yaw", params::num(yaw_v)));
+                cs.push(("yaw".to_string(), params::num(yaw_v)));
             }
             if cs.is_empty() {
                 // Nothing moves in the table's own precision (a drag of a few centimetres):
                 // nothing written, nothing in the journal.
                 return Ok(id.to_string());
             }
+            let cs: Vec<(&str, String)> = cs.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
             write_set(zone, &file, line, &cs)?;
         }
     }
@@ -1689,6 +1732,39 @@ mod tests {
             line.contains("key = \"green\",  box = [-41, 150, 43, 246], level_m = 203, note"),
             "{line}"
         );
+        // G4: the lower meadow's swathes, a nested table on its line, move with the plot
+        // (1 m south: both rectangles' south and north, nothing else of the line).
+        let meadow = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "plot" && t.name == "lower meadow")
+            .unwrap();
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &meadow.id,
+            meadow.at[0] + 0.2,
+            meadow.at[1] - 1.0 * U - 0.3,
+            None,
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        let line = text.lines().nth(meadow.line).unwrap();
+        let was = original.lines().nth(meadow.line).unwrap();
+        assert!(
+            line.contains("rect_m = [2858, 3605, 2946, 3725], kind = \"bo_grass\", swathes = { rect_m = [2858, 3639, 2946, 3725], along = \"y\""),
+            "{line}"
+        );
+        assert_eq!(
+            line.replace("[2858, 3605, 2946, 3725]", "[2858, 3606, 2946, 3726]")
+                .replace("[2858, 3639, 2946, 3725]", "[2858, 3640, 2946, 3726]"),
+            was
+        );
+        discard_thing(&mut zone, &mut journal, &lists, &meadow.id).unwrap();
+        let text = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        assert_eq!(text.lines().nth(meadow.line).unwrap(), was);
         // A drag of centimetres on a table of whole metres writes nothing.
         let n = journal.entries.len();
         move_to(

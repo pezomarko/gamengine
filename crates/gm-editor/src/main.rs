@@ -316,7 +316,7 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             let mut j = s.journal.lock().unwrap();
             let id = edit::set(&mut zone, &mut j, &s.lists, id, &changes)?;
             let built = s.built.lock().unwrap();
-            let warnings = warnings_at(s, &zone, built.as_ref(), &id);
+            let warnings = warnings_at(s, &zone, built.as_ref(), &id, old_place(&v));
             Ok(Response::json(&json!({"id": id, "warnings": warnings})))
         }
         ("POST", "/api/move") => {
@@ -341,7 +341,7 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             let mut j = s.journal.lock().unwrap();
             let built = s.built.lock().unwrap();
             let id = edit::move_to(&mut zone, &mut j, &s.lists, built.as_ref(), id, x, y, yaw)?;
-            let warnings = warnings_at(s, &zone, built.as_ref(), &id);
+            let warnings = warnings_at(s, &zone, built.as_ref(), &id, old_place(&v));
             Ok(Response::json(&json!({"id": id, "warnings": warnings})))
         }
         ("POST", "/api/add") => {
@@ -369,7 +369,7 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 yaw: f(&v, "yaw").unwrap_or(0.0),
             };
             let id = edit::add(&mut zone, &mut j, built.as_ref(), &s.lists, &new)?;
-            let warnings = warnings_at(s, &zone, built.as_ref(), &id);
+            let warnings = warnings_at(s, &zone, built.as_ref(), &id, None);
             Ok(Response::json(&json!({"id": id, "warnings": warnings})))
         }
         ("POST", "/api/delete") => {
@@ -594,7 +594,7 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                             let built = st.built.lock().unwrap();
                             built
                                 .as_ref()
-                                .map(|b| b.trouble(x, y, z - 26.0, &st.zone_key, "the spot"))
+                                .map(|b| b.trouble(x, y, z - 26.0, &st.zone_key, "the spot", &[]))
                                 .unwrap_or_default()
                         };
                         if !doubts.is_empty()
@@ -658,8 +658,15 @@ fn check_was(zone: &Zone, id: &str, v: &Value) -> Result<()> {
 /// Warnings on where a thing stands now, from the built land (a wall, the water, the zone's
 /// edge, another thing, another person) and from the tables (a pad's level far from the
 /// ground, a plot across a wall): said at the change, not minutes later by the check, as
-/// warnings he may overrule.
-fn warnings_at(s: &State, zone: &Zone, built: Option<&Built>, id: &str) -> Vec<String> {
+/// warnings he may overrule. `old` is where the thing stood before the change (the request's
+/// `was`), so that its own built instance there is not "another thing".
+fn warnings_at(
+    s: &State,
+    zone: &Zone,
+    built: Option<&Built>,
+    id: &str,
+    old: Option<[f64; 2]>,
+) -> Vec<String> {
     let (Some(b), Ok(t)) = (built, edit::thing(zone, id)) else {
         return Vec::new();
     };
@@ -675,7 +682,15 @@ fn warnings_at(s: &State, zone: &Zone, built: Option<&Built>, id: &str) -> Vec<S
             } else {
                 t.at[2]
             };
-            let mut out = b.trouble(t.at[0], t.at[1], z, &s.zone_key, &name);
+            // A thing is not in the way of itself: its own instance where the land was built
+            // with it, and the solids its row `replaces` or `hides` ("... at X Y; ...").
+            let mut own: Vec<[f64; 2]> = vec![old.unwrap_or([t.at[0], t.at[1]])];
+            for (k, v) in &t.cells {
+                if k == "replaces" || k == "hides" {
+                    own.extend(places_named(v));
+                }
+            }
+            let mut out = b.trouble(t.at[0], t.at[1], z, &s.zone_key, &name, &own);
             if t.kind == "person" {
                 // Another person of the tables within three quarters of a metre: the built
                 // land holds no people, so `trouble` cannot see them.
@@ -728,6 +743,31 @@ fn warnings_at(s: &State, zone: &Zone, built: Option<&Built>, id: &str) -> Vec<S
         }
         _ => Vec::new(),
     }
+}
+
+/// Where a change's request says the thing stood (`was`: x, y), or none.
+fn old_place(v: &Value) -> Option<[f64; 2]> {
+    let was = v.get("was")?;
+    Some([f(was, "x")?, f(was, "y")?])
+}
+
+/// The places a dressing row's `replaces` or `hides` cell names (`shrine (the abbey path):
+/// pillar at 87783 96370; the shrine_bowl at 87768 96380`): every "at X Y", in units.
+fn places_named(cell: &str) -> Vec<[f64; 2]> {
+    let mut out = Vec::new();
+    for part in cell.split(';') {
+        let Some((_, tail)) = part.rsplit_once(" at ") else {
+            continue;
+        };
+        let mut it = tail.split_whitespace();
+        if let (Some(x), Some(y)) = (
+            it.next().and_then(|s| s.parse::<f64>().ok()),
+            it.next().and_then(|s| s.parse::<f64>().ok()),
+        ) {
+            out.push([x, y]);
+        }
+    }
+    out
 }
 
 fn open_client(st: &State, j: &Jobs) -> Result<()> {
@@ -805,7 +845,12 @@ fn changes_json(s: &State) -> Value {
 
 fn job_json(s: &State) -> Value {
     match s.jobs.lock().unwrap().as_ref() {
-        Some(j) => json!({"name": j.name, "log": j.log, "exit": j.exit, "seconds": j.seconds}),
+        // `words`: the job's own result sentence where it has one (Play: where the game set
+        // him down), for the page's result line and for anything that reads the API.
+        Some(j) => json!({
+            "name": j.name, "log": j.log, "exit": j.exit, "seconds": j.seconds,
+            "words": j.log.lines().rev().find_map(|l| l.strip_prefix("ARRIVAL: ")),
+        }),
         None => Value::Null,
     }
 }

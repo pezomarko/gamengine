@@ -740,7 +740,7 @@ function jobWords(j) {
   if (j.name === 'Play') {
     // Where the game set him down (the zone's own word), and what the built land doubted of
     // the spot before: said first, so that he knows why he stands where he stands.
-    const arrival = lines.find(l => /^ARRIVAL: /.test(l)), doubt = lines.find(l => /^DOUBT: /.test(l));
+    const arrival = j.words ? 'ARRIVAL: ' + j.words : lines.find(l => /^ARRIVAL: /.test(l)), doubt = lines.find(l => /^DOUBT: /.test(l));
     const open = lines.some(l => /gm-client started/.test(l)) ? `The client is open (${j.seconds.toFixed(0)} s).` : `Done in ${j.seconds.toFixed(1)} s.`;
     return (arrival ? arrival.replace(/^ARRIVAL: /, '') + ' ' : '') + open + (doubt && !/you stand where you pointed/.test(arrival || '') ? ' (' + doubt.replace(/^DOUBT: /, '') + ')' : '');
   }
