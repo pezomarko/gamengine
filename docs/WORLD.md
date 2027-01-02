@@ -4685,6 +4685,28 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     level holds the whole rect).
   - Rejected: the rack of the Yard (`rack_long`, 180 units: longer than the room is deep);
     the walls of `wood_plank` (light boards, a new box beside the model's dark ones).
+- **Built 2027-01-02 (board card TB-301): the infirmary a ward, the valley's sixth piece.** The
+  infirmary on the court's west side (W10 5.9's 40 by 14 m, the model `infirmary` at 3 on a
+  solid box, its door painted on) is a piece of its own, `infirmary.csv`, written by a script
+  kept outside the repository from the model's footprint:
+  - **Its place.** The model's footprint (land 2865 to 2879 by 3370 to 3410 m), its bounds the
+    land's 4 m grid round it, x 2864..2880, y 3368..3412 m (origin 91648, 107776, 8960; local x
+    0..512, y 0..1408, z -128..640), its floor at the court's 280.0 m.
+  - **Its ward** (12.5 by 38.5 m inside, the roof's flat underside the ceiling at 6.25 m):
+    plaster over a stone plinth, two rows of windows on both long sides as the model's (eight
+    below, seven above), the door 2 by 3 m in the middle of the east side under a little slate
+    hood, six buttresses. Sixteen beds with their heads to the long walls (22 units high, a body
+    walks round them), two hearths on the west wall under the model's two chimneys, the
+    infirmarian's table of pots and herbs with a bench on the ward's axis, four wall lamps, a
+    water barrel. Every model of it is one the valley places already.
+  - **Its door** is 64 units clear (local y 672 to 736), so that it holds two cells of the minds'
+    grid (land y 16 mod 32): a companion can walk in (COORD's rule of 2027-01-02, after the
+    porter's lodge's door held none).
+  - The walk: from the court in at the door, along the axis past the table to the north end and
+    out (64 and 20 ticks a second, never held); 437 of 437 drops stand and go off. The roof is
+    clip-capped from the door's hood to the model's 9,550 u, the window bands too.
+  - Bytes: `infirmary.bsp` 169,492 and `.lit` 105,260: more than the card's 40 to 150 KB, the
+    ward being the valley's second largest room after the church.
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`

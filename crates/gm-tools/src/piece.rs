@@ -622,6 +622,7 @@ fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
         "smithy" => Some(("wood_dark", "the shed's timber")),
         "porter_lodge" => Some(("plaster_warm", "the lodge's plaster")),
         "masters_shelter" => Some(("wood_dark", "the shelter's boards")),
+        "infirmary" => Some(("plaster_warm", "the ward's plaster")),
         _ => None,
     }
 }
@@ -1116,12 +1117,13 @@ mod tests {
     const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src");
 
     /// The pieces committed so far, by name.
-    const PIECES: [&str; 5] = [
+    const PIECES: [&str; 6] = [
         "smithy",
         "cloister",
         "church",
         "porter_lodge",
         "masters_shelter",
+        "infirmary",
     ];
 
     fn table(name: &str) -> Table {
@@ -1294,6 +1296,19 @@ mod tests {
         // door's frame, four window bars, the roof, three clips; its things, two fires'
         // flames and lights, and the spawn.
         assert_eq!((t.brushes.len(), t.things.len()), (26, 13));
+        // The infirmary (2027-01-02, TB-301): the model's footprint on the 4 m grid round it, on
+        // the court's west grass; its clip to the model's 9550 u.
+        let t = table("infirmary");
+        assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "infirmary"));
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            ([91648, 107776, 8960], [0, 0, -128], [512, 1408, 640], 64)
+        );
+        // Its floors and sill, the long walls in bands round two rows of windows and the door,
+        // the gables, the door's frame and hood, six buttresses, the roof and its eaves boards,
+        // two hearths with their cheeks, hoods and chimneys, sixteen beds and their mattresses,
+        // six clips; its things, the bedrolls, six fires' flames and lights, and the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (109, 41));
     }
 
     #[test]
@@ -1548,6 +1563,45 @@ mod tests {
         // The roof's underside and its gables' faces wear the walls' boards (`under_roof`).
         assert!(text.contains("underside and its ends `wood_dark`, the shelter's boards"));
         // Nothing of the trial moves with it: the rings' places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge", "gm_creature"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
+    }
+
+    #[test]
+    fn the_infirmary_holds_its_beds_its_fires_and_a_table_of_herbs() {
+        // 2027-01-02, TB-301: the infirmary a ward; every model of it is one the valley places
+        // already.
+        let text = generate(&table("infirmary")).unwrap();
+        // The two hearths and four wall lamps, each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 6);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 6);
+        for (model, n) in [
+            ("bedroll", 16),
+            ("table", 1),
+            ("bench", 1),
+            ("pots", 2),
+            ("basket", 1),
+            ("barrel", 1),
+            ("lantern", 4),
+            ("campfire_logs", 2),
+        ] {
+            assert_eq!(
+                text.matches(&format!("\"model\" \"{model}\"")).count(),
+                n,
+                "{model}"
+            );
+        }
+        for want in [
+            " coals 0 0 0 1 1",
+            " paving 0 0 0 1 1",
+            " roof_slate 0 0 0 1 1",
+            " cloth_cream 0 0 0 1 1",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        assert!(text.contains("underside and its ends `plaster_warm`, the ward's plaster"));
+        // The infirmarian is the land's, as every person is.
         for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge", "gm_creature"] {
             assert!(!text.contains(&format!("\"{class}\"")), "{class}");
         }
@@ -1836,6 +1890,20 @@ mod tests {
             [266.0, 230.0],
         ];
         println!("{}", walk("masters_shelter", &shelter, 2.0));
+        // The infirmary (2027-01-02, TB-301): from the court in at its door, along the ward's
+        // axis past the table to its north end, and back out.
+        let ward = [
+            [500.0, 704.0],
+            [420.0, 704.0],
+            [320.0, 704.0],
+            [320.0, 900.0],
+            [256.0, 1100.0],
+            [320.0, 900.0],
+            [320.0, 704.0],
+            [420.0, 704.0],
+            [500.0, 704.0],
+        ];
+        println!("{}", walk("infirmary", &ward, 2.0));
     }
 
     /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
@@ -2018,6 +2086,7 @@ mod tests {
             ("church", 24.0),
             ("porter_lodge", 2.0),
             ("masters_shelter", 2.0),
+            ("infirmary", 2.0),
         ] {
             let (world, t) = on_land(name);
             let o = glam::Vec3::new(t.offset[0] as f32, t.offset[1] as f32, t.offset[2] as f32);
