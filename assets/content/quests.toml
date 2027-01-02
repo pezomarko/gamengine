@@ -34,8 +34,8 @@
 #            the thing is that part on the books, no item in the bag); with it taken, speaking
 #            to this person answers the quest.
 #
-# A later kind of deed (to take a thing at a place) is a field of its own, with what it names
-# beside it, and one arm in the zone's judging and one in the client's lines.
+#   take     a place of the land, by its key (TB-309): `E` there takes the thing (the part
+#            `<key>_taken`); with it taken, speaking to the giver answers the quest.
 #
 # Their words are the family `quest` of `assets/words/en.toml` (WORDS.md 4): `ask` and `do`
 # for every row, `letter` for a row that lights one and `done` (the line at its answer) for one

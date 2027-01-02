@@ -676,7 +676,10 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   the pack and not the giver. Its one part is the thing taken, the act `<key>_taken`
   (`gm_core::trial::TAKEN`, `QuestDef::parts`); `QuestDef::back_to` names whom the quest
   waits for once its parts are in (the giver, or this receiver). One of `cell`, `speak` and
-  `carry` a row.
+  `carry` a row. *(2027-01-02, TB-309: the kind `take`.)* `take = "<place>"` (`Deed::Take`):
+  a place of the land by its key, where `E` takes the thing (the part `<key>_taken`); it goes
+  back to the giver. The checker holds the key's shape; the land's check is to hold it to a
+  point of the land.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people

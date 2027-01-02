@@ -1317,7 +1317,15 @@ impl ContentPack {
                 crate::trial::Deed::Cell { .. } => Vec::new(),
                 crate::trial::Deed::Speak { to } => to.iter().map(String::as_str).collect(),
                 crate::trial::Deed::Carry { to } => vec![to.as_str()],
+                crate::trial::Deed::Take { .. } => Vec::new(),
             };
+            // (A take deed's place: a key of the land's, held to the land by its check.)
+            if let crate::trial::Deed::Take { place } = &q.deed {
+                let key_like = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
+                if place.is_empty() || !place.chars().all(key_like) {
+                    return Err(err(format!("its place {place:?} is no key of the land's")));
+                }
+            }
             for (n, role) in names.iter().enumerate() {
                 if !is_person(role) {
                     return Err(err(format!(
@@ -1409,7 +1417,9 @@ impl ContentPack {
             }
             let against = match &q.deed {
                 crate::trial::Deed::Cell { against, .. } => against.as_str(),
-                crate::trial::Deed::Speak { .. } | crate::trial::Deed::Carry { .. } => "",
+                crate::trial::Deed::Speak { .. }
+                | crate::trial::Deed::Carry { .. }
+                | crate::trial::Deed::Take { .. } => "",
             };
             if !against.is_empty() {
                 let Some(t) = self.trials.iter().find(|t| t.key == against) else {
@@ -2303,7 +2313,9 @@ mod tests {
             .iter()
             .map(|q| match &q.deed {
                 crate::trial::Deed::Cell { against, .. } => against.as_str(),
-                crate::trial::Deed::Speak { .. } | crate::trial::Deed::Carry { .. } => "",
+                crate::trial::Deed::Speak { .. }
+                | crate::trial::Deed::Carry { .. }
+                | crate::trial::Deed::Take { .. } => "",
             })
             .collect();
         assert_eq!(against, ["yard", "yard", "yard", "", "", "", "", ""]);
@@ -2645,5 +2657,39 @@ mod tests {
         );
         let found = with(bring("prior")).expect_err("to its own giver").reason;
         assert!(found.contains("its own giver"), "{found}");
+    }
+
+    /// TB-309: a quest of taking names a place of the land by its key; its one part, the thing
+    /// taken, is carried as the act `<key>_taken`, and it goes back to its giver.
+    #[test]
+    fn a_quest_of_taking_names_a_place_and_goes_back_to_its_giver() {
+        use crate::trial::{Deed, QuestDef};
+        let rate = TickRate::COMBAT;
+        let pack = test_content::pack(rate);
+        let stone = |place: &str| QuestDef {
+            key: "stone".into(),
+            giver: "prior".into(),
+            deed: Deed::Take {
+                place: place.into(),
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        let with = |q: QuestDef| {
+            let mut p = pack.clone();
+            p.trials.extend(q.acts());
+            p.quests.push(q);
+            p.validate(rate)
+        };
+        let ok = stone("ringed_stone");
+        let keys: Vec<String> = ok.acts().into_iter().map(|t| t.key).collect();
+        assert_eq!(keys, ["stone", "stone_taken"]);
+        assert_eq!((ok.back_to(), ok.parts()), ("prior", vec!["taken"]));
+        with(ok).expect("a place of the land");
+        for bad in ["", "Ringed Stone"] {
+            let found = with(stone(bad)).expect_err("no key").reason;
+            assert!(found.contains("no key of the land's"), "{found}");
+        }
     }
 }

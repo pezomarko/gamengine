@@ -45,7 +45,7 @@ pub(crate) fn stands<'a>(
                 false => Stands::Open(done as u16),
             };
         }
-        Deed::Carry { .. } => {
+        Deed::Carry { .. } | Deed::Take { .. } => {
             return match q.part_done(gm_core::trial::TAKEN, passed) {
                 true => Stands::Return,
                 false => Stands::Open(0),

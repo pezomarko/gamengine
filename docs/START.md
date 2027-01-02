@@ -889,6 +889,15 @@ Rejected: a real item, with the hub's grant and hand-in, an item's row and pictu
 selling, dropping, trading and dying with a thing that is a quest's (the plan's second round,
 with the rewards).
 
+*Taking a thing at a place (2027-01-02, card TB-309; brother Krševan's "A Ringed Stone").* The
+kind `take`: a row names a place of the land by its key (`take = "<place>"`). `E` at the place,
+while the quest is open, takes the thing (the part `<key>_taken`, as a carried thing's); with it
+taken, `E` at the giver answers the quest, and the giver's mark stands while it is on its way
+back (`QuestDef::back_to`). As built so far: the kind in the pack, the reader, the checker (the
+key's shape), the zone's answer at the giver, and the client's reading of where it stands. The
+place as a point both sides know, its `E` (as a shrine's), the prompt, the pointer and the land's
+point are the card's next parts.
+
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that
 every table and test of the seven reads as before). The pack carries it to the hub, the zones and

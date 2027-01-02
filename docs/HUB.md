@@ -471,6 +471,8 @@ it does not know goes on to the next: one stream, one notice.
   2027-01-02 (TB-308): a quest's deed has a third kind, carrying a thing to a person, and the
   three moved again: `PLAYER_VERSION` 29, `HUB_VERSION` 46, `PROTOCOL_VERSION` 65 (PROTOCOL.md
   71).
+  2027-01-02 (TB-309): a fourth kind, taking a thing at a place of the land, and the three moved
+  again: `PLAYER_VERSION` 30, `HUB_VERSION` 47, `PROTOCOL_VERSION` 66 (PROTOCOL.md 72).
 - `CharacterSummary.last_zone` is the zone the saved position belongs to (3.2).
 - `Enter` with an empty zone name tries, in order: the zone the character was last in; its
   home (3.12, since 2026-12-27); the hub's `--start-zone ID`; the zone called `town`; every other

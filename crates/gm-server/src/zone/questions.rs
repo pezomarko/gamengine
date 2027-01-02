@@ -251,13 +251,15 @@ impl Run {
                     None
                 }
             }
-            Deed::Carry { to } => {
+            // (A thing carried goes to its receiver; a thing taken at a place goes back to the
+            // giver, TB-309.)
+            Deed::Carry { .. } | Deed::Take { .. } => {
                 let taken = q.part_key(TAKEN);
                 let has_it = journey.has(&taken);
                 if !has_it && !answering.contains(&taken) && self.takes(q, told) {
                     Some(taken)
                 } else {
-                    (has_it && self.spoke_to(told, to)).then(|| q.key.clone())
+                    (has_it && self.spoke_to(told, q.back_to())).then(|| q.key.clone())
                 }
             }
         }
@@ -268,9 +270,14 @@ impl Run {
         matches!(told, Told::Spoke { person } if self.person_role(person) == Some(role))
     }
 
-    /// Whether `told` takes a carry quest's thing: its giver spoken to (TB-309 adds a place).
+    /// Whether `told` takes a quest's thing: a carry quest's from its giver, spoken to; a take
+    /// quest's at its place of the land (TB-309: the place's `E` reaches the zone in the card's
+    /// next part, as a shrine's does; until then nothing takes it).
     fn takes(&self, q: &QuestDef, told: Told) -> bool {
-        self.spoke_to(told, &q.giver)
+        match &q.deed {
+            Deed::Carry { .. } => self.spoke_to(told, &q.giver),
+            _ => false,
+        }
     }
 
     /// Whether `told` answers a cell's deed of a body whose cell holds `held` (with `sheet`),
