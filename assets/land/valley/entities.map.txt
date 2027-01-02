@@ -455,8 +455,8 @@
 "classname" "gm_creature"
 "creature" "infirmarian"
 "encounter" "infirmarian"
-"origin" "92024 108544 9000"
-"angle" "325.2"
+"origin" "92008 108488 9000"
+"angle" "356"
 }
 {
 "classname" "gm_creature"

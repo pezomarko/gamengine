@@ -4789,6 +4789,10 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     a step: every body walked onto one and stood in the fireplace between the cheeks, the flame
     at its feet. They are 20 units now, a raised hearth over the 18-unit step, and the logs,
     the flame and the light stand 6 units higher on them.
+  - **The infirmarian on the door's axis (the same day, its tester's look).** At local 376, 768,
+    1 m north of the door's lane, the wall hid him from the court and from 2 m before the door:
+    not seen, not named, E did nothing. He stands on the door's axis 3 m in (local 360, 712;
+    land 2875.25, 3390.25 m), facing the door: what a player sees through it from the court.
 - **Built 2027-01-02 (board card TB-300): the monastery's barn a room, the valley's seventh
   piece.** The barn north-west of the court (W10 5.9's 36 by 12 m, a closed model on a solid box
   with its great doors painted on) is a piece of its own, `monastery_barn.csv`, written from the
