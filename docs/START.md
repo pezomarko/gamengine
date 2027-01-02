@@ -879,6 +879,11 @@ the giver was heard (the walk a newcomer made before would be done for nothing).
   somebody here has something for you to do); under the objective the giver's block with the
   quest's `do` before it is taken and its `back` (where to carry it) after; at the answer its
   `done`; on the other givers' page the row by its name.
+- **The block under the objective follows the quest being worked on**, for every quest: it is
+  the quest heard last or advanced last, whichever came later (a part written, a brother greeted
+  or the basket taken, makes its quest the one under the objective; `quests::advanced`). Until
+  then a word with brother Toma took the count of the brethren off the objective (the tester's
+  judgement of TB-307).
 
 Rejected: a real item, with the hub's grant and hand-in, an item's row and picture, and rules for
 selling, dropping, trading and dying with a thing that is a quest's (the plan's second round,

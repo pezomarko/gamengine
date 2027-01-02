@@ -159,9 +159,10 @@ impl Talk {
     /// nothing with it). The first of his quests after the last he said, in the table's order,
     /// that is open, not answered and not empty; an empty cell said once on the way; with
     /// nothing open, his `hello` where he has one (he goes on sending newcomers on), else the
-    /// stage he waits for; a quest whose parts are all in is answered by this `E` and he says
-    /// its `thanks`; with all answered, his own line for it (`person.<role>.done`: brother
-    /// Toma's is the letters').
+    /// stage he waits for; a quest whose parts are all in is answered by this `E` at whom it
+    /// waits for (the giver, or a carried thing's receiver, TB-308) and he says its `thanks`;
+    /// with all of his answered, his own line for it (`person.<role>.done`: brother Toma's is
+    /// the letters'); one with nothing to do with a quest now says his `hello`.
     pub(crate) fn speak(
         &mut self,
         pack: &ContentPack,
@@ -169,14 +170,19 @@ impl Talk {
         passed: &[String],
         giver: &str,
     ) -> (String, Option<String>) {
-        let his: Vec<&QuestDef> = pack.quests.iter().filter(|q| q.giver == giver).collect();
+        let his: Vec<&QuestDef> = (pack.quests.iter())
+            .filter(|q| q.giver == giver || q.back_to() == giver)
+            .collect();
+        let gives = |q: &QuestDef| q.giver == giver;
         for round in 0..2 {
             for k in 0..his.len() {
                 let i = (self.next + k) % his.len();
                 let q = his[i];
                 let said = match stands(pack, sheet, passed, q) {
-                    Stands::Open(a) => (line(pack, q, a, "ask"), Some(q.key.clone())),
-                    Stands::Return => (line(pack, q, 0, "thanks"), Some(q.key.clone())),
+                    Stands::Open(a) if gives(q) => (line(pack, q, a, "ask"), Some(q.key.clone())),
+                    Stands::Return if q.back_to() == giver => {
+                        (line(pack, q, 0, "thanks"), Some(q.key.clone()))
+                    }
                     Stands::Empty if !self.empty.contains(&q.key) => {
                         self.empty.push(q.key.clone());
                         let cell = q.cell().map_or("", cell_name);
@@ -205,8 +211,14 @@ impl Talk {
                 self.empty.clear();
             }
         }
-        let done = find("person", giver, "done").unwrap_or_default();
-        (done.to_string(), None)
+        // (Every quest he gives answered: his line for it; else nothing of his is his to say.)
+        let mut mine = his.iter().filter(|q| q.giver == giver).peekable();
+        let all = mine.peek().is_some() && mine.all(|q| passed.contains(&q.key));
+        let field = if all { "done" } else { "hello" };
+        (
+            find("person", giver, field).unwrap_or_default().to_string(),
+            None,
+        )
     }
 }
 
@@ -262,7 +274,8 @@ pub(crate) fn last_heard(marks: &[String]) -> Option<&str> {
 
 /// Whether `giver` has a quest this character has not heard (`heard`): open, not answered
 /// and not empty (START.md 5, "A mark over brother Toma"); or one whose parts are all in, heard
-/// or not, that waits for him to be spoken to (TB-307).
+/// or not, that waits for him to be spoken to (TB-307): its giver, or the receiver of the thing
+/// carried (TB-308).
 pub(crate) fn waits(
     pack: &ContentPack,
     sheet: &Sheet,
@@ -270,14 +283,13 @@ pub(crate) fn waits(
     giver: &str,
     heard: impl Fn(&str) -> bool,
 ) -> bool {
-    pack.quests.iter().any(|q| {
-        q.giver == giver
-            && match stands(pack, sheet, passed, q) {
-                Stands::Open(_) => !heard(&q.key),
-                Stands::Return => true,
-                _ => false,
-            }
-    })
+    pack.quests
+        .iter()
+        .any(|q| match stands(pack, sheet, passed, q) {
+            Stands::Open(_) => q.giver == giver && !heard(&q.key),
+            Stands::Return => q.back_to() == giver,
+            _ => false,
+        })
 }
 
 /// The lines at the answers a journey brings (START.md 5, "At an answer"): one a question
@@ -296,9 +308,26 @@ pub(crate) fn lit(pack: &ContentPack, before: &[String], now: &[String]) -> Vec<
         .collect()
 }
 
-/// Whether `giver` gives quests.
+/// The quest a journey advanced (TB-308): one a part of which is newly among `now` (a key
+/// `<quest>_<part>` that is no quest's own), so that the block under the objective follows it.
+pub(crate) fn advanced(pack: &ContentPack, before: &[String], now: &[String]) -> Option<String> {
+    let quest = |k: &str| pack.quests.iter().any(|q| q.key == k);
+    let part_of = |k: &str| {
+        let of = |q: &&QuestDef| {
+            k.strip_prefix(q.key.as_str())
+                .is_some_and(|r| r.starts_with('_'))
+        };
+        pack.quests.iter().find(of).map(|q| q.key.clone())
+    };
+    let new = now.iter().filter(|k| !before.contains(k) && !quest(k));
+    new.rev().find_map(|k| part_of(k))
+}
+
+/// Whether `giver` gives quests, or waits to be handed a thing one carries (TB-308).
 pub(crate) fn gives(pack: &ContentPack, giver: &str) -> bool {
-    pack.quests.iter().any(|q| q.giver == giver)
+    pack.quests
+        .iter()
+        .any(|q| q.giver == giver || q.back_to() == giver)
 }
 
 #[cfg(test)]
@@ -573,5 +602,76 @@ mod tests {
         assert_eq!(todo(&pack, &soldier, &passed(&done), "greet", None), None);
         // A part is no answer: it lights nothing and says nothing at a toast.
         assert!(lit(&pack, &passed(&yard), &passed(&one)).is_empty());
+    }
+
+    /// TB-308: a thing carried (the prior's, for the porter). Open, the prior is marked and
+    /// `E` at him is its `ask` and the taking; taken, the porter is marked, heard or not, and
+    /// `E` at him is the hand-over (its `thanks`), while the prior, with nothing more to give,
+    /// greets; the porter without the thing greets as he always has; the line under the
+    /// objective says where to take it.
+    #[test]
+    fn a_thing_carried_marks_its_receiver_and_is_handed_over() {
+        let mut pack = pack();
+        let bring = QuestDef {
+            key: "bring".into(),
+            giver: "prior".into(),
+            deed: Deed::Carry {
+                to: "porter".into(),
+            },
+            after: String::new(),
+            map: "town".into(),
+            letter: None,
+        };
+        // (The prior's own count set aside: this quest is his one.)
+        pack.quests.retain(|q| q.giver != "prior");
+        pack.trials.extend(bring.acts());
+        pack.quests.push(bring);
+        let q = pack.quests.last().expect("the quest").clone();
+        let soldier = soldier(&pack, NEW);
+        let (open, taken) = (passed(&[]), passed(&["bring_taken"]));
+        let done = passed(&["bring_taken", "bring"]);
+        assert_eq!(stands(&pack, &soldier, &open, &q), Stands::Open(0));
+        assert_eq!(stands(&pack, &soldier, &taken, &q), Stands::Return);
+        let waits_at = |keys: &[String], role: &str| waits(&pack, &soldier, keys, role, |_| false);
+        assert!(waits_at(&open, "prior") && !waits_at(&open, "porter"));
+        assert!(!waits_at(&taken, "prior") && waits_at(&taken, "porter"));
+        assert!(!waits_at(&done, "prior") && !waits_at(&done, "porter"));
+        assert!(gives(&pack, "porter"), "the receiver speaks by the table");
+        let mut talks = Vec::new();
+        let mut says =
+            |keys: &[String], role: &str| talk(&mut talks, role).speak(&pack, &soldier, keys, role);
+        let hello = |role: &str| {
+            find("person", role, "hello")
+                .expect("a greeting")
+                .to_string()
+        };
+        assert_eq!(
+            says(&open, "porter"),
+            (hello("porter"), None),
+            "nothing to hand over"
+        );
+        assert_eq!(
+            says(&open, "prior").1.as_deref(),
+            Some("bring"),
+            "his ask, and the taking"
+        );
+        assert_eq!(
+            says(&taken, "prior"),
+            (hello("prior"), None),
+            "given: he greets"
+        );
+        assert_eq!(
+            says(&taken, "porter").1.as_deref(),
+            Some("bring"),
+            "the hand-over"
+        );
+        assert_eq!(says(&done, "porter"), (hello("porter"), None));
+        assert!(todo(&pack, &soldier, &taken, "bring", None).is_some());
+        assert_eq!(todo(&pack, &soldier, &done, "bring", None), None);
+        // The block follows the quest advanced last: the basket taken, it is this quest's;
+        // its answer, or a journey of nothing new, moves nothing.
+        assert_eq!(advanced(&pack, &open, &taken).as_deref(), Some("bring"));
+        assert_eq!(advanced(&pack, &taken, &done), None);
+        assert_eq!(advanced(&pack, &taken, &taken), None);
     }
 }
