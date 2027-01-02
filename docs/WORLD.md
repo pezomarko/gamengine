@@ -4466,6 +4466,84 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: both sides in full (the west front's lower half hidden from the court); a fourth
     row north-west for the church-to-cloister stretch (the court's dressing's, TB-290); rows by
     hand in `dressing.csv` (no keep, and they would not follow the way if it moved).
+- **Built 2027-01-02 (board card TB-290): the builders' yard at the church.** The story has the
+  Templars burn the church's roof this winter and the prior set the brethren building, and the
+  mason and the carpenter stand on the church's pad before the south part of its west front
+  (TB-292: (3203, 3580) facing the front, (3199, 3572) facing the roof). `dressing.csv` (12 rows,
+  "the church's works") dresses their yard on the pad west of x 3212 and south of y 3584: a
+  scaffold against the south aisle's west front (y 3583 to 3589; its north end 2.6 m south of the
+  door's jamb), the Old Quarry's crane with its mast in the yard and its boom over the aisle's
+  south-west corner, three of the quarry's cut blocks, two stacks of squared timber and the
+  carpenter's bench along the pad's west edge behind and beside him, the cart that brought the
+  timber, lime in sacks and a bucket by the scaffold (the two new models: CONTENT.md 14.6o).
+  - Kept clear: the road's end and the apron before the door; each builder's front within 6.5 m
+    (the player's place to speak: the nearest thing 6.9 m before the mason, the crane's mast
+    9.6 m to the carpenter's right); the court's sight of the door and V12's (the things stand
+    south of the lines from the court's eye, from where the way leaves the court and from V12 to
+    the door's jambs; the scaffold's north end 1.4 m south of the court's and 0.3 m of V12's). A
+    body walks between the mason and the stone, past the crane's foot, and along the pad's
+    west edge north of the timber.
+  - Against the Leap (the monastery's rule, TB-242): the scaffold's poles and decks are one clip
+    to its top (7 m), and `boxes.csv` caps it and the crane's mast (12 m) with clips to 704
+    units over the pad, the height of the church's own roof clips.
+  - Rejected: the yard on the church's north side (the hand-over's first thought; the builders
+    stand at the west front); a crane inside the church's piece (the piece's bounds begin at
+    x 3212); a new model for the cut stone.
+- **Built 2027-01-02 (board card TB-290): the outer court dressed.** A newcomer comes down the
+  Yard's street into the court and looks round: the court had a well, a signpost and its lime.
+  `dressing.csv` (24 rows) makes each building read as used from outside, with the kits' things
+  and the court's firewood (`woodpile`, CONTENT.md 14.6p), each against its building's wall:
+  - By the well: two benches 9 m from it (south-east and south) and a wash trough with a bucket
+    8 m east, all off its rest place's spawns (within 5.5 m of it) and 7 m or more off the church
+    road, which bends 6 m north-west of the well and runs past its west side to the gate; a bench
+    under the court's lime.
+  - The porter's lodge: a bench against its front west of its door, a barrel at its corner, firewood
+    on its west gable. The guest hall: firewood on its west gable north of its door, barrels, a
+    sack and a crate south of it; sacks and a cart by its north door. The infirmary: firewood in
+    the two bays between the buttresses south of its east door, a bench in the bay north of it
+    behind the infirmarian. The barn: sacks and barrels at its two great doors, a cart along its
+    wall between them on the lane to the Yard.
+  - Nothing on a way's formation (the dressing's check), in a door's gap, on the pilgrim's front
+    or on the line from the Yard's Gateway to the gate; nothing stands on another (the monastery's
+    rule: the benches, barrels, crates, carts and woodpiles are low wide tops; no cap is needed).
+  - Rejected: the wash trough and a bench on the well's west side (on the church road's
+    formation); a haystack at the barn (the Yard has three; the barn's things stand at its doors).
+  - Held against the people on `main` (the same day, after 1a5e4053 brought them: TB-291,
+    TB-292): nothing of the card within 6.5 m before a person or within his body. The lodge's
+    barrel stood 5.5 m before the porter (east of its door; now at the lodge's north-west
+    corner), the carpenter's bench 3.4 m at his left hand and the cart 6.4 m at his right (the
+    bench now behind his left hand, the cart 0.8 m east): the nearest thing before the mason is
+    6.9 m off, before the carpenter none, the widow's and the recruits' 8.5 m and more.
+- **Built 2027-01-02 (board card TB-290): the church road and the way to the cloister marked.**
+  `dressing.csv` (21 rows) and `boxes.csv` (20 caps):
+  - **The church road**: a `lantern_post` every 30 to 35 m on its south-east side from the
+    court to the church's pad, nine, 3.8 m off its centre line (its formation is 3 m), the lamp
+    over the way. The centre line is the way's spline (`lines.rs` `catmull`), not its points'
+    chords: at the court's two bends it bows 3.5 m off them, and two posts set off the chords
+    stood on the formation. A wayside cross (`wayside_cross`, CONTENT.md 14.6q) on the outer
+    side of the bend where the road turns east for the church, facing the bend; a bench on the
+    road's south-east side 48 m on, the herb garden before it.
+  - **The way to the cloister**, which has no road (a road reshapes the ground 60 m out): four
+    posts from the church's apron west through the orchard's outer rows, a second wayside cross
+    where the way turns along the cloister's south side, two posts on the cloister's pad along
+    that side to its south door (TB-297's, in the south range's south wall at x 2980.5 to
+    2983.5, a lantern each side of it, the piece's), two from the Yard's street to that door
+    (the first beside the street where it leaves the rings, 5 m off its line) and one at the
+    slype's mouth on the street. From the church's door the posts lead west; from the street the
+    two lead east to the door's hood.
+  - Every post and cross stands 9 m or more from the orchard's trees: the trees' keep is a
+    solid's footprint and its margin, and at 2.7 to 6.6 m five trees gave way to posts. The
+    orchard keeps its 81.
+  - Against the Leap (TB-242): a clip box over each post from its top (100 units) and over each
+    cross's shaft from its top (106) to 704 units over its foot.
+  - The round inside the wall (TB-284's `empty.py`): 0.0% of its 928 m with nothing placed and
+    nobody within 30 m (3.7% and 34 m between the church and the cloister before).
+  - Kept: the court's and V12's sight of the church's door (the last post by the pad stands
+    north of their lines); the road's formation (the dressing's check); the journey bot's way
+    (the church road from the court to the gate has no post on it).
+  - Rejected: a new way or a trodden line for the cloister (the ground's rules: a road
+    reshapes it; a kind line is code); posts on the road's north-west side (the orchard's rows);
+    lighting the lanterns (they stand unlit by day, as the Green's).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
