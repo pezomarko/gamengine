@@ -1142,48 +1142,39 @@ GRAIN_STALK = flat(176, 142, 72)
 def grain_stand():
     """A stand of standing grain for the body of a field (TB-288): 8 m along the model's Y and 4 m
     across its X, drawn where a field is seen from beyond a few metres, the real strips
-    (grain_strip, 1,080 triangles for 8 by 2 m) along the ways. A mass of stalks to 0.6 m, its
-    top four ridges along the rows 1 m apart (0.6 m in the troughs, 0.64 to 0.7 on the crests,
-    each crest its own height), its long sides under a fringe of twelve ears to 0.76 to 0.82 m
-    leaning a hand out, its ends the ridges' profile; over its top 32 ears standing 0.15 to 0.3 m
-    proud of it, a metre apart and a hand off their grid, leaning, so that the top is no floor
-    seen along it and the field's skyline is ragged. No face under it (it stands on the ground);
-    stands side by side and end to end are one field. Here the recipe's x is the model's Y
-    (along) and its y the model's -X."""
+    (grain_strip, 1,080 triangles for 8 by 2 m) along every edge a body reaches. Four rows along
+    it 1 m apart, each a ridge of stalks 0.7 m across at its foot leaning in to a ragged crest
+    0.7 to 0.88 m high (no straight side anywhere: TB-288's tester, of a first form with a mass
+    and a wall, "like a thick plate laid on the ground"), the field's soil seen in the 0.3 m
+    between the rows, from above and from inside; eight ears over each row's crest. No face
+    under it (it stands on the ground); stands side by side and end to end are one field. Here
+    the recipe's x is the model's Y (along) and its y the model's -X."""
     p = []
-    L, W, TROUGH = 4.0, 2.0, 0.6
-    crests = (0.66, 0.7, 0.64, 0.69)
-    ys = (-2.0, -1.0, 0.0, 1.0, 2.0)
-    for k, c in enumerate(crests):
-        y0, y1, ym = ys[k], ys[k + 1], (ys[k] + ys[k + 1]) / 2.0
-        tint = GRAIN_PALE if k % 2 else GRAIN
-        p.append(_face([(-L, y0, TROUGH), (L, y0, TROUGH), (L, ym, c), (-L, ym, c)], (0, 0, 1), tint))
-        p.append(_face([(-L, ym, c), (L, ym, c), (L, y1, TROUGH), (-L, y1, TROUGH)], (0, 0, 1), tint))
-    for side in (1.0, -1.0):
-        y = W * side
-        p.append(_face([(-L, y, 0.0), (L, y, 0.0), (L, y, TROUGH), (-L, y, TROUGH)], (0, side, 0), GRAIN_STALK))
-        n = 12
-        for i in range(n):
-            xa, xb = -L + 2 * L * i / n, -L + 2 * L * (i + 1) / n
-            top = 0.76 + 0.06 * (((i * 7 + (3 if side > 0 else 0)) % 5) / 4.0)
-            tip = ((xa + xb) / 2.0 + 0.08 * (((i * 3) % 3) - 1), y + 0.08 * side, top)
-            p.append(_face([(xa, y, TROUGH - 0.02), (xb, y, TROUGH - 0.02), tip], (0, side, 0),
-                           GRAIN_EAR if i % 2 else GRAIN_PALE))
-    for end in (1.0, -1.0):
-        x = L * end
-        p.append(_face([(x, -W, 0.0), (x, W, 0.0), (x, W, TROUGH), (x, -W, TROUGH)], (end, 0, 0), GRAIN_STALK))
-        for k, c in enumerate(crests):
-            p.append(_face([(x, ys[k], TROUGH), (x, ys[k + 1], TROUGH), (x, (ys[k] + ys[k + 1]) / 2.0, c)],
-                           (end, 0, 0), GRAIN))
-    for i in range(8):
-        for j in range(4):
-            k = i * 4 + j
-            x = -L + 0.5 + i + 0.18 * (((k * 7) % 5) - 2) / 2.0
-            y = -W + 0.5 + j + 0.16 * (((k * 11) % 5) - 2) / 2.0
-            top = 0.82 + 0.15 * (((k * 13) % 7) / 6.0)
-            a = math.radians(47 * k)
-            lean = (0.1 * math.cos(a), 0.1 * math.sin(a))
-            p.append(_spike(x, y, 0.55, top, 0.07, lean, GRAIN_EAR if k % 3 else GRAIN_PALE, turn=23 * k))
+    L, HALF, STEPS = 4.0, 0.35, 8
+    for r, yc in enumerate((-1.5, -0.5, 0.5, 1.5)):
+        crest = []
+        for i in range(STEPS + 1):
+            x = -L + 2 * L * i / STEPS
+            z = 0.7 + 0.18 * (((i * 5 + r * 3) % 7) / 6.0)
+            dy = 0.06 * (((i * 3 + r) % 3) - 1)
+            crest.append((x, yc + dy, z))
+        tint = GRAIN_PALE if r % 2 else GRAIN
+        for side in (1.0, -1.0):
+            yb = yc + HALF * side
+            for i in range(STEPS):
+                xa, xb = crest[i][0], crest[i + 1][0]
+                p.append(_face([(xa, yb, 0.0), (xb, yb, 0.0), crest[i + 1], crest[i]], (0, side, 0.3),
+                               tint if i % 2 else GRAIN_STALK))
+        for end, c in ((1.0, crest[-1]), (-1.0, crest[0])):
+            p.append(_face([(c[0], yc - HALF, 0.0), (c[0], yc + HALF, 0.0), c], (end, 0, 0), GRAIN_STALK))
+        for i in range(STEPS):
+            k = r * STEPS + i
+            a = crest[i]
+            x = a[0] + 0.5 + 0.15 * (((k * 7) % 5) - 2) / 2.0
+            z = (crest[i][2] + crest[i + 1][2]) / 2.0
+            lean = (0.1 * math.cos(math.radians(47 * k)), 0.1 * math.sin(math.radians(47 * k)))
+            p.append(_spike(x, yc, z - 0.08, z + 0.12 + 0.06 * ((k * 13) % 3), 0.06, lean,
+                            GRAIN_EAR if k % 3 else GRAIN_PALE, turn=23 * k))
     return p
 
 

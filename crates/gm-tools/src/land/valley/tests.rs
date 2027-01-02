@@ -2614,6 +2614,7 @@ fn the_house_s_fields_are_worked_land() {
     let b = first();
     for (x, y, want, what) in [
         (3002.0, 3730.0, "bo_field", "the grain field"),
+        (3070.0, 3730.0, "bo_rough", "the reaped field's stubble"),
         (2890.0, 3762.0, "bo_soil", "the vineyard"),
         (3150.0, 3702.0, "bo_soil", "the ploughed field"),
         (3078.0, 3642.0, "bo_field", "the sown field"),
@@ -2688,10 +2689,10 @@ fn the_house_s_fields_are_worked_land() {
     for (plot, model, least) in [
         ("vineyard", "vine_row", 100),
         ("vineyard", "fence", 40),
-        ("grain", "grain_stand", 200),
-        ("grain", "grain_strip", 20),
-        ("grain", "sheaf", 60),
-        ("grain", "cart", 1),
+        ("grain", "grain_stand", 180),
+        ("grain", "grain_strip", 40),
+        ("reaped", "sheaf", 60),
+        ("reaped", "cart", 1),
         ("meadow", "haystack", 9),
         ("lower meadow", "haystack", 3),
     ] {

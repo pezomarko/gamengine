@@ -3192,22 +3192,25 @@ the scarecrow as "a thin dark post with a small round head, no arms".
 
 The house's fields (WORLD.md 16) want standing grain over hectares, and the real strip is
 1,080 triangles for 8 by 2 m (67 a square metre: a hectare about 675,000). So a field's
-standing part is a cheaper stand, laid by the land's fields rule, with one band of the real
-strip along the ways where a body comes near.
+standing part is a cheaper stand, laid by the land's fields rule, inside a band of the real
+strip on every edge a body comes to.
 
 | Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
 |---|---|---|---|
-| `grain_stand`: 8 m along the model's Y and 4 m across, a mass of stalks to 0.6 m, its top four ridges along the rows to 0.64 to 0.7 m, its long sides under a fringe of twelve ears to 0.76 to 0.82 m leaning a hand out, its ends the ridges' profile, 32 ears standing 0.15 to 0.3 m proud of its top a metre apart; no face under it | 152, 128 | 7,832 / 7,794 | no (its box the footprint, 4 units in from its edges so that stands side by side do not meet) |
+| `grain_stand`: 8 m along the model's Y and 4 m across, four rows along it 1 m apart, each a ridge of stalks 0.7 m across at its foot leaning in to a ragged crest 0.7 to 0.88 m high, eight ears over each crest, the field's soil seen in the 0.3 m between the rows; no straight side, no face under it | 232, 128 | 11,536 / 11,479 | no (its box the footprint, 4 units in from its edges so that stands side by side do not meet) |
 
-- 4.75 triangles a square metre, a fourteenth of the strip's. Beside the real strip (a test
-  patch, the frames kept outside the repository): at 5 m it is a block with ears and the strip
-  is stalks; at 30 m the strip still shows its stalks and the stand is an even gold mass
-  under a ragged top; at 150 m they are one field. From inside a field or along its top a stand without ears read as a yellow floor.
-- Rejected: fins of stalks in rows (one-sided faces seen from both sides: twice the
-  triangles, and the TB-329 strip's first form, "a flat yellow wall"); a `_crown` far model
-  for the strip (a model gives way to its crown at seven of its heights, 6 m for grain).
+- 7.25 triangles a square metre, a ninth of the strip's. The land lays the real strip along
+  every edge of a field's standing part, the stands inside it. Its first form (TB-288's first
+  commit: a mass 0.6 m high with a ridged top, side walls under a fringe of ears and ears over
+  its top, 152 triangles) read, to the card's tester, as "a raised slab with a straight brown
+  side wall, like a thick plate laid on the ground" from 5 to 13 m, and inside it as "a yellow
+  floor with cones"; in rows with soil between, from inside and from 2 to 13 m it reads as rows
+  of grain, faceted; from 30 m on as the field's body (frames kept outside the repository).
+- Rejected: one-sided fins of stalks (seen from both sides: twice the triangles, and the TB-329
+  strip's first form, "a flat yellow wall"); a `_crown` far model for the strip (a model gives
+  way to its crown at seven of its heights, 6 m for grain).
 
-**Bytes**: the pack is 171 models of 176, desktop 8,475,498 and phone 149 models 7,267,971.
+**Bytes**: the pack is 171 models of 176, desktop 8,479,202 and phone 149 models 7,271,656.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
