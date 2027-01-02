@@ -928,8 +928,12 @@ a thing in the world at the point (a heap of ringed stones, a marked block) woul
 and is the land's to dress when it will. **On the journey's page of other givers** a quest open
 but not heard on this client says that its giver has a task (`questions.state_unheard`, "{who}
 has a task."), not its deed, for every kind of deed: a newcomer who reads the page before the giver
-is not sent to a place where nothing can be taken yet. Brother Toma's page is as it was. The land's
-point is the card's last part.
+is not sent to a place where nothing can be taken yet. Brother Toma's page is as it was. **The land's point**
+(the card's last commit): `gm_goal key=ringed_stone` at 72491 108562 8104 in the valley's table, on
+the Old Quarry's gravel floor among strewn stones, about 9 m west of the path from the signpost
+before the quarry's mouth to the Dungeon's door: where a newcomer on his way there passes, off the
+journey bot's line, where a body comes to rest; the land's goals count one more (23 in the first
+land, 29 in the lake's, 37 in the country).
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that

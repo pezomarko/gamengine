@@ -203,8 +203,9 @@ pub const FIRST: Counts = Counts {
     // since its follow-up (2027-01-01): the Dungeon on S4. 97 since S7's arm to the
     // cloister (2027-01-02, TB-297).
     signs: 97,
-    // The pair's 5 (W5's 3, G8's `hire` and `to:arena`) and the valley's 18 but to:lake_country.
-    goals: 22,
+    // The pair's 5 (W5's 3, G8's `hire` and `to:arena`) and the valley's 19 but to:lake_country;
+    // 23 since brother Krševan's place of the ringed stone in the Old Quarry (2027-01-02, TB-309).
+    goals: 23,
     spawns: 256,
     starts: 1,
     stalls: 2,
@@ -259,7 +260,8 @@ pub const LAKE: Counts = Counts {
     signs: 109,
     // The first build's 20, the valley's goal beyond the Narrows (now in a zone of the land)
     // Lake Country's two and the three gates'.
-    goals: 28,
+    // 29 since the ringed stone's place (TB-309).
+    goals: 29,
     spawns: 260,
     // The first build's and the six zones' (the Dungeon's two bays since TB-57).
     props: 236,
@@ -294,7 +296,8 @@ pub const COUNTRY: Counts = Counts {
     // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
     areas: 69,
     signs: 139,
-    goals: 36,
+    // 37 since the ringed stone's place (TB-309).
+    goals: 37,
     spawns: 280,
     // The Dungeon's two bays since TB-57.
     props: 276,
