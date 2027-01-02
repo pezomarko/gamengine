@@ -4625,6 +4625,23 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     its west gable off the court's firewood); the lodge 1.3 m north so that the bounds miss the
     precinct wall (its north wall would stand on the court's bench and barrel); the back wall
     against the bounds' edge (a slot of 1.4 m behind it a body walks into and out of).
+  - **Eleven tiles, no more (the same day, the merged run's web check).** Every tile a piece's
+    map names is a layer of that piece's own texture array (256 a side with its levels, about
+    350 KB a layer where the adapter takes no compressed tiles), and the WebGL2 build passes
+    each layer's upload through the page's memory, where the WebGPU build does not. The
+    lodge's seventeen took the browser's land page at the Gateway from 62,259,200 to
+    68,419,584 bytes of wasm memory, over `[web] max_wasm_memory_bytes` (67,108,864); the
+    house's fields, the orchard's track and the seated guests moved it by under 0.1 MB. So the
+    lodge gave up six: the hearth, its cheeks and hood wear the walls' `stone_wall` (the fire's
+    flame, light and logs stay; no `soot_stone`, no `coals`), the threshold the floor's
+    `paving`, the leaf and the chest's lid the frame's `wood_dark` (no `wood_plank`), the
+    chest's band the roof's `roof_slate` (no `metal_iron`), the mattress the walls'
+    `plaster_warm` (no `cloth_cream`). Eleven layers; the page measured 66.1 to 66.5 MB (10 to
+    15 pages of 64 KB under the line, five pages the noise of one tree from run to run). Each
+    further layer of a piece within the Gateway's reach costs about five pages, whether or not
+    another piece wears the same tile (each piece has an array of its own), and no piece has
+    fewer than six (`skip`, `clip`, `trigger`, `sky_day` and its tiles): another room the page
+    builds as the lodge's would take it over the line again (measured here only for the lodge).
 - **Built 2027-01-02 (with board card TB-298): two guests seated**, now that a post may sit
   (`"pose" "sit"`, TB-339): each block's origin over a bench's seat, the zone sets him on it.
   - The pilgrim (the elder's man) on the bench south of the court's well (TB-290's; land 2948.5,
