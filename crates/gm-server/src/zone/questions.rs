@@ -16,6 +16,11 @@
 //! speaking to the receiver answers the quest. Nothing is lost by dying or leaving: the part is
 //! on the books.
 //!
+//! **Taking a thing at a place** (`Deed::Take`, TB-309): the place is the map's `gm_goal` of the
+//! row's key; `E` there reaches the zone as `FromClient::Take` with the goal's number
+//! ([`Run::on_take`]: by the shrine's rule of reach, else nothing), which takes the thing (the
+//! part `<key>_taken`); with it on the books, speaking to the giver answers the quest.
+//!
 //! **The cell's deed** (`Deed::Cell`, brother Toma's six): an answer is the asked cell's own
 //! ability, used by the character's own body; what "used" asks is said cell by cell:
 //!
@@ -44,6 +49,7 @@ use gm_core::trial::{Cell, Deed, QuestDef, TAKEN};
 use gm_core::vocab::{Ability, AreaEffect, Trigger, Verb};
 use gm_net::control::Journey;
 
+use super::press::Press;
 use super::*;
 
 /// The abilities that sit in `cell` in a body's own hands now: `Sheet::cell_abilities`, the
@@ -84,6 +90,8 @@ enum Told {
     },
     /// `E` at this person (a living person of the pack, in reach).
     Spoke { person: EntityId },
+    /// `E` at this place, in reach: the map's `gm_goal` by its number (TB-309).
+    Took { place: u8 },
 }
 
 /// How far from the own body the zone takes a `Talk` at a person: the client's reach, and a
@@ -209,6 +217,22 @@ impl Run {
         }
     }
 
+    /// `ClientEvent::Take`: `E` at the map's `gm_goal` number `place` (TB-309), by the
+    /// shrine's rule of reach; a press a few steps early waits for them (`press.rs`).
+    pub(super) fn on_take(&mut self, id: EntityId, place: u8) {
+        if !self.early(id, Press::Take(place)) {
+            self.take_at(id, place);
+        }
+    }
+
+    /// The press itself, where the body stands now: a deed in reach of the place, else
+    /// dropped without a word (what is taken there is the quests' to say, `takes`).
+    pub(super) fn take_at(&mut self, id: EntityId, place: u8) {
+        if self.short_of(id, Press::Take(place)) == Some(0.0) {
+            self.deed(id, Told::Took { place }, false);
+        }
+    }
+
     /// The creature of the trial a deed is done against (`yard`: `yard_master`; empty: none).
     fn against_creature(&self, against: &str) -> Option<&str> {
         (!against.is_empty())
@@ -251,13 +275,15 @@ impl Run {
                     None
                 }
             }
-            Deed::Carry { to } => {
+            // (A thing carried goes to its receiver; a thing taken at a place goes back to the
+            // giver, TB-309.)
+            Deed::Carry { .. } | Deed::Take { .. } => {
                 let taken = q.part_key(TAKEN);
                 let has_it = journey.has(&taken);
                 if !has_it && !answering.contains(&taken) && self.takes(q, told) {
                     Some(taken)
                 } else {
-                    (has_it && self.spoke_to(told, to)).then(|| q.key.clone())
+                    (has_it && self.spoke_to(told, q.back_to())).then(|| q.key.clone())
                 }
             }
         }
@@ -268,9 +294,18 @@ impl Run {
         matches!(told, Told::Spoke { person } if self.person_role(person) == Some(role))
     }
 
-    /// Whether `told` takes a carry quest's thing: its giver spoken to (TB-309 adds a place).
+    /// Whether `told` takes a quest's thing: a carry quest's from its giver, spoken to; a take
+    /// quest's at its place of the land, the `gm_goal` of its key (TB-309).
     fn takes(&self, q: &QuestDef, told: Told) -> bool {
-        self.spoke_to(told, &q.giver)
+        match (&q.deed, told) {
+            (Deed::Carry { .. }, _) => self.spoke_to(told, &q.giver),
+            (Deed::Take { place }, Told::Took { place: at }) => self
+                .world
+                .goals
+                .get(usize::from(at))
+                .is_some_and(|goal| goal.key == *place),
+            _ => false,
+        }
     }
 
     /// Whether `told` answers a cell's deed of a body whose cell holds `held` (with `sheet`),
@@ -422,10 +457,27 @@ mod tests {
         mode: Mode,
         hands: [&str; 2],
     ) -> (Run, EntityId) {
+        a_yard_with(content, people, &[], (ground, body, mode, hands))
+    }
+
+    /// [`a_yard_of`] with `goals` of its own after the room's: a `gm_goal`'s key and how far
+    /// along x from the spawn (TB-309: a place where a quest's thing is taken).
+    fn a_yard_with(
+        content: ContentPack,
+        people: &[(&str, f32)],
+        goals: &[(&str, f32)],
+        (ground, body, mode, hands): (bool, &str, Mode, [&str; 2]),
+    ) -> (Run, EntityId) {
         let rate = TickRate::COMBAT;
         let mut world = ZoneWorld::load(std::path::Path::new(ROOM)).expect("the test room");
         let spawn = world.spawns[0];
         world.name = "town".into();
+        world
+            .goals
+            .extend(goals.iter().map(|&(key, x)| gm_bsp::Goal {
+                key: key.into(),
+                origin: spawn.origin + Vec3::X * x,
+            }));
         world.areas = vec![gm_bsp::Area {
             key: "yard".into(),
             practice: ground,
@@ -1032,6 +1084,86 @@ mod tests {
         assert_eq!(answering(&run, id), NONE, "taken once");
         run.on_talk(id, porter);
         assert_eq!(answering(&run, id), ["bring"]);
+    }
+
+    /// TB-309: a quest of taking (the prior's stone from a place of the room's own, a goal).
+    /// `E` at the place takes it, once, only in reach, only while the quest is open, and only
+    /// at the goal of the quest's key; the giver gives nothing, and with the stone answers the
+    /// quest. A press a few steps early is made when the body is there.
+    #[tokio::test]
+    async fn a_thing_is_taken_at_its_place_and_brought_back_to_the_giver() {
+        let mut content =
+            gm_content::load_dir(std::path::Path::new(CONTENT), TickRate::COMBAT).expect("content");
+        let stone = QuestDef {
+            key: "stone".into(),
+            giver: "prior".into(),
+            deed: Deed::Take {
+                place: "stones".into(),
+            },
+            after: "yard".into(),
+            map: "town".into(),
+            letter: None,
+        };
+        content.trials.extend(stone.acts());
+        content.quests.push(stone);
+        content
+            .validate(TickRate::COMBAT)
+            .expect("the prior's quest is the pack's");
+        let goals = [("stones", 600.0), ("pond", -600.0)];
+        let yard = (false, "soldier", Mode::Action, ["sword", "shield"]);
+        let (mut run, id) = a_yard_with(content, &[("prior", 0.0)], &goals, yard);
+        let prior = run.director.creatures_of(&run.zone, "prior")[0].0;
+        let place = |run: &Run, key: &str| {
+            let i = run.world.goals.iter().position(|g| g.key == key).unwrap();
+            (i as u8, run.world.goals[i].origin)
+        };
+        let ((stones, at), (pond, _)) = (place(&run, "stones"), place(&run, "pond"));
+        let stands = |run: &mut Run, by: f32| {
+            run.zone.player_mut(id).unwrap().mover.mv.origin = at + Vec3::Y * by;
+        };
+        stands(&mut run, 0.0);
+        assert_eq!(run.short_of(id, Press::Take(stones)), Some(0.0));
+        run.on_take(id, stones);
+        assert_eq!(answering(&run, id), NONE, "before the Yard");
+        has_passed(&mut run, id, &["arrival", "yard"]);
+        assert!(run.is_question("stone_taken"));
+        // Another goal, no goal, and the giver: nothing taken.
+        run.on_take(id, pond);
+        run.on_take(id, 200);
+        let near = run.zone.player(id).unwrap().mover.mv.origin + Vec3::X * 120.0;
+        run.zone.player_mut(prior).unwrap().mover.mv.origin = near;
+        run.on_talk(id, prior);
+        assert_eq!(answering(&run, id), NONE);
+        // Far off: dropped, and no press kept for it.
+        stands(&mut run, 2000.0);
+        run.on_take(id, stones);
+        assert!(run.early_presses.is_empty());
+        assert_eq!(answering(&run, id), NONE, "out of reach");
+        // A few steps short: kept, and made when the body is there; once.
+        let edge = (0..400).map(|y| y as f32).take_while(|&y| {
+            stands(&mut run, y);
+            run.short_of(id, Press::Take(stones)) == Some(0.0)
+        });
+        let edge = edge.last().unwrap();
+        stands(&mut run, edge + 20.0);
+        run.on_take(id, stones);
+        assert_eq!(answering(&run, id), NONE, "its steps are on their way");
+        stands(&mut run, 0.0);
+        run.early_presses();
+        assert_eq!(
+            answering(&run, id),
+            ["stone_taken"],
+            "made when it is there"
+        );
+        run.on_take(id, stones);
+        assert_eq!(answering(&run, id), ["stone_taken"], "once");
+        run.question_answered(Some(id), "stone_taken", true);
+        run.on_take(id, stones);
+        assert_eq!(answering(&run, id), NONE, "taken once");
+        // Back at the giver: the answer.
+        run.zone.player_mut(prior).unwrap().mover.mv.origin = at + Vec3::X * 120.0;
+        run.on_talk(id, prior);
+        assert_eq!(answering(&run, id), ["stone"]);
     }
 
     /// A question of another map is not answered here (the Weapon skill's is the Dungeon's),

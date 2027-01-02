@@ -26,6 +26,8 @@ pub(crate) struct Scene {
     pub costume: bool,
     pub hands: Hands,
     pub now: Instant,
+    /// The settings' marks of the character (the quests heard on this client).
+    pub heard: Vec<String>,
     pub lost: Vec<Option<Gone>>,
 }
 
@@ -93,6 +95,7 @@ impl Scene {
             costume: false,
             hands,
             now: Instant::now(),
+            heard: Vec::new(),
             lost: Vec::new(),
         }
     }
@@ -131,6 +134,7 @@ impl Scene {
             ways: true,
             dock,
             now: self.now,
+            heard: &self.heard,
         }
     }
 
@@ -934,12 +938,19 @@ fn other_givers_quests_are_a_page_of_their_own() {
         "{}",
         st.dump()
     );
+    // (And brother Krševan's stone, TB-309.)
+    assert!(
+        st.shows("A Ringed Stone") && st.shows("Brother Krševan"),
+        "{}",
+        st.dump()
+    );
     let later = "Asked after The Yard";
     assert!(st.shows(&format!("#sheet.question.1 says \"{later}\"")));
     assert!(st.shows(&format!("#sheet.question.2 says \"{later}\"")));
-    assert!(st.shows("#sheet.question.3 says \"Done\""), "{}", st.dump());
-    assert!(st.shows(&format!("#sheet.question.4 says \"{later}\"")));
-    assert!(st.find_id("sheet.question.5").is_none());
+    assert!(st.shows(&format!("#sheet.question.3 says \"{later}\"")));
+    assert!(st.shows("#sheet.question.4 says \"Done\""), "{}", st.dump());
+    assert!(st.shows(&format!("#sheet.question.5 says \"{later}\"")));
+    assert!(st.find_id("sheet.question.6").is_none());
     assert!(
         st.shows("#sheet.questions says \"Stages\""),
         "{}",
@@ -995,4 +1006,43 @@ fn what_cannot_be_taken_is_off_and_says_why() {
         why_not(&pack, &ironclad, Slot::Primary, ironclad.primary),
         None
     );
+}
+
+/// TB-309 (the tester's note): on the page of other givers, a quest open but not heard on this
+/// client says that its giver has a task, not its deed (the stone is not taken before Krševan is
+/// heard); heard, it says what to do. Brother Toma's page is not touched.
+#[test]
+fn another_givers_quest_not_heard_says_its_giver_has_a_task() {
+    let mut scene = Scene::of("soldier");
+    scene.journey = Some(Journey {
+        passed: ["arrival", "yard"].map(String::from).to_vec(),
+        bound: false,
+    });
+    let page = |scene: Scene| {
+        let mut bench = Bench::new(scene, Tab::Journey);
+        bench.click("sheet.questions");
+        bench.look();
+        bench.click("sheet.questions");
+        bench.look();
+        bench
+    };
+    let asks = "Brother Krševan has a task.";
+    let bench = page(scene);
+    let st = &bench.st;
+    assert!(
+        st.shows("A Ringed Stone") && st.shows(asks),
+        "{}",
+        st.dump()
+    );
+    assert!(!st.shows("Take a ringed stone from the Old Quarry."));
+    let mut scene = bench.scene;
+    scene.heard = vec![crate::quests::heard("ringed_stone")];
+    let bench = page(scene);
+    let st = &bench.st;
+    assert!(
+        st.shows("Take a ringed stone from the Old Quarry."),
+        "{}",
+        st.dump()
+    );
+    assert!(!st.shows(asks), "{}", st.dump());
 }

@@ -228,6 +228,12 @@ pub enum ClientEvent {
         id: EntityId,
         to: EntityId,
     },
+    /// `E` at a place where a quest's thing is taken (START.md 5, "Taking a thing at a
+    /// place"): the map's `gm_goal` by its number.
+    Take {
+        id: EntityId,
+        place: u8,
+    },
     /// The hub answered the report of a kill's drop, or will not (`reference`: the kill's).
     KillAnswered {
         reference: i64,
@@ -953,6 +959,7 @@ impl Client {
             | FromClient::Shrine
             | FromClient::Use { .. }
             | FromClient::Talk { .. }
+            | FromClient::Take { .. }
             | FromClient::Practice(_)
             | FromClient::Altar
             | FromClient::Bind { .. }
@@ -1080,6 +1087,7 @@ fn asked(id: EntityId, msg: FromClient) -> ClientEvent {
         FromClient::Shrine => ClientEvent::Shrine { id },
         FromClient::Use { fixture } => ClientEvent::Use { id, fixture },
         FromClient::Talk { to } => ClientEvent::Talk { id, to },
+        FromClient::Take { place } => ClientEvent::Take { id, place },
         FromClient::Practice(ask) => ClientEvent::Practice { id, ask },
         FromClient::Altar => ClientEvent::Altar { id },
         FromClient::Bind { item } => ClientEvent::Bind { id, item },

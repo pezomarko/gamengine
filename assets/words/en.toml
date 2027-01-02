@@ -1608,6 +1608,7 @@ a = "brother Krševan"
 line = "One of the brethren. He counts the years of the world."
 prompt = "Talk to brother Krševan"
 hello = "The Greeks' books say 6,605 years. The stones say ten thousand. I have counted twice."
+done = "Your stone sits with the others. Its rings count more years than the books."
 
 [person.stjepan]
 name = "Brother Stjepan"
@@ -3137,6 +3138,21 @@ back = "Carry the basket of herbs to the infirmarian."
 thanks = "Sage and rue, and fresh. The Yard's cracked heads will thank you."
 done = "The infirmarian has his herbs."
 
+# Brother Krševan's ringed stone from the Old Quarry (TB-309, 2027-01-02; working text, on the
+# story's own "a ringed stone from each land's oldest place"): the place has no model, so `at`
+# (its name on the prompt and under the objective), `take` (the prompt) and `taken` (the line at
+# `E`) carry it.
+[quest.ringed_stone]
+name = "A Ringed Stone"
+ask = "I keep a ringed stone from each land's oldest place. Here, the Old Quarry. Bring me one."
+do = "Take a ringed stone from the Old Quarry."
+back = "Bring the stone to brother Krševan."
+thanks = "Rings on rings. This one is older than the Greeks' books. Thank you."
+done = "Brother Krševan has his ringed stone."
+at = "Ringed Stones"
+take = "Take a ringed stone"
+taken = "You take a ringed stone from the Old Quarry."
+
 # His own sentence for an ability, in place of `ask`, where he has one: the key is the ability's.
 # Optional rows: an ability that is renamed keeps its sentence ({ability} is its name), and one
 # that leaves the content leaves its row behind without a fault (the lint's `Orphan` lets the
@@ -3182,6 +3198,9 @@ asks = "{who} asks"
 state_answered = "Answered: {name}"
 state_later = "Asked after {stage}"
 state_empty = "Empty in your hands: not asked"
+# (TB-309, the tester's note) On the page of other givers, a quest open but not heard on this client:
+# its giver has something to ask, not its deed (a thing at a place is not taken before it is asked).
+state_unheard = "{who} has a task."
 lit = "{name} is lit in the cloister."
 empty = "{cell}: nothing sits there in these hands. I will not ask."
 later = "No more for now. I ask again after {stage}."

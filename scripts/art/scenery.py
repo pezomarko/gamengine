@@ -1048,9 +1048,11 @@ def herb_row():
 # same flat colours on a 64 atlas.
 POLE, BEAN_LEAF, BEAN_FLOWER = flat(104, 82, 58), flat(58, 104, 46), flat(196, 52, 38)
 BEAN_LEAF_LIGHT = flat(76, 124, 56)
-GRAIN, GRAIN_EAR, GRAIN_STALK = flat(214, 180, 96), flat(184, 146, 70), flat(150, 140, 74)
+GRAIN, GRAIN_EAR = flat(214, 180, 96), flat(184, 146, 70)
+GRAIN_PALE = flat(226, 198, 124)
 HABIT, SACKCLOTH, STRAW_HAT = flat(92, 70, 54), flat(172, 152, 114), flat(198, 166, 98)
 BARROW_WOOD, BARROW_DARK, WICKER = flat(132, 100, 68), flat(84, 64, 46), flat(168, 126, 74)
+SCARECROW_COAT, SCARECROW_PATCH = flat(128, 104, 74), flat(86, 98, 112)
 
 
 def bean_row():
@@ -1090,60 +1092,32 @@ def _quad(a, b, c, d, tint):
 
 
 def grain_strip():
-    """Eight metres of a strip of standing grain, 2 m across (the model's X) and 0.9 to 1.05 m
-    high: its sides faceted a metre at a time (each a little in or out and leaning in) in two
-    bands, the stalks darker under the gold of the ears; its top rising and falling, its edges
-    lower; ears standing out along and over it. The strips of a field lie side by side."""
-    xs = [-4.0 + k for k in range(9)]
-    ys = (-1.0, 0.0, 1.0)
-    bumps = (0.0, 0.06, -0.04, 0.05, -0.03, 0.04, 0.0, -0.05, 0.06, 0.01, -0.04, 0.03, 0.05, -0.02, 0.02, -0.06, 0.03)
-    wob = (0.0, 0.03, -0.02, 0.04, -0.03, 0.02, -0.04, 0.03, 0.0)
-
-    def h(i, j):
-        edge = (i in (0, len(xs) - 1)) or (j in (0, len(ys) - 1))
-        return (0.9 if edge else 1.0) + bumps[(i * 3 + j) % len(bumps)]
-
-    def y_at(i, j, z):
-        # A side a little in or out by the metre, leaning in 4 cm over its height.
-        if j == 0:
-            return ys[0] - wob[i] + 0.04 * z
-        if j == len(ys) - 1:
-            return ys[-1] + wob[(i + 4) % len(wob)] - 0.04 * z
-        return ys[j]
+    """Eight metres of a strip of standing grain along the model's Y, 2 m across (the model's
+    X), 0.65 to 0.85 m high (TB-329: the first form, faceted sides in two bands, read as "a
+    flat yellow wall, a box, not wheat", and from the walk beside the bed it stood over a
+    body's eye): four rows of tufts 0.44 m apart along it, each tuft three stalks leaning out
+    from its foot, two of them under a ripe ear, the bed's soil seen between them, no tuft
+    height or lean like its neighbours'. The strips of a field lie side by side."""
     p = []
-    band = 0.38
-    for i in range(len(xs) - 1):
-        for j in range(len(ys) - 1):
-            p.append(_quad((xs[i], y_at(i, j, h(i, j)), h(i, j)), (xs[i + 1], y_at(i + 1, j, h(i + 1, j)), h(i + 1, j)),
-                           (xs[i + 1], y_at(i + 1, j + 1, h(i + 1, j + 1)), h(i + 1, j + 1)),
-                           (xs[i], y_at(i, j + 1, h(i, j + 1)), h(i, j + 1)), GRAIN))
-    n = len(ys) - 1
-    for i in range(len(xs) - 1):
-        a, b = xs[i], xs[i + 1]
-        for (z0a, z0b, z1a, z1b, tint) in ((0.0, 0.0, band, band, GRAIN_STALK), (band, band, h(i, 0), h(i + 1, 0), GRAIN)):
-            p.append(_quad((a, y_at(i, 0, z0a), z0a), (b, y_at(i + 1, 0, z0b), z0b), (b, y_at(i + 1, 0, z1b), z1b),
-                           (a, y_at(i, 0, z1a), z1a), tint))
-        for (z0a, z0b, z1a, z1b, tint) in ((0.0, 0.0, band, band, GRAIN_STALK), (band, band, h(i, n), h(i + 1, n), GRAIN)):
-            p.append(_quad((b, y_at(i + 1, n, z0b), z0b), (a, y_at(i, n, z0a), z0a), (a, y_at(i, n, z1a), z1a),
-                           (b, y_at(i + 1, n, z1b), z1b), tint))
-    m = len(xs) - 1
-    for j in range(len(ys) - 1):
-        for (i, sign) in ((0, -1), (m, 1)):
-            ya, yb = (j + 1, j) if sign < 0 else (j, j + 1)
-            for (lo, hi, tint) in ((0.0, band, GRAIN_STALK), (band, None, GRAIN)):
-                za, zb = (hi if hi is not None else h(i, ya)), (hi if hi is not None else h(i, yb))
-                p.append(_quad((xs[i], y_at(i, ya, lo), lo), (xs[i], y_at(i, yb, lo), lo),
-                               (xs[i], y_at(i, yb, zb), zb), (xs[i], y_at(i, ya, za), za), tint))
-    # Ears over the top, so that its edge against the sky is ragged: leaning cones close along
-    # both long edges, fewer down the middle.
-    for k in range(56):
-        x = -3.9 + 7.8 * k / 55.0
-        y = (-0.9, 0.9, -0.55, 0.9, -0.9, 0.0, 0.55)[k % 7]
-        z = 0.88 + bumps[k % len(bumps)] + (0.1 if abs(y) < 0.6 else 0.0)
-        lean = 0.06 if y > 0 else -0.06
-        p.append(hull([ring(0.075, z - 0.06, 3, at=(x, y), turn=30 * k)], WHITE,
-                      apex=(x + 0.03 * ((k % 3) - 1), y + lean, z + 0.17 + 0.04 * (k % 2)),
-                      open_foot=True, tint=GRAIN_EAR))
+    rows = (-0.75, -0.25, 0.25, 0.75)
+    n = 18
+    for j, y0 in enumerate(rows):
+        for i in range(n):
+            k = j * n + i
+            x0 = -3.85 + 7.7 * (i + 0.5 * (j % 2)) / n
+            y = y0 + 0.08 * (((k * 7) % 5) - 2) / 2.0
+            top = 0.65 + 0.2 * (((k * 11) % 7) / 6.0)
+            for s in range(3):
+                a = math.radians(120 * s + 37 * k)
+                lean = (0.12 * math.cos(a), 0.12 * math.sin(a))
+                z1 = top - 0.06 * s
+                tint = GRAIN_PALE if (k + s) % 3 == 0 else GRAIN
+                p.append(_spike(x0, y, 0.0, z1, 0.035, lean, tint, turn=40 * s + 13 * k))
+                if s < 2:
+                    ex, ey = x0 + lean[0] * 0.92, y + lean[1] * 0.92
+                    p.append(hull([ring(0.045, z1 - 0.2, 3, at=(ex, ey), turn=60 * s + 17 * k)], WHITE,
+                                  apex=(ex + lean[0] * 0.3, ey + lean[1] * 0.3, z1 + 0.06), open_foot=True,
+                                  tint=GRAIN_EAR))
     return p
 
 
@@ -1160,20 +1134,24 @@ def sheaf():
 
 
 def scarecrow():
-    """A field's scarecrow: a post 1.9 m high, a crossbar for its arms, an old habit on it with
-    straw at its cuffs, a sackcloth head and a straw hat; arms along the model's Y."""
-    p = [box((-0.05, -0.05, 0.0), (0.05, 0.05, 1.9), WHITE, tint=POLE),
-         box((-0.72, -0.04, 1.44), (0.72, 0.04, 1.52), WHITE, tint=POLE),
-         hull([oval(0.3, 0.17, 0.8, n=6), oval(0.21, 0.13, 1.12, n=6, turn=30), oval(0.26, 0.14, 1.52, n=6)],
-              WHITE, tint=HABIT)]
+    """A field's scarecrow: a post 2 m high, a crossbar 1.7 m wide for its arms along the
+    model's Y, an old coat of faded brown to the knees over it, a blue patch on it, its sleeves
+    0.2 m thick along the bar with straw sticking out at the cuffs, a sackcloth head
+    and a broad straw hat (TB-329: the first form read as "a thin dark post with a small round
+    head, no arms")."""
+    p = [box((-0.05, -0.05, 0.0), (0.05, 0.05, 2.0), WHITE, tint=POLE),
+         box((-0.86, -0.04, 1.5), (0.86, 0.04, 1.58), WHITE, tint=POLE),
+         hull([oval(0.36, 0.2, 0.6, n=6), oval(0.26, 0.16, 1.1, n=6, turn=30), oval(0.32, 0.18, 1.6, n=6)],
+              WHITE, tint=SCARECROW_COAT),
+         box((0.08, -0.205, 1.0), (0.26, -0.195, 1.2), WHITE, tint=SCARECROW_PATCH)]
     for s in (1, -1):
-        p.append(box((min(0.18 * s, 0.62 * s), -0.085, 1.37), (max(0.18 * s, 0.62 * s), 0.085, 1.57), WHITE, tint=HABIT))
-        p.append(hull([ring(0.07, 0.0, 5)], WHITE, apex=(0.0, 0.0, 0.16), turn=(0, 90 * s, 0), move=(0.6 * s, 0.0, 1.47),
+        p.append(box((min(0.22 * s, 0.8 * s), -0.1, 1.42), (max(0.22 * s, 0.8 * s), 0.1, 1.64), WHITE, tint=SCARECROW_COAT))
+        p.append(hull([ring(0.09, 0.0, 5)], WHITE, apex=(0.0, 0.0, 0.2), turn=(0, 90 * s, 0), move=(0.78 * s, 0.0, 1.53),
                       tint=STRAW_HAT))
-    p.append(hull([ring(0.1, 1.53, 6), ring(0.14, 1.65, 6, turn=30), ring(0.12, 1.79, 6)], WHITE,
-                  apex=(0.0, 0.0, 1.85), tint=SACKCLOTH))
-    p.append(cylinder(0.27, 1.81, 1.84, WHITE, n=8, tint=STRAW_HAT))
-    p.append(hull([ring(0.13, 1.84, 6)], WHITE, apex=(0.02, 0.0, 2.04), tint=STRAW_HAT))
+    p.append(hull([ring(0.13, 1.6, 6), ring(0.18, 1.74, 6, turn=30), ring(0.15, 1.9, 6)], WHITE,
+                  apex=(0.0, 0.0, 1.96), tint=SACKCLOTH))
+    p.append(cylinder(0.38, 1.92, 1.95, WHITE, n=8, tint=STRAW_HAT))
+    p.append(hull([ring(0.17, 1.95, 6)], WHITE, apex=(0.02, 0.0, 2.2), tint=STRAW_HAT))
     return p
 
 
@@ -1641,7 +1619,7 @@ def valley_things(model):
     flat_kw = dict(foot=(0.0, 0.0), texture=64, ao=0.0, fill='near', two_sided=False, island_margin=0.16)
     many = dict(flat_kw, texture=128, island_margin=0.02)
     model('bean_row', bean_row(), **many)
-    model('grain_strip', grain_strip(), **flat_kw)
+    model('grain_strip', grain_strip(), **many)
     model('sheaf', sheaf(), **flat_kw)
     model('scarecrow', scarecrow(), **flat_kw)
     model('barrow', barrow(), **flat_kw)

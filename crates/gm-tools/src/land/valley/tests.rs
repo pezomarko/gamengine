@@ -2514,6 +2514,99 @@ fn the_yard_s_ground_is_worn_where_people_tread() {
     }
 }
 
+#[test]
+fn the_court_s_ways_are_drawn_under_the_feet() {
+    // TB-338 (docs/WORLD.md 16, the valley's `[court_ways]`): the church road crosses the outer
+    // court as gravel from the gate to its bend by the well, the Yard's street's foot joins it,
+    // the well's packed earth touches it, the gate's passage is gravel and the abbey path reaches
+    // it as earth road, the three cells at the road's bends beyond the court are gravel, a worn
+    // track runs along TB-290's posts from the church to the cloister, and the court's grass
+    // stays between the ways.
+    let b = first();
+    // Along the church road's line from inside the gate to the bend, a cell every 4 m: all
+    // gravel (the cells whose middles lie on its centre line's way across the court).
+    let (a, z) = ([2910.0, 3338.0], [2945.0, 3395.0]);
+    for k in 1..16 {
+        let t = f64::from(k) / 16.0;
+        let (x, y) = (a[0] + t * (z[0] - a[0]), a[1] + t * (z[1] - a[1]));
+        let (cx, cy) = ((x / 4.0).floor() * 4.0 + 2.0, (y / 4.0).floor() * 4.0 + 2.0);
+        let near = [
+            (cx, cy),
+            (cx - 4.0, cy),
+            (cx + 4.0, cy),
+            (cx, cy - 4.0),
+            (cx, cy + 4.0),
+        ];
+        assert!(
+            near.iter().any(|&(x, y)| kind_at(b, x, y) == "bo_gravel"),
+            "no gravel by the church road at ({x:.1}, {y:.1}) in the court"
+        );
+    }
+    assert_eq!(
+        kind_at(b, 2950.0, 3390.0),
+        "bo_yard",
+        "the well's packed earth"
+    );
+    assert_eq!(
+        kind_at(b, 2954.0, 3402.0),
+        "bo_gravel",
+        "the Yard's street's foot"
+    );
+    // The road's three bends beyond the court, where its line crossed a grass cell's corner.
+    for (x, y) in [(2986.0, 3406.0), (3034.0, 3494.0), (3110.0, 3542.0)] {
+        assert_eq!(
+            kind_at(b, x, y),
+            "bo_gravel",
+            "the road's bend at ({x}, {y})"
+        );
+    }
+    // The gate's passage, and the abbey path's end in the forecourt before it.
+    for y in [3322.0, 3326.0, 3330.0, 3334.0] {
+        assert_eq!(
+            kind_at(b, 2910.0, y),
+            "bo_gravel",
+            "the gate's passage at y {y}"
+        );
+    }
+    assert_eq!(
+        kind_at(b, 2906.0, 3318.0),
+        "bo_road",
+        "the abbey path at the gate"
+    );
+    // The worn track along the posts from the church's apron to the cloister's pad, up its
+    // east bank, and the meadow either side of it.
+    for (x, y) in [
+        (3190.0, 3598.0),
+        (3162.0, 3602.0),
+        (3130.0, 3598.0),
+        (3098.0, 3594.0),
+        (3062.0, 3590.0),
+        (3046.0, 3586.0),
+        (3042.0, 3586.0),
+    ] {
+        assert_eq!(
+            kind_at(b, x, y),
+            "bo_yard",
+            "the track to the cloister at ({x}, {y})"
+        );
+    }
+    for (x, y) in [(3150.0, 3590.0), (3150.0, 3614.0)] {
+        assert_eq!(
+            kind_at(b, x, y),
+            "bo_grass",
+            "the meadow by the track at ({x}, {y})"
+        );
+    }
+    // The court's grass between the ways: its south-east quarter and its west side.
+    for (x, y) in [(2970.0, 3350.0), (2960.0, 3370.0), (2906.0, 3390.0)] {
+        assert_eq!(
+            kind_at(b, x, y),
+            "bo_rough",
+            "the court's grass at ({x}, {y})"
+        );
+    }
+}
+
 /// The country (the six outer zones open), with the valley's `[mountains]` or without it.
 fn country_with(mountains: bool) -> Built {
     let mut v = super::Valley::load(&valley_dir()).unwrap();

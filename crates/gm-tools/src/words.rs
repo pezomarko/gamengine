@@ -224,6 +224,17 @@ pub fn rows(content: &Path) -> Result<Vec<Rows<'static>>> {
                 &["back", "thanks"],
             )
         },
+        // (TB-309) One of a thing taken at a place: the place's name, the prompt there and the
+        // line at `E` (the place has no model: the words carry it).
+        Rows {
+            unique_names: false,
+            closed: false,
+            ..family(
+                "quest",
+                quests(&|q| matches!(q.deed, gm_core::trial::Deed::Take { .. })),
+                &["at", "take", "taken"],
+            )
+        },
         // A giver of quests has his own line for when every one of his is answered (TB-306).
         Rows {
             unique_names: false,

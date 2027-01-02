@@ -1023,6 +1023,13 @@ pub enum FromClient {
     Talk {
         to: u32,
     },
+    // v66 (START.md 5, "Taking a thing at a place"; TB-309).
+    /// `E` at a place where a quest's thing is taken: its number among the map's `gm_goal`s,
+    /// in entity order. The zone takes it as a quest's deed from a living body within the
+    /// stall's reach of that goal, and drops anything else without a word. Not answered.
+    Take {
+        place: u8,
+    },
 }
 
 /// What a game master may do to a running zone (GM.md 2): tune its timings, make a body

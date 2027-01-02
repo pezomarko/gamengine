@@ -130,6 +130,11 @@ ascii = ["body.*.blurb"]
 "quest.*.done" = 60
 "quest.*.back" = 64
 "quest.*.thanks" = 90
+# A thing taken at a place (TB-309): the place's name (the prompt's, and under the objective
+# with its distance), the prompt, and the line at `E`.
+"quest.*.at" = 24
+"quest.*.take" = 40
+"quest.*.taken" = 60
 "questsay.*.ask" = 90
 "questions.title" = 28
 "questions.asks" = 28
