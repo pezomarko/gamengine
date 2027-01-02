@@ -4319,10 +4319,10 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     north range, between two piers (seen from the slype through the arcade); the garth's monk
     moved there. Moved 8.5 m east along the walk by TB-292 (below).
   - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
-    slype, facing the way up from the rings.
+    slype, facing the way up from the rings. Moved into his cellar by TB-297 (below).
   - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
     its wall from the church road; the cook at the fishpond's north-west corner, seen past the
-    garden's south-west corner.
+    garden's south-west corner (moved into the cloister's kitchen by TB-297, below).
   - The sacristan in the choir, 1.5 m before the dais's steps and 3.5 m north of the axis, facing
     the altar: off the Rite's place, 4.5 m from its witnesses' nearest mark, north of every line
     from the nave to Sveti Ćiril. He stands; kneeling is TB-293's.
@@ -4425,6 +4425,122 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     and keep 3 m off every solid, a bed among them); rows across the beds (four times the
     lengths for the same ground); planting the buried west ends over the ground (the plants would
     float where the ground falls away).
+- **Built 2027-01-02 (board card TB-297, its first room): the cloister's south range a kitchen
+  and a refectory, and a door from the court's side.** Josip, having played the start: "all
+  buildings inside it should be able to be entered". Only the church could be, and the tester of
+  TB-278 found no way into the cloister from outside (its east and south walls blank; the slype
+  opens west, off the way up from the rings). The four ranges stood in the cloister's piece as
+  closed boxes; the south one is now three rooms inside the same piece, on its level pad, its
+  bounds, origin and roof as they were (`cloister.csv`, local units; walls 1 m thick, the roof's
+  flat underside the ceiling at 8 m, oak tie beams under it every 8 m):
+  - **The way in from the court's side**: the screens passage (x -640..-512, 4 m wide) through
+    the range from a door in its south wall (3 by 4 m, land 2980.5 to 2983.5 m, y 3584) to a
+    door onto the south walk's west end, the garth beyond. The door has a dressed frame 0.75 m
+    proud of the wall, a gabled hood and a lantern each side: it is seen from the Yard's street
+    where it leaves the rings for the cloister and from the court's side of the pad. The slype
+    is as it was. S7 in the court has a fifth arm, the last its post holds: "Cloister", along
+    the Yard's street as the Yard's arm (the street ends at the slype, the door 30 m east of it).
+    G18's "its path leaves 8 m from the post" rejected this arm; the Yard's arm along the same
+    street has stood since TB-199, so the reason no longer holds.
+  - **The kitchen** (x -928..-656): a hearth 4 m wide on the west wall with coals, logs and a
+    fire (a flame of 1.4 and a light of 240, as the smithy's forge), its sooted back, cheeks and
+    breast, and a chimney up through the roof 2.5 m over its ridge, so the kitchen shows from
+    outside; a work table with pots, bread and cheese, barrels, a bucket, sacks, a lamp; a window
+    south; a door into the passage.
+  - **The refectory** (x -496..928, 44.5 by 8 m): two rows of tables along the long walls with
+    their benches on the walls' side (21 tables and benches, the north row open before the door
+    from the walk, the aisle 4.1 m), the high table across the east end on a dais of 0.4 m under
+    an east window, bread, cheese and pots on every group of tables, five windows south, ten wall
+    lamps; an arch 4 m wide from the passage and a door from the walk in the bay between the piers
+    at x -256 and -128. Light: the fourteen lamps and the fire (light 200 to 240) and the sky
+    through the six windows and the doors.
+  - The windows' sills are 3 m up, in a Leap's reach: clip rows fill them through the wall, as
+    the church's are, and one caps the door's hood to the piece's top (no body stands on the
+    monastery's roofs, TB-242). A body walks in at the south door, through the passage onto the
+    walk and the garth, into the refectory from the walk, down its aisle and back, into the
+    kitchen and out at the south door (gm-core's mover at 64 and 20 ticks a second, never held,
+    never in anything), and of 1,914 drops over the piece 1,904 stand on its floor and go off it
+    (the rest come to rest on a table, a bench, the hearth or the dais; with the west range, 2,091 of 2,101).
+  - Two named places, `kitchen` and `refectory` (`place.*` words), each a `gm_area` before the
+    cloister's with the church's air (`hall`, the band 96 units, under half the rooms' 256), its
+    fog and the holy music: the corner names the room a body walks into.
+  - Nobody moved: the cook stays at the fishpond (TB-291), the cellarer outside the west range
+    until his cellar is built.
+  - Bytes: the cloister's `.bsp` and `.lit` from 206,332 and 228,296 to 325,892 and 280,280
+    (434,628 to 606,172); `land.gmlm` 88,188 to 88,257. Four models the valley did not place
+    before are fetched with it: `table`, and the detail `pots`, `bread_basket` and `cheese`
+    (212,549 bytes on a desktop; a phone, which leaves detail out, 42,829). The pins of the first
+    build, the lake and the country move (the places and the cloister's map); the pair's not;
+    no tile, tree or solid moved. `areas` +2, `signs` and `props` +1 each.
+  - Rejected: an arch through the range into the garth (it would cut the refectory in two; the
+    screens passage between the kitchen and the hall is where a refectory's outer door is); a
+    door from outside straight into the refectory (the passage keeps the way to the garth clear
+    of its tables); benches on both sides of the tables (the aisle to 2.7 m, for a house of eight);
+    a lower ceiling (the roof's underside is the room's at no cost; the beams give it scale).
+- **Built 2027-01-02 (board card TB-297, its second room): the west range the cellar and the
+  storeroom, brother Stjepan in his cellar.** The west range stood as two closed boxes either
+  side of the slype ("the stores"). Both are rooms now, in the cloister's piece as the south
+  range's (`cloister.csv`; walls 1 m thick, the roof's flat underside the ceiling at 7 m):
+  - **The cellar**, north of the slype (x -928..-672, y 96..608, 8 by 16 m): its door from the
+    slype (3 by 4 m), two windows west over the track to the slype; the casks along the west
+    wall in three stacks of nine, crates and sacks along the north wall, a table of cheeses and
+    one of jugs on the east wall, three lamps.
+  - **The storeroom**, south of it across the slype (x -928..-672, y -640..-96): its door from the
+    slype facing the cellar's, a back door into the kitchen (2 by 3.5 m, through the south
+    range's north wall), two windows west; grain sacks and crates along the west wall, salt and
+    flour barrels, crates and a table of the kitchen's stores on the east wall, two lamps. From
+    the kitchen's back door a body looks through the storeroom and across the slype into the
+    cellar.
+  - Brother Stjepan the cellarer stands in his cellar (the piece's local -784, 288; land 2975.5,
+    3625), facing its door: seen through it from the slype, 9 m. TB-291 stood him 4 m outside the
+    range; his post's z is a body's rest on the cellar's floor and 16 units, as every post's.
+  - Clip rows fill the four windows through the wall (a Leap reaches their sills). Two named
+    places, `cellar` and `storeroom`, as the kitchen's. The walk: in by the slype, through the
+    cellar's door to its north end and back, across into the storeroom, down it through the
+    kitchen's back door and back, out by the slype (64 and 20 ticks a second, never held).
+  - Bytes: the cloister's `.bsp` and `.lit` from 325,892 and 280,280 to 408,964 and 303,272 (606,172 to 712,236); no model
+    new to the valley (the casks, crates and sacks are the land's, the table and the cheese the
+    refectory's). `areas` +2; the pins of the first build, the lake and the country move.
+  - Rejected: one cellar of both parts (the slype between them is the way in from the west and
+    stays open); a door from the cellar onto the west walk (the cellar would be a way round the
+    slype).
+- **Built 2027-01-02 (board card TB-297): the cook in his kitchen, a carter at table.** The
+  tester of the first room: "both rooms are empty. Nobody eats, nobody cooks, so the finest room
+  of the house is the emptiest."
+  - The cook stands in the kitchen, 1 m south of its work table (the piece's local -770, -872;
+    land 2976.94, 3588.75), facing the door from the screens passage with the floor clear
+    between them: 4 m from a body that comes in by it. TB-291 stood him at the fishpond. His
+    hello is a kitchen's now ("The fire is never let out. No meat in Lent: ...").
+  - A guest at table: `carter` (a person as the pilgrims are, docs/CONTENT.md 3.5), at the aisle's
+    side of the south row's table nearest the refectory's door from the walk (local -218, -844;
+    land 2993.19, 3589.63), facing that door, 5.4 m from a body coming in by it; he brought the
+    house its salt (the storeroom's). He stands: a person who sits at a table is the minds'
+    (only a sparring master and a companion sit), not the land's.
+  - The kitchen's corners beside the hearth are closed: the fireplace's cheeks and its breast
+    run to the south and north walls, and the two barrels that stood in those corners stand by
+    the back door. (The tester: walked into the corner between the barrel, the cheek and the
+    wall, the camera had no room and the frame was the body's own back.)
+  - No two people who speak stand within 6.5 m: the cook and the carter are 17 m apart,
+    Stjepan 36 m from the cook.
+- **Built 2027-01-02 (board card TB-297, its fourth room): the chapter house.** The east range
+  ("chapter house, dormitory over") stood as one closed box. Its middle is the chapter house now,
+  one storey (the dormitory over it is not built), in the cloister's piece as the other rooms
+  (`cloister.csv`; the roof's flat underside the ceiling at 7 m):
+  - x 672..928, y -160..288 (8 by 14 m): its door from the east walk (3 by 4 m, a dressed frame)
+    in the bay between the piers at y 0 and 128, whose garth faces carry Dobro and Glagolje, and
+    an opening each side of it onto the walk (2 by 2 m, sills 2 m up: the walk hears the
+    chapter, a way between two insides, left open). Two windows east (clip-filled).
+  - Ten benches round its walls; the prior's seat against the east wall facing the door: a
+    stone seat on a step with its back and arms and a red cloth hung behind it (brushes of the
+    table, as the church's dais); four lamps.
+  - The range's ends north and south of it stay closed masonry (the parlour, the warming room
+    and the day stair are not built); the card names the chapter house alone.
+  - A named place, `chapter_house`, as the kitchen's. The walk: from the garth across the east
+    walk, in at the door, round the floor before the benches and the seat, and out.
+  - Bytes: the cloister's `.bsp` and `.lit` from 710,696 to 765,216 (446,164 and 319,052); no model new to the valley.
+    `areas` +1; the pins of the first build, the lake and the country move.
+  - Rejected: the chapter house the range's whole length (38 m of benches read as a hall, not a
+    chapter); its door on the axis of the pier at y 0 (the pier hid it from the garth).
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
