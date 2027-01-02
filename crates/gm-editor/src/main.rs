@@ -315,7 +315,9 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             check_was(&zone, id, &v)?;
             let mut j = s.journal.lock().unwrap();
             let id = edit::set(&mut zone, &mut j, &s.lists, id, &changes)?;
-            Ok(Response::json(&json!({"id": id})))
+            let built = s.built.lock().unwrap();
+            let warnings = warnings_at(s, &zone, built.as_ref(), &id);
+            Ok(Response::json(&json!({"id": id, "warnings": warnings})))
         }
         ("POST", "/api/move") => {
             let v = body_json(req)?;
@@ -585,14 +587,40 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 jobs::ensure_character(&st.setup, j)?;
                 let spot = *st.spot.lock().unwrap();
                 match spot {
-                    Some([x, y, z, yaw]) => jobs::play_place(&st.setup, j, [x, y, z], yaw)?,
+                    Some([x, y, z, yaw]) => {
+                        // What the built land says of the spot before the game is asked (P1):
+                        // a body cannot stand in the water, in a solid, on a thing.
+                        let doubts = {
+                            let built = st.built.lock().unwrap();
+                            built
+                                .as_ref()
+                                .map(|b| b.trouble(x, y, z - 26.0, &st.zone_key, "the spot"))
+                                .unwrap_or_default()
+                        };
+                        if !doubts.is_empty()
+                            && let Some(job) = j.lock().unwrap().as_mut()
+                        {
+                            job.log.push_str(&format!(
+                                "DOUBT: {}: a body may not be able to stand there; the game then sets you down beside it or at the nearest rest place\n",
+                                doubts.join("; ")
+                            ));
+                        }
+                        jobs::play_place(&st.setup, j, [x, y, z], yaw)?;
+                    }
                     None => {
                         if let Some(job) = j.lock().unwrap().as_mut() {
                             job.log.push_str("no spot chosen (Play here, then a click on the plan): the character arrives where it was\n");
                         }
                     }
                 }
-                open_client(&st, j)
+                let mark = jobs::zone_log_len(&st.setup);
+                open_client(&st, j)?;
+                if let Some([x, y, ..]) = spot {
+                    // Where the game set him down, read from the zone's own log (P1): said on
+                    // the page, so that he knows why he stands somewhere else.
+                    jobs::report_arrival(&st.setup, j, mark, [x, y]);
+                }
+                Ok(())
             })?;
             Ok(Response::json(&json!({"ok": true})))
         }
@@ -602,10 +630,13 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
 
 /// A request's `was` (the thing's name and place as the page had them) held against the
 /// thing at that id now: a line number shifts when a row above it goes (a second tab, a
-/// reload not yet made), and the change would land on another thing.
+/// reload not yet made), and the change would land on another thing. A request without it
+/// is refused: a line number alone names no thing.
 fn check_was(zone: &Zone, id: &str, v: &Value) -> Result<()> {
     let Some(was) = v.get("was").filter(|w| w.is_object()) else {
-        return Ok(());
+        bail!(
+            "the change names no thing: every change carries `was`, the thing's name and place as the page had them (name, x, y), so that it cannot land on another line: press Reload and pick it again"
+        );
     };
     let t = edit::thing(zone, id)?;
     let name = was.get("name").and_then(Value::as_str).unwrap_or("");
@@ -625,21 +656,74 @@ fn check_was(zone: &Zone, id: &str, v: &Value) -> Result<()> {
 }
 
 /// Warnings on where a thing stands now, from the built land (a wall, the water, the zone's
-/// edge, another thing): said at the change, not minutes later by the check.
+/// edge, another thing, another person) and from the tables (a pad's level far from the
+/// ground, a plot across a wall): said at the change, not minutes later by the check, as
+/// warnings he may overrule.
 fn warnings_at(s: &State, zone: &Zone, built: Option<&Built>, id: &str) -> Vec<String> {
     let (Some(b), Ok(t)) = (built, edit::thing(zone, id)) else {
         return Vec::new();
     };
-    if !matches!(t.shape, things::Shape::Point) {
-        return Vec::new();
-    }
     let name = edit::plain_name(&t, &s.lists);
-    let z = if t.at[2] == 0.0 {
-        b.height(t.at[0], t.at[1]).unwrap_or(0.0)
-    } else {
-        t.at[2]
-    };
-    b.trouble(t.at[0], t.at[1], z, &s.zone_key, &name)
+    match t.shape {
+        things::Shape::Point => {
+            // A person stands on the ground wherever its row's z came from (the zone sets
+            // its feet down): tested at the foot, on the new ground. A row keeps its z (a
+            // barrel on a wall top stands where its table says).
+            let ground = b.height(t.at[0], t.at[1]).unwrap_or(0.0);
+            let z = if t.kind == "person" || t.at[2] == 0.0 {
+                ground
+            } else {
+                t.at[2]
+            };
+            let mut out = b.trouble(t.at[0], t.at[1], z, &s.zone_key, &name);
+            if t.kind == "person" {
+                // Another person of the tables within three quarters of a metre: the built
+                // land holds no people, so `trouble` cannot see them.
+                for o in zone.things() {
+                    if o.kind != "person" || o.id == t.id {
+                        continue;
+                    }
+                    let d = ((o.at[0] - t.at[0]).powi(2) + (o.at[1] - t.at[1]).powi(2)).sqrt();
+                    if d < 24.0 {
+                        out.push(format!(
+                            "{name} stands on another person ({}, {:.1} m off)",
+                            edit::plain_name(&o, &s.lists),
+                            d / things::U
+                        ));
+                        break;
+                    }
+                }
+            }
+            out
+        }
+        things::Shape::Rect { x0, y0, x1, y1 } => {
+            let mut out = Vec::new();
+            if t.kind == "level pad" {
+                // Its level against the ground under its middle (a pad 50 m up is a cliff).
+                let level = t
+                    .cells
+                    .iter()
+                    .find(|(k, _)| k == "level_m")
+                    .and_then(|(_, v)| v.trim().parse::<f64>().ok());
+                if let (Some(level), Some(g)) = (level, b.height(t.at[0], t.at[1])) {
+                    let off = level - g / things::U;
+                    if off.abs() > 5.0 {
+                        out.push(format!(
+                            "the pad {name} is set {:.1} m {} the ground under its middle (ground {:.1} m, level {level} m): a cliff, unless that is wanted",
+                            off.abs(),
+                            if off > 0.0 { "above" } else { "below" },
+                            g / things::U
+                        ));
+                    }
+                }
+            }
+            if let Some(w) = b.solid_in_rect([x0, y0, x1, y1], &name) {
+                out.push(w);
+            }
+            out
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn open_client(st: &State, j: &Jobs) -> Result<()> {

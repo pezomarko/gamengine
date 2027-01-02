@@ -497,6 +497,100 @@ pub fn play_place(setup: &Setup, jobs: &Jobs, at: [f64; 3], yaw: f64) -> Result<
     }
 }
 
+/// The zone's log on the slot (the journey's land zone is `town`, as land-stack.sh names it).
+fn zone_log(setup: &Setup) -> PathBuf {
+    setup.slot_dir().join("log/town.log")
+}
+
+/// How long the zone's log is now: arrivals after this mark are this Play's.
+pub fn zone_log_len(setup: &Setup) -> u64 {
+    std::fs::metadata(zone_log(setup))
+        .map(|m| m.len())
+        .unwrap_or(0)
+}
+
+/// A field of the zone's arrival line (`at=94512.0,108480.0,9000.0`, `left="94736.0,..."`,
+/// `how="rest"`), its quotes off.
+fn field<'a>(line: &'a str, key: &str) -> Option<&'a str> {
+    let k = format!(" {key}=");
+    let rest = &line[line.find(&k)? + k.len()..];
+    Some(if let Some(q) = rest.strip_prefix('"') {
+        q.split('"').next().unwrap_or("")
+    } else {
+        rest.split_whitespace().next().unwrap_or("")
+    })
+}
+
+/// Where the game set the character down, read from the zone's own log (P1): the zone logs
+/// every arrival on land with the place it left (`left`, the spot Play placed it at), the
+/// place it stands (`at`) and how it chose it (`left`: as it was; `rest`: the nearest rest
+/// place, since a body cannot stand there; `first`, `door`, `no place`, `spawn`). Waited for
+/// up to a minute after the client opened; the words go into the job's log as `ARRIVAL:`,
+/// which the page shows as the result.
+pub fn report_arrival(setup: &Setup, jobs: &Jobs, mark: u64, spot: [f64; 2]) {
+    let path = zone_log(setup);
+    let want = format!("{:.1},{:.1},", spot[0], spot[1]);
+    let t0 = Instant::now();
+    while t0.elapsed() < std::time::Duration::from_secs(60) {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let Ok(bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let new = &bytes[(mark as usize).min(bytes.len())..];
+        let text = String::from_utf8_lossy(new);
+        let Some(line) = text
+            .lines()
+            .map(plain)
+            .filter(|l| l.contains("an arrival on land"))
+            .find(|l| field(l, "left").is_some_and(|v| v.starts_with(&want)))
+        else {
+            continue;
+        };
+        let at: Vec<f64> = field(&line, "at")
+            .unwrap_or("")
+            .split(',')
+            .filter_map(|s| s.parse().ok())
+            .collect();
+        let how = field(&line, "how").unwrap_or("?");
+        let words = match at.as_slice() {
+            [ax, ay, ..] => {
+                let d = ((ax - spot[0]).powi(2) + (ay - spot[1]).powi(2)).sqrt() / 32.0;
+                if how == "left" || d < 1.5 {
+                    format!(
+                        "ARRIVAL: you stand where you pointed ({:.1}, {:.1} m).",
+                        spot[0] / 32.0,
+                        spot[1] / 32.0
+                    )
+                } else {
+                    format!(
+                        "ARRIVAL: the game set you down at {:.1}, {:.1} m, {d:.0} m from the spot you pointed at ({:.1}, {:.1} m): a body cannot stand there (among crops, in the water, in a wall, on a thing), so the zone put you {}.",
+                        ax / 32.0,
+                        ay / 32.0,
+                        spot[0] / 32.0,
+                        spot[1] / 32.0,
+                        match how {
+                            "rest" => "at the nearest rest place",
+                            "first" => "where a newcomer arrives",
+                            "door" => "at the door you came from",
+                            _ => "where it puts a body with no place",
+                        }
+                    )
+                }
+            }
+            _ => format!("ARRIVAL: the zone's log says: {line}"),
+        };
+        append(jobs, &words);
+        return;
+    }
+    append(
+        jobs,
+        &format!(
+            "ARRIVAL: the zone has not said in a minute where it set you down (is the client signed in? its zone's log is {})",
+            path.display()
+        ),
+    );
+}
+
 /// The client the editor opened, ended: asked to end first (SIGINT, so that it logs out and
 /// the hub lets the character go at once), ended outright after five seconds.
 pub fn close_client(mut child: std::process::Child) {

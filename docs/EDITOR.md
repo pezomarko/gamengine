@@ -103,6 +103,19 @@ is acceptable for a value that exists only for a stack on this machine). An acco
 by hand on a slot is left alone. "Close client" asks the client to end first, and Play waits,
 saying so, while the hub still holds a just-closed character as playing (up to a minute). The wrapper stops the slot's stack whole when it ends (Ctrl+C, a closed terminal),
 and a start that finds a half stack (its Postgres up, its hub down) stops it and says so.
+Where Play set him down (2027-01-02, the tester's P1): a spot a body cannot stand on (among
+the crop rows, in the water, in a wall) was placed by the hub all the same, the page said
+"placed", and the zone moved the body to the nearest rest place on arrival (WORLD.md 5): he
+stood at the court's well and did not know why. Now Play tests the spot against the built land
+first and writes its doubt into the job's log (the same words as a thing's warnings), then,
+once the client is open, reads the zone's own log for this arrival (the zone logs every
+arrival on land with the place it left, `left`, which is the spot Play placed, the place it
+stands, `at`, and how it chose it) for up to a minute, and the job's result says it: "you
+stand where you pointed", or "the game set you down at X, Y m, N m from the spot you pointed
+at: a body cannot stand there, so the zone put you at the nearest rest place". The test the
+zone makes (its player hull against the land's collision) is the server's code and is not
+repeated in the editor: the editor reads the zone's answer instead.
+
 On the page: a thing or a built instance under the click wins over the area that holds it (an
 area answers at its edge, or when nothing else is there); a job's result comes first in plain
 words with the whole log folded under it, a running job shows its elapsed time and what it
@@ -177,13 +190,35 @@ written by hand in the panel and applied, deleted, and added: a plot (20 by 20 m
 click, `bo_field` or the kind named), a thing of the fields (a model of the pack, in the plot
 under the click), a short way of the fields, a level pad (16 by 16 m at the ground's height to
 half a metre), a clearing (a glade of 20 m). The journal and the way back are the same as for
-the rows. Numbers are written whole when they are, else to two decimals.
+the rows. Numbers are written whole when they are, else to two decimals; a shift of an item
+is written in the item's own precision (section 4, the third round).
 
 Not a thing of the plan: the trees (by rule: `[forest]`, `[scatter]`, `trees.csv` counts), the
 strewn things (`dressing-rules.toml`), the things of `[things.*]` (the walls, the gates, the
 yards: boxes the land teams shape), the people's copies. A road that is not W10's own
 (`road.qhE`, `road.eastN`: the plan's drawn curves) is read from `world-curves.json`, not from
 these tables, and is not changed here.
+
+What the tester's third round found (2027-01-02), cured the same day: a value typed by hand
+in a ground item's panel is brought into the form the table's reader reads back, or refused
+with words that say what is wanted: a word is quoted by the editor (he types `bo_grass`, the
+file gets `kind = "bo_grass"`; the panel shows words without their quotes), a number is checked
+(`level_m = high` is refused: "a number of metres"), a list is counted (`rect_m` four numbers
+west, south, east, north; `at_m` two), a rectangle inside out or empty is refused, points come
+two numbers each and two at least; what the item holds now decides what the key is (a yaw
+written as `"along:stream"` stays a word). After every write the thing must still be found at
+its line; if it is not, the write is taken back and said (`"wide"` for a rectangle). A move of
+a plot, a pad, a way or a clearing is written in the item's own precision (the finest decimals
+its numbers have, at most two): a drag's centimetres on a table of whole metres shift nothing
+and dirty no number (3340 stays 3340, never 3339.99), a shift of nothing writes nothing, and a
+value is replaced in its own place on the line, so aligning spaces (`key = "green",  box`)
+stay. A set of a pad or a plot answers with warnings too: a pad's level more than 5 m from the
+ground under its middle ("a cliff, unless that is wanted"), a plot or a pad laid across a drawn
+solid (a wall, a house), which the land's check does not see. A person moved is tested at its
+foot on the new ground (its row's z may be an old ground's), and a person set down within
+three quarters of a metre of another person is told so. Every change through the API must
+carry `was` (the thing's name and place as the page had them) and is refused without it: a
+line number alone names no thing.
 
 ## 7. The hand-over (slice 4, 2027-01-02)
 
@@ -200,13 +235,23 @@ reader before it is written; a line not found any more is said by the thing's na
 nothing is written: never a half-applied table. The editor commits nothing, pushes nothing,
 makes no pin and changes no count: proving a hand-over is the land teams' work.
 
-"Newest main" brings the checkout to `origin/main` with the changes kept: the hand-over
-folder is written first (nothing of his is lost), the zone's folder put back, the checkout
-moved (`git fetch origin main`, `git checkout --detach origin/main`), the journal replayed on
-the new tables; when a change cannot be placed, the checkout goes back to where it was and
-the journal is replayed there, and the words name the things that met the land teams'
-changes. The programs are then of the old commit: the wrapper, started again, builds the six
-anew when the checkout is at another commit than its last build (`target/editor/built-at`).
+"Newest main" brings the checkout to `origin/main` with the changes kept: `git fetch origin
+main`; then the newest main must hold the editor's crate (`crates/gm-editor`), its wrapper
+(`scripts/dev/land-editor.sh`) and the zone's folder, else it is refused in plain words ("the
+newest main does not hold the editor yet") and nothing moves (2027-01-02: before this guard a
+press while the editor was not yet merged took the crate and the wrapper out from under the
+checkout, and the next start found nothing to run); then the hand-over folder is written
+(nothing of his is lost), the zone's folder put back, the checkout moved (`git checkout
+--detach origin/main`), the journal replayed on the new tables; when a change cannot be placed,
+the checkout goes back to where it was and the journal is replayed there, and the words name
+the things that met the land teams' changes. The programs are then of the old commit: the
+wrapper, started again, builds the six anew when the checkout is at another commit than its
+last build (`target/editor/built-at`). Rejected 2027-01-02: staying on the editor's branch and
+merging `origin/main` into it, so that the button works before the merge too; it would leave
+a merge commit of his own in his checkout (a commit nobody else has, named in every hand-over
+as the one the changes were made on), and a conflict between the branch and `main` would be
+his to resolve, at the keyboard, in a checkout he does not read. The guard costs one refusal
+until the editor is on `main`, and nothing after.
 
 ## 8. What is not done yet
 - Heights sculpted by hand: the ground comes from the generator; it would need a hand-made

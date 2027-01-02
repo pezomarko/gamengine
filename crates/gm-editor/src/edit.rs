@@ -422,8 +422,192 @@ fn editable(t: &Thing) -> Result<()> {
     Ok(())
 }
 
+/// What a key of a `params.toml` item holds, for a value typed by hand.
+enum Holds {
+    Text,
+    Number,
+    Numbers(usize),
+    Points,
+    Other,
+}
+
+/// What `key` holds: told by the value the item has (a quoted word, `[[` points, `[` a
+/// list, a number), else by the key's name; a rectangle and a point are always their count.
+fn holds(key: &str, current: Option<&str>) -> Holds {
+    match key {
+        "rect_m" | "box" => return Holds::Numbers(4),
+        "at_m" | "centre_m" | "size_m" => return Holds::Numbers(2),
+        _ => {}
+    }
+    if let Some(c) = current.map(str::trim) {
+        return if c.starts_with('"') {
+            Holds::Text
+        } else if c.starts_with("[[") {
+            Holds::Points
+        } else if c.starts_with('[') {
+            Holds::Numbers(params::numbers(c).len())
+        } else if c.parse::<f64>().is_ok() {
+            Holds::Number
+        } else {
+            Holds::Other
+        };
+    }
+    match key {
+        "key" | "kind" | "model" | "plot" | "along" | "why" | "note" => Holds::Text,
+        "yaw" | "level_m" | "across_m" | "along_m" | "jitter_m" => Holds::Number,
+        "line_m" | "points_m" | "gaps_m" => Holds::Points,
+        _ => Holds::Other,
+    }
+}
+
+/// What a number of `key` is of, for the words of a refusal.
+fn unit(key: &str) -> &'static str {
+    match key {
+        "yaw" => " of degrees (0 east, 90 north)",
+        k if k.ends_with("_m") => " of metres",
+        _ => "",
+    }
+}
+
+/// The numbers of a typed list, brackets optional, or none when a token is not a number.
+fn number_list(t: &str) -> Option<Vec<f64>> {
+    let inner = t.trim().trim_start_matches('[').trim_end_matches(']');
+    let mut out = Vec::new();
+    for tok in inner.split([',', '[', ']']) {
+        let tok = tok.trim();
+        if tok.is_empty() {
+            continue;
+        }
+        out.push(tok.parse::<f64>().ok().filter(|v| v.is_finite())?);
+    }
+    Some(out)
+}
+
+/// A value typed by hand for `key` of a `params.toml` item, made into what the table's own
+/// reader reads back as the same kind of thing (G1, G2): a word is quoted (he does not type
+/// quotes), a number is checked, a list is counted, a rectangle must be the right way round,
+/// points come two numbers each; anything else is refused with words that say what is
+/// wanted. A value typed in quotes is taken as the word it is.
+pub fn typed_value(key: &str, current: Option<&str>, typed: &str) -> Result<String> {
+    let t = typed.trim();
+    if t.len() >= 2 && t.starts_with('"') && t.ends_with('"') {
+        if t[1..t.len() - 1].contains('"') {
+            bail!("{key}: a word in quotes cannot hold a quote ({t})");
+        }
+        return Ok(t.to_string());
+    }
+    match holds(key, current) {
+        Holds::Text => {
+            if t.is_empty() {
+                bail!("{key} needs a word");
+            }
+            if t.contains('"') {
+                bail!("{key} is a word: write it without quotes inside ({t})");
+            }
+            Ok(format!("\"{t}\""))
+        }
+        Holds::Number => {
+            let v: f64 = t
+                .parse()
+                .ok()
+                .filter(|v: &f64| v.is_finite())
+                .ok_or_else(|| anyhow!("{key} is a number{}, not \"{t}\"", unit(key)))?;
+            Ok(params::num(v))
+        }
+        Holds::Numbers(n) => {
+            let form = match key {
+                "rect_m" | "box" => " [west, south, east, north]",
+                "at_m" | "centre_m" => " [x, y]",
+                "size_m" => " [width, depth]",
+                _ => "",
+            };
+            let v = number_list(t)
+                .filter(|v| v.len() == n)
+                .ok_or_else(|| anyhow!("{key} is {n} numbers{}{form}, not \"{t}\"", unit(key)))?;
+            if (key == "rect_m" || key == "box") && (v[0] >= v[2] || v[1] >= v[3]) {
+                bail!(
+                    "{key}: a rectangle inside out or empty: [west, south, east, north] with west less than east and south less than north, not {t}"
+                );
+            }
+            if key == "size_m" && (v[0] <= 0.0 || v[1] <= 0.0) {
+                bail!("size_m is a width and a depth in metres, both more than 0, not {t}");
+            }
+            Ok(params::list(&v))
+        }
+        Holds::Points => {
+            let v = number_list(t)
+                .filter(|v| v.len() >= 4 && v.len() % 2 == 0)
+                .ok_or_else(|| {
+                    anyhow!(
+                        "{key} is points in metres, two numbers each and two points at least, [[x, y], [x, y]], not \"{t}\""
+                    )
+                })?;
+            let pts: Vec<[f64; 2]> = v.chunks(2).map(|c| [c[0], c[1]]).collect();
+            Ok(params::point_list(&pts))
+        }
+        Holds::Other => {
+            if t == "true" || t == "false" {
+                return Ok(t.to_string());
+            }
+            if let Ok(v) = t.parse::<f64>()
+                && v.is_finite()
+            {
+                return Ok(params::num(v));
+            }
+            bail!(
+                "{key} holds {} here, which the editor does not write by hand",
+                current
+                    .map(|c| format!("`{c}`"))
+                    .unwrap_or_else(|| "nothing yet".into())
+            )
+        }
+    }
+}
+
+/// A cell of `clearings.csv` typed by hand: `points_m` must read as an outline ("x y; x y;
+/// x y", three points at least) or, for a circle, as "x y r"; `shape` is `poly` or `circle`.
+fn clearing_value(col: &str, shape: &str, typed: &str) -> Result<String> {
+    let t = typed.trim();
+    match col {
+        "shape" if t != "poly" && t != "circle" => {
+            bail!("shape is poly (an outline) or circle, not \"{t}\"")
+        }
+        "points_m" => {
+            let parts: Vec<Vec<f64>> = t
+                .split(';')
+                .map(|p| {
+                    p.split_whitespace()
+                        .map(|s| s.parse::<f64>().ok().filter(|v| v.is_finite()))
+                        .collect::<Option<Vec<f64>>>()
+                })
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| anyhow!("points_m is numbers in metres, \"x y; x y; x y\" (or \"x y r\" for a circle), not \"{t}\""))?;
+            let ok = if shape == "circle" {
+                parts.len() == 1 && parts[0].len() == 3 && parts[0][2] > 0.0
+            } else {
+                parts.len() >= 3 && parts.iter().all(|p| p.len() == 2)
+            };
+            if !ok {
+                bail!(
+                    "points_m of a {shape} is {}, not \"{t}\"",
+                    if shape == "circle" {
+                        "\"x y r\" (its middle and its radius in metres)"
+                    } else {
+                        "three points at least, \"x y; x y; x y\" in metres"
+                    }
+                );
+            }
+            Ok(t.to_string())
+        }
+        "key" | "name" | "kind" if t.is_empty() => bail!("{col} needs a word"),
+        _ => Ok(t.to_string()),
+    }
+}
+
 /// Cells of a thing set to values (only the columns the editor may set); the thing's id
-/// afterwards (the same: a set moves no line).
+/// afterwards (the same: a set moves no line). A hand-typed value is brought into the form
+/// the table's reader reads back (`typed_value`), and after the write the thing must still
+/// be found at its line: if it is not, the write is taken back and said.
 pub fn set(
     zone: &mut Zone,
     journal: &mut Journal,
@@ -450,11 +634,39 @@ pub fn set(
     let before = lines_of(zone, &file, line)?;
     let t = thing(zone, id)?;
     editable(&t)?;
-    let cs: Vec<(&str, String)> = changes
-        .iter()
-        .map(|(c, v)| (c.as_str(), v.clone()))
-        .collect();
+    let current = |k: &str| {
+        t.cells
+            .iter()
+            .find(|(c, _)| c == k)
+            .map(|(_, v)| v.as_str())
+    };
+    let mut cs: Vec<(&str, String)> = Vec::new();
+    for (c, v) in changes {
+        let value = match file.as_str() {
+            "params.toml" => typed_value(c, current(c), v)?,
+            "clearings.csv" => {
+                let shape = changes
+                    .iter()
+                    .find(|(k, _)| k == "shape")
+                    .map(|(_, v)| v.trim())
+                    .or_else(|| current("shape"))
+                    .unwrap_or("poly");
+                clearing_value(c, shape, v)?
+            }
+            _ => v.clone(),
+        };
+        cs.push((c.as_str(), value));
+    }
     write_set(zone, &file, line, &cs)?;
+    if thing(zone, id).is_err() {
+        write_replace(zone, &file, line, &before)?;
+        bail!(
+            "the change was taken back: with it {} ({file} line {}) could not be read as a {} any more (the value does not read as the table needs it)",
+            plain_name(&t, lists),
+            line + 1,
+            t.kind
+        );
+    }
     let after = lines_of(zone, &file, line)?;
     let words = format!(
         "set {} of {} ({file} line {}) to {}",
@@ -465,8 +677,7 @@ pub fn set(
             .join(", "),
         plain_name(&t, lists),
         line + 1,
-        changes
-            .iter()
+        cs.iter()
             .map(|(_, v)| v.as_str())
             .collect::<Vec<_>>()
             .join(", ")
@@ -483,8 +694,14 @@ fn shifted(v: &[f64], dx: f64, dy: f64) -> Vec<f64> {
         .collect()
 }
 
-/// A `points_m` cell of `clearings.csv` ("x y; x y" or a circle's "x y r") shifted.
-fn shifted_cell(text: &str, dx: f64, dy: f64) -> String {
+/// A `points_m` cell of `clearings.csv` ("x y; x y" or a circle's "x y r") shifted, in the
+/// cell's own precision; none when the shift is nothing in that precision.
+fn shifted_cell(text: &str, dx: f64, dy: f64) -> Option<String> {
+    let d = params::precision_of(text);
+    let (sx, sy) = (params::snap(dx, d), params::snap(dy, d));
+    if sx == 0.0 && sy == 0.0 {
+        return None;
+    }
     let parts: Vec<String> = text
         .split(';')
         .map(|p| {
@@ -494,22 +711,31 @@ fn shifted_cell(text: &str, dx: f64, dy: f64) -> String {
                 .collect();
             let mut out: Vec<String> = Vec::new();
             for (k, v) in n.iter().enumerate() {
-                out.push(params::num(match k {
-                    0 => v + dx,
-                    1 => v + dy,
-                    _ => *v,
-                }));
+                out.push(params::num_at(
+                    match k {
+                        0 => v + sx,
+                        1 => v + sy,
+                        _ => *v,
+                    },
+                    d,
+                ));
             }
             out.join(" ")
         })
         .collect();
-    parts.join("; ")
+    Some(parts.join("; "))
 }
 
+/// The values a move writes (`key`, the value's text).
+type Values = Vec<(&'static str, String)>;
+
 /// The values that move a `params.toml` item or a clearing by `(dx, dy)` metres: every
-/// geometry it has, shifted.
-fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<Vec<(&'static str, String)>> {
-    let mut cs: Vec<(&'static str, String)> = Vec::new();
+/// geometry it has, shifted in its own precision (G3: a drag's 0.01 m on a table of whole
+/// metres moves nothing and dirties no number), and the shift as written. An empty list
+/// when the shift is nothing in the table's precision.
+fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<(Values, [f64; 2])> {
+    let mut cs: Values = Vec::new();
+    let mut applied = [0.0, 0.0];
     if t.file == "clearings.csv" {
         let v = t
             .cells
@@ -517,8 +743,12 @@ fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<Vec<(&'sta
             .find(|(k, _)| k == "points_m")
             .map(|(_, v)| v.as_str())
             .unwrap_or("");
-        cs.push(("points_m", shifted_cell(v, dx, dy)));
-        return Ok(cs);
+        let d = params::precision_of(v);
+        applied = [params::snap(dx, d), params::snap(dy, d)];
+        if let Some(cell) = shifted_cell(v, dx, dy) {
+            cs.push(("points_m", cell));
+        }
+        return Ok((cs, applied));
     }
     let p = zone
         .params
@@ -527,33 +757,39 @@ fn shifted_values(zone: &Zone, t: &Thing, dx: f64, dy: f64) -> Result<Vec<(&'sta
     let item = p
         .item(t.line)
         .ok_or_else(|| anyhow!("no item at line {}", t.line + 1))?;
-    for key in ["rect_m", "at_m", "centre_m", "line_m", "points_m"] {
-        if item.get(key).is_some() {
-            let n = item.numbers(key);
-            let s = shifted(&n, dx, dy);
-            cs.push((
-                key,
-                if key == "line_m" || key == "points_m" {
-                    let pts: Vec<[f64; 2]> = s.chunks(2).map(|c| [c[0], c[1]]).collect();
-                    params::point_list(&pts)
-                } else {
-                    params::list(&s)
-                },
-            ));
-        }
-    }
-    if item.get("box").is_some() {
+    let mut geometry = false;
+    for key in ["rect_m", "at_m", "centre_m", "line_m", "points_m", "box"] {
+        let Some(text) = item.get(key) else {
+            continue;
+        };
+        geometry = true;
         // A box of the heart's frame: its numbers are local metres at the frame's scale.
-        let (_, s) = zone.frame("heart").unwrap_or(([0.0, 0.0], 1.0));
+        let scale = if key == "box" {
+            zone.frame("heart").map(|(_, s)| s).unwrap_or(1.0)
+        } else {
+            1.0
+        };
+        let d = params::precision_of(text);
+        let (sx, sy) = (params::snap(dx / scale, d), params::snap(dy / scale, d));
+        if sx == 0.0 && sy == 0.0 {
+            continue;
+        }
+        applied = [sx * scale, sy * scale];
+        let s = shifted(&item.numbers(key), sx, sy);
         cs.push((
-            "box",
-            params::list(&shifted(&item.numbers("box"), dx / s, dy / s)),
+            key,
+            if key == "line_m" || key == "points_m" {
+                let pts: Vec<[f64; 2]> = s.chunks(2).map(|c| [c[0], c[1]]).collect();
+                params::point_list_at(&pts, d)
+            } else {
+                params::list_at(&s, d)
+            },
         ));
     }
-    if cs.is_empty() {
+    if !geometry {
         bail!("{} has nothing the editor can move", t.name);
     }
-    Ok(cs)
+    Ok((cs, applied))
 }
 
 /// A thing moved to `(x, y)` and, when given, turned to `yaw`: a row's foot follows the
@@ -596,6 +832,9 @@ pub fn move_to(
         return Ok(id.to_string());
     }
     let mut z = t.at[2];
+    // Where it stands afterwards (units): the place asked for, or, for an item of the ground,
+    // the old place plus the shift as the table's precision writes it.
+    let (mut nx, mut ny) = (x, y);
     match file.as_str() {
         "entities.map.txt" | "dressing.csv" | "buildings.csv" => {
             let b = built.ok_or_else(|| {
@@ -621,26 +860,48 @@ pub fn move_to(
         _ => {
             let (dx, dy) = ((x - t.at[0]) / U, (y - t.at[1]) / U);
             let mut cs = if matches!(t.shape, Shape::Point) && file == "params.toml" {
-                vec![("at_m", params::list(&[x / U, y / U]))]
+                // A point of the fields: its place anew, in the precision it was written in.
+                let current = t
+                    .cells
+                    .iter()
+                    .find(|(k, _)| k == "at_m")
+                    .map(|(_, v)| v.as_str())
+                    .unwrap_or("");
+                let d = params::precision_of(current);
+                let value = params::list_at(&[x / U, y / U], d);
+                (nx, ny) = (params::snap(x / U, d) * U, params::snap(y / U, d) * U);
+                if value == current.trim() {
+                    Vec::new()
+                } else {
+                    vec![("at_m", value)]
+                }
             } else {
-                shifted_values(zone, &t, dx, dy)?
+                let (cs, applied) = shifted_values(zone, &t, dx, dy)?;
+                (nx, ny) = (t.at[0] + applied[0] * U, t.at[1] + applied[1] * U);
+                cs
             };
-            if yaw.is_some() && file == "params.toml" {
+            let turns = yaw.is_some_and(|v| (v - t.yaw).abs() > 0.05) && file == "params.toml";
+            if turns {
                 cs.push(("yaw", params::num(yaw_v)));
+            }
+            if cs.is_empty() {
+                // Nothing moves in the table's own precision (a drag of a few centimetres):
+                // nothing written, nothing in the journal.
+                return Ok(id.to_string());
             }
             write_set(zone, &file, line, &cs)?;
         }
     }
     let after = lines_of(zone, &file, line)?;
     let name = plain_name(&t, lists);
-    let moved = (x - t.at[0]).abs() > 0.05 || (y - t.at[1]).abs() > 0.05;
+    let moved = (nx - t.at[0]).abs() > 0.05 || (ny - t.at[1]).abs() > 0.05;
     let turned = yaw.is_some_and(|v| (v - t.yaw).abs() > 0.05);
     let words = match (moved, turned) {
         (true, true) => format!(
             "moved {name} ({file} line {}) from {} to {}, turned from {} to {}",
             line + 1,
             metres(t.at),
-            metres([x, y, z]),
+            metres([nx, ny, z]),
             num(t.yaw),
             num(yaw_v)
         ),
@@ -648,7 +909,7 @@ pub fn move_to(
             "moved {name} ({file} line {}) from {} to {}",
             line + 1,
             metres(t.at),
-            metres([x, y, z])
+            metres([nx, ny, z])
         ),
         (false, true) => format!(
             "turned {name} ({file} line {}) from {} to {} at {}",
@@ -657,7 +918,13 @@ pub fn move_to(
             num(yaw_v),
             metres(t.at)
         ),
-        (false, false) => unreachable!("a move that moves nothing returns before it writes"),
+        // The place written anew in the table's form, the same place (a `[2950.0, 3010]`
+        // written as `[2950, 3010]`).
+        (false, false) => format!(
+            "wrote the place of {name} ({file} line {}) anew at {}",
+            line + 1,
+            metres(t.at)
+        ),
     };
     journal.push(entry(&file, "set", line, before, after, words))?;
     Ok(id.to_string())
@@ -1283,6 +1550,175 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The tester's third round (G1 to G3): a word typed without quotes is written quoted; a
+    /// word where a number stands is refused and the file untouched; a value that would make
+    /// the item vanish is taken back; a drag's dust moves nothing that did not move, and a
+    /// line's aligning spaces stay.
+    #[test]
+    fn hand_typed_values_and_moves_keep_the_table_s_form() {
+        let dir = copy_of_the_valley("typed");
+        let mut zone = Zone::read(&dir).unwrap();
+        let mut journal = Journal::load(&dir.join("journal.json"));
+        let lists = lists(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+        let original = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        let grain = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "plot" && t.name == "grain")
+            .unwrap();
+        // G1: the word quoted; the rest of the line as it was.
+        set(
+            &mut zone,
+            &mut journal,
+            &lists,
+            &grain.id,
+            &[("kind".into(), "bo_grass".into())],
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        let line = text.lines().nth(grain.line).unwrap();
+        assert!(line.contains("kind = \"bo_grass\""), "{line}");
+        assert_eq!(
+            line.replace("\"bo_grass\"", "\"bo_field\""),
+            original.lines().nth(grain.line).unwrap()
+        );
+        assert_eq!(thing(&zone, &grain.id).unwrap().model, "bo_grass");
+        // G2: a word for a number refused, nothing written; an inside-out rectangle refused.
+        let e = set(
+            &mut zone,
+            &mut journal,
+            &lists,
+            &grain.id,
+            &[("rect_m".into(), "[abc, 3260, 2987, 3297]".into())],
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("rect_m is 4 numbers"), "{e}");
+        assert!(
+            set(
+                &mut zone,
+                &mut journal,
+                &lists,
+                &grain.id,
+                &[("rect_m".into(), "[2989, 3297, 2936, 3260]".into())]
+            )
+            .is_err()
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("params.toml")).unwrap(),
+            text,
+            "a refused value leaves the file as it was"
+        );
+        assert_eq!(journal.entries.len(), 1);
+        // A quoted word where a rectangle stands passes the typing rule but makes the plot
+        // vanish from the list: the write is taken back and said.
+        let e = set(
+            &mut zone,
+            &mut journal,
+            &lists,
+            &grain.id,
+            &[("rect_m".into(), "\"wide\"".into())],
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("taken back"), "{e}");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("params.toml")).unwrap(),
+            text
+        );
+        assert!(thing(&zone, &grain.id).is_ok());
+        assert_eq!(journal.entries.len(), 1);
+        // G3: the cart track dragged 2 m east and a third of a unit south: every x + 2, no y
+        // touched, whole metres stay whole.
+        let road = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "way" && t.name == "cart_track")
+            .unwrap();
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &road.id,
+            road.at[0] + 2.0 * U + 0.4,
+            road.at[1] - 0.3,
+            None,
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        let line = text.lines().nth(road.line).unwrap();
+        assert!(
+            line.starts_with("points_m = [[2298, 3340], [2452, 3343], [2602, 3338]"),
+            "{line}"
+        );
+        assert!(
+            journal.entries.last().unwrap().words.contains("to "),
+            "{}",
+            journal.entries.last().unwrap().words
+        );
+        // The Green's pad: `key = "green",  box = ...` keeps its two aligning spaces when its
+        // level is set and when it is moved.
+        let green = zone
+            .things()
+            .into_iter()
+            .find(|t| t.kind == "level pad" && t.name == "green")
+            .unwrap();
+        set(
+            &mut zone,
+            &mut journal,
+            &lists,
+            &green.id,
+            &[("level_m".into(), "203".into())],
+        )
+        .unwrap();
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &green.id,
+            green.at[0] + 1.0 * U + 0.2,
+            green.at[1] + 0.1,
+            None,
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(dir.join("params.toml")).unwrap();
+        let line = text.lines().nth(green.line).unwrap();
+        assert!(
+            line.contains("key = \"green\",  box = [-41, 150, 43, 246], level_m = 203, note"),
+            "{line}"
+        );
+        // A drag of centimetres on a table of whole metres writes nothing.
+        let n = journal.entries.len();
+        move_to(
+            &mut zone,
+            &mut journal,
+            &lists,
+            None,
+            &grain.id,
+            grain.at[0] + 0.2,
+            grain.at[1] - 0.3,
+            None,
+        )
+        .unwrap();
+        assert_eq!(journal.entries.len(), n);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("params.toml")).unwrap(),
+            text
+        );
+        // The way back still leads to the original bytes.
+        discard_thing(&mut zone, &mut journal, &lists, &green.id).unwrap();
+        discard_thing(&mut zone, &mut journal, &lists, &road.id).unwrap();
+        discard_thing(&mut zone, &mut journal, &lists, &grain.id).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.join("params.toml")).unwrap(),
+            original
+        );
+        assert!(journal.entries.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_lists_name_the_pack_s_models_and_the_content_s_creatures() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -1324,11 +1760,85 @@ mod tests {
         assert!(parse_id("dressing.csv:0").is_err());
         assert_eq!(num(7752.0), "7752");
         assert_eq!(num(6485.4), "6485.4");
+        // A shift is written in the cell's own precision: whole metres stay whole, a drag's
+        // centimetres move nothing.
         assert_eq!(
-            shifted_cell("2290 2050; 2590 2050", 1.0, -0.5),
-            "2291 2049.5; 2591 2049.5"
+            shifted_cell("2290 2050; 2590 2050", 1.0, -0.5).as_deref(),
+            Some("2291 2049; 2591 2049")
         );
-        assert_eq!(shifted_cell("3960 2520 45", 2.0, 2.0), "3962 2522 45");
+        assert_eq!(
+            shifted_cell("3960 2520 45", 2.0, 2.0).as_deref(),
+            Some("3962 2522 45")
+        );
+        assert_eq!(
+            shifted_cell("2290.5 2050; 2590 2050", 1.0, -0.04).as_deref(),
+            Some("2291.5 2050; 2591 2050")
+        );
+        assert_eq!(shifted_cell("2290 2050; 2590 2050", 0.3, -0.4), None);
+        // Hand-typed values (G1, G2): a word is quoted, a number checked, a list counted, a
+        // rectangle the right way round.
+        assert_eq!(
+            typed_value("kind", Some("\"bo_field\""), "bo_grass").unwrap(),
+            "\"bo_grass\""
+        );
+        assert_eq!(
+            typed_value("model", None, "haystack").unwrap(),
+            "\"haystack\""
+        );
+        assert_eq!(
+            typed_value("kind", None, "\"bo_soil\"").unwrap(),
+            "\"bo_soil\""
+        );
+        assert_eq!(typed_value("level_m", Some("202.5"), "203").unwrap(), "203");
+        let e = typed_value("level_m", Some("202.5"), "high")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("level_m is a number of metres"), "{e}");
+        let e = typed_value("rect_m", Some("[1, 2, 3, 4]"), "[abc, 3260, 2987, 3297]")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("rect_m is 4 numbers"), "{e}");
+        let e = typed_value("rect_m", None, "[2989, 3297, 2936, 3260]")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("inside out"), "{e}");
+        assert_eq!(
+            typed_value("rect_m", None, "2936, 3260, 2989, 3297").unwrap(),
+            "[2936, 3260, 2989, 3297]"
+        );
+        assert_eq!(
+            typed_value(
+                "line_m",
+                Some("[[1, 2], [3, 4]]"),
+                "[[3114, 3597], [3114, 3788]]"
+            )
+            .unwrap(),
+            "[[3114, 3597], [3114, 3788]]"
+        );
+        let e = typed_value("line_m", None, "[[abc, 3597], [3114, 3788]]")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("line_m is points"), "{e}");
+        let e = typed_value("yaw", Some("90"), "abc")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("degrees"), "{e}");
+        assert_eq!(
+            typed_value("yaw", Some("\"along:stream\""), "along:x").unwrap(),
+            "\"along:x\""
+        );
+        assert_eq!(
+            typed_value("stagger", Some("true"), "false").unwrap(),
+            "false"
+        );
+        assert!(clearing_value("points_m", "poly", "1 2; 3 4").is_err());
+        assert!(clearing_value("points_m", "poly", "1 2; 3 4; 5 x").is_err());
+        assert_eq!(
+            clearing_value("points_m", "circle", "3960 2520 45").unwrap(),
+            "3960 2520 45"
+        );
+        assert!(clearing_value("points_m", "circle", "3960 2520").is_err());
+        assert!(clearing_value("shape", "poly", "round").is_err());
         assert_eq!(
             fresh_name(&["new plot".into(), "new plot 2".into()], "new plot"),
             "new plot 3"

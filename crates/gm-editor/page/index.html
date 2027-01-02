@@ -467,6 +467,8 @@ function inPoly(p, x, y) {
 function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
 
 const m = v => (v / U).toFixed(2);
+// A table's word without its quotes (`"bo_field"` is shown and typed as bo_field).
+function unq(v) { const s = String(v).trim(); return s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"' ? s.slice(1, -1) : s; }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 // A yaw in words: 0 is east, 90 north (counter-clockwise).
 function facing(yaw) {
@@ -506,8 +508,10 @@ async function showPicked(t, wx, wy) {
         <button id="pDiscard" title="This thing as it was before the editor touched it">Discard its changes</button>
       </div>` : '<div class="muted">Shown, not changed by the editor.</div>';
     // A ground item's values (a rectangle in metres, a line's points, a kind) written by hand.
+    // A word is shown without its quotes and typed without them: the server quotes what is a
+    // word and refuses what is not a number where a number stands.
     const fields = t.editable && ground ? `<div class="row">${t.cells.filter(([k]) => GROUND_KEYS.includes(k)).map(([k, v]) =>
-      `<label>${esc(k)} <input class="gv" data-k="${esc(k)}" value="${esc(v)}" size="${Math.min(40, Math.max(6, v.length))}"></label>`).join('')}<button id="pApply">Apply</button></div>` : '';
+      `<label>${esc(k)} <input class="gv" data-k="${esc(k)}" value="${esc(unq(v))}" size="${Math.min(40, Math.max(6, unq(v).length))}"></label>`).join('')}<button id="pApply">Apply</button><span class="muted">words without quotes; metres; a rectangle is west, south, east, north</span></div>` : '';
     el.innerHTML = `<div><b>${esc(plainName(t))}</b> <span class="muted">${esc(t.kind)}${plainName(t) !== t.name ? ' · ' + esc(t.name) : ''}</span></div>
       <div>${sentence(t)}</div>
       ${tools}${fields}<details><summary class="muted">the row: ${esc(t.file)} line ${t.line}</summary><table class="cells">${rows}</table></details>`;
@@ -522,7 +526,7 @@ async function showPicked(t, wx, wy) {
       $('pDiscard').onclick = () => act('/api/discard', { id: t.id, was: was(t) }, true);
       if (ground) $('pApply').onclick = () => {
         const changes = {};
-        for (const i of el.querySelectorAll('input.gv')) { const before = (t.cells.find(([k]) => k === i.dataset.k) || [])[1]; if (i.value !== before) changes[i.dataset.k] = i.value; }
+        for (const i of el.querySelectorAll('input.gv')) { const before = unq((t.cells.find(([k]) => k === i.dataset.k) || [])[1] || ''); if (i.value.trim() !== before) changes[i.dataset.k] = i.value; }
         if (Object.keys(changes).length) act('/api/set', { id: t.id, changes, was: was(t) });
       };
     }
@@ -689,7 +693,8 @@ function status() {
   $('zoneName').textContent = d.zone_name || d.zone;
   const lines = (c.stat.trim().split('\n').pop() || '').trim();
   const n = c.journal.length;
-  $('state').innerHTML = (n ? `${n} change${n > 1 ? 's' : ''} ${c.unbuilt ? '<span class="warn">not built yet</span>' : 'built'}` : 'nothing changed') +
+  const dirty = lines && /changed|insertion|deletion/.test(lines);
+  $('state').innerHTML = (n ? `${n} change${n > 1 ? 's' : ''} ${c.unbuilt ? '<span class="warn">not built yet</span>' : 'built'}` : dirty ? 'the tables differ from the commit (not by the editor)' : 'nothing changed') +
     (lines && /changed|insertion|deletion/.test(lines) ? ` · <span title="${esc(c.stat)}">${esc(lines)}</span>` : '') +
     ` · slot ${d.slot}`;
   $('status').innerHTML =
@@ -716,7 +721,7 @@ function changesUi() {
 }
 
 // How long a job takes, said before it ends, so that nobody reloads or restarts meanwhile.
-const TAKES = { Build: 'about 12 s', Check: 'about 2 to 3 minutes', Play: 'some seconds; up to a minute when a closed client is still held', 'Stack start': 'about 5 s', 'Stack stop': 'some seconds' };
+const TAKES = { Build: 'about 12 s', Check: 'about 2 to 3 minutes', Play: 'some seconds to open the client, then up to a minute until the game says where you stand', 'Stack start': 'about 5 s', 'Stack stop': 'some seconds' };
 // What a job's log says, in one line: the result first, the whole log folded under it.
 function jobWords(j) {
   const lines = j.log.split('\n').filter(l => l.trim());
@@ -732,7 +737,13 @@ function jobWords(j) {
     return mm ? `Built in ${j.seconds.toFixed(1)} s: ${(+mm[1]).toLocaleString()} solids, ${(+mm[2]).toLocaleString()} instances, ${mm[3]} places. The plan is drawn anew.` : `Built in ${j.seconds.toFixed(1)} s.`;
   }
   if (j.name === 'Check') return `The check found no fault (${j.seconds.toFixed(0)} s).`;
-  if (j.name === 'Play') return lines.some(l => /gm-client started/.test(l)) ? `The client is open (${j.seconds.toFixed(0)} s).` : `Done in ${j.seconds.toFixed(1)} s.`;
+  if (j.name === 'Play') {
+    // Where the game set him down (the zone's own word), and what the built land doubted of
+    // the spot before: said first, so that he knows why he stands where he stands.
+    const arrival = lines.find(l => /^ARRIVAL: /.test(l)), doubt = lines.find(l => /^DOUBT: /.test(l));
+    const open = lines.some(l => /gm-client started/.test(l)) ? `The client is open (${j.seconds.toFixed(0)} s).` : `Done in ${j.seconds.toFixed(1)} s.`;
+    return (arrival ? arrival.replace(/^ARRIVAL: /, '') + ' ' : '') + open + (doubt && !/you stand where you pointed/.test(arrival || '') ? ' (' + doubt.replace(/^DOUBT: /, '') + ')' : '');
+  }
   return `Done in ${j.seconds.toFixed(1)} s.`;
 }
 let jobStarted = null, jobTick = null;

@@ -247,11 +247,6 @@ pub fn update(
     let mut words = Vec::new();
     let rel = journal::relative(root, inputs)?;
     let was = journal::head(root)?;
-    let dir = write(root, inputs, journal, handover)?;
-    words.push(format!(
-        "the changes were written to {} first",
-        dir.display()
-    ));
     let git = |args: &[&str]| -> Result<String> {
         let o = Command::new("git")
             .arg("-C")
@@ -267,8 +262,33 @@ pub fn update(
         }
         Ok(String::from_utf8_lossy(&o.stdout).into_owned())
     };
-    git(&["checkout", "--", &rel])?;
     git(&["fetch", "origin", "main"]).context("fetching origin (is the network up?)")?;
+    // The newest main must hold the editor itself (its crate, its wrapper) and the zone's
+    // folder; otherwise the move would take the editor away from under him (the next start
+    // would find no wrapper and no crate) and nothing is moved.
+    let needed = ["crates/gm-editor", "scripts/dev/land-editor.sh", &rel];
+    let mut args = vec!["ls-tree", "--name-only", "origin/main", "--"];
+    args.extend(needed.iter().copied());
+    let listed = git(&args).context("reading what the newest main holds")?;
+    let missing: Vec<&str> = needed
+        .iter()
+        .copied()
+        .filter(|n| !listed.lines().any(|l| l.trim() == *n))
+        .collect();
+    if !missing.is_empty() {
+        bail!(
+            "the newest main does not hold the editor yet ({} missing from origin/main): wait until it is merged, then press Newest main again. The checkout stays at {} and nothing was moved; your changes stand as they are",
+            missing.join(", "),
+            &was[..10]
+        );
+    }
+    // The hand-over written first: nothing of his is lost whatever follows.
+    let dir = write(root, inputs, journal, handover)?;
+    words.push(format!(
+        "the changes were written to {} first",
+        dir.display()
+    ));
+    git(&["checkout", "--", &rel])?;
     git(&["checkout", "--detach", "origin/main"]).context("moving the checkout to origin/main")?;
     let now = journal::head(root)?;
     words.push(format!(

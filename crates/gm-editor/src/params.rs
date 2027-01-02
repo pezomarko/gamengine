@@ -121,6 +121,95 @@ pub fn pairs_of(line: &str) -> Option<Vec<(String, String)>> {
     Some(out)
 }
 
+/// Where `key`'s value stands in the inside of an inline table (`inner` is the text between
+/// its braces): the byte range of the value's text, trimmed, or none when the key is not
+/// there. The same walk as `pairs_of`, so that the two agree on what a value is.
+pub fn value_span(inner: &str, key: &str) -> Option<(usize, usize)> {
+    let mut depth = 0i32;
+    let mut quoted = false;
+    let mut start = 0;
+    let mut pieces: Vec<(usize, usize)> = Vec::new();
+    for (k, ch) in inner.char_indices() {
+        match ch {
+            '"' => quoted = !quoted,
+            '[' | '{' if !quoted => depth += 1,
+            ']' | '}' if !quoted => depth -= 1,
+            ',' if !quoted && depth == 0 => {
+                pieces.push((start, k));
+                start = k + 1;
+            }
+            _ => {}
+        }
+    }
+    pieces.push((start, inner.len()));
+    for (a, b) in pieces {
+        let piece = &inner[a..b];
+        let Some(eq) = piece.find('=') else {
+            continue;
+        };
+        if piece[..eq].trim() != key {
+            continue;
+        }
+        let v = &piece[eq + 1..];
+        let lead = v.len() - v.trim_start().len();
+        let trail = v.len() - v.trim_end().len();
+        return Some((a + eq + 1 + lead, b - trail));
+    }
+    None
+}
+
+/// The decimals a number is written with in the tables (`3613.5` has one, `3340` none).
+pub fn decimals(text: &str) -> usize {
+    text.trim()
+        .split_once('.')
+        .map(|(_, d)| d.trim_end_matches(|c: char| !c.is_ascii_digit()).len())
+        .unwrap_or(0)
+}
+
+/// The finest decimals among the numbers of a value's text, at most 2: the table's own
+/// precision, in which a shift is written (docs/EDITOR.md 6).
+pub fn precision_of(text: &str) -> usize {
+    text.split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-'))
+        .filter(|s| s.parse::<f64>().is_ok())
+        .map(decimals)
+        .max()
+        .unwrap_or(0)
+        .min(2)
+}
+
+/// A shift brought to `d` decimals (a drag of 0.01 m on a table of whole metres is no
+/// shift at all).
+pub fn snap(v: f64, d: usize) -> f64 {
+    let step = 10f64.powi(d as i32);
+    (v * step).round() / step
+}
+
+/// A number written with at most `d` decimals, trailing zeros off (`3616.0` is `3616`).
+pub fn num_at(v: f64, d: usize) -> String {
+    let s = format!("{:.*}", d, snap(v, d));
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        s
+    };
+    if s == "-0" { "0".to_string() } else { s }
+}
+
+/// Numbers as `[a, b]` at `d` decimals.
+pub fn list_at(v: &[f64], d: usize) -> String {
+    let n: Vec<String> = v.iter().map(|x| num_at(*x, d)).collect();
+    format!("[{}]", n.join(", "))
+}
+
+/// Points as `[[x, y], [x, y]]` at `d` decimals.
+pub fn point_list_at(p: &[[f64; 2]], d: usize) -> String {
+    let n: Vec<String> = p
+        .iter()
+        .map(|q| format!("[{}, {}]", num_at(q[0], d), num_at(q[1], d)))
+        .collect();
+    format!("[{}]", n.join(", "))
+}
+
 /// The file, its lines kept, and every item of every array written one a line.
 #[derive(Clone, Debug)]
 pub struct Params {
@@ -247,8 +336,9 @@ impl Params {
         self.items.iter().find(|i| i.line == line)
     }
 
-    /// One value of the item at `line` written anew (a key the item lacks is put before its
-    /// `why`, or last); the line's other text stays.
+    /// One value of the item at `line` written anew in the value's own place, so that the
+    /// line's other text, its spacing and its comment stay as they are (a key the item lacks
+    /// is put before its `why` or `note`, or last).
     pub fn set(&mut self, line: usize, key: &str, value: &str) -> Result<()> {
         let item = self
             .item(line)
@@ -277,25 +367,30 @@ impl Params {
         let close = c
             .rfind('}')
             .ok_or_else(|| anyhow!("line {} is not an item", line + 1))?;
-        let mut pairs = item.pairs.clone();
-        match pairs.iter_mut().find(|(k, _)| k == key) {
-            Some(p) => p.1 = value.to_string(),
+        let new = match value_span(&c[open + 1..close], key) {
+            Some((a, b)) => {
+                // The value's own bytes replaced, nothing else of the line touched (G3: a
+                // rebuilt line lost the aligning spaces after `key = "green",`).
+                let (a, b) = (open + 1 + a, open + 1 + b);
+                format!("{}{value}{}{comment}", &c[..a], &c[b..])
+            }
             None => {
+                let mut pairs = item.pairs.clone();
                 let at = pairs
                     .iter()
                     .position(|(k, _)| k == "why" || k == "note")
                     .unwrap_or(pairs.len());
                 pairs.insert(at, (key.to_string(), value.to_string()));
+                let inner: Vec<String> = pairs.iter().map(|(k, v)| format!("{k} = {v}")).collect();
+                format!(
+                    "{}{{ {} }}{}{}",
+                    &c[..open],
+                    inner.join(", "),
+                    &c[close + 1..],
+                    comment
+                )
             }
-        }
-        let inner: Vec<String> = pairs.iter().map(|(k, v)| format!("{k} = {v}")).collect();
-        let new = format!(
-            "{}{{ {} }}{}{}",
-            &c[..open],
-            inner.join(", "),
-            &c[close + 1..],
-            comment
-        );
+        };
         self.lines[line] = new;
         self.index();
         Ok(())
@@ -583,5 +678,27 @@ mod tests {
         assert_eq!(list(&[1.0, 2.25]), "[1, 2.25]");
         assert_eq!(point_list(&[[1.0, 2.0]]), "[[1, 2]]");
         assert!(pairs_of("plots = [").is_none());
+        // A value's own place on the line (G3: the spacing round it stays).
+        let inner =
+            r#" key = "green",  box = [-42, 150, 42, 246], level_m = 202.5, note = "a, b" "#;
+        let (a, b) = value_span(inner, "box").unwrap();
+        assert_eq!(&inner[a..b], "[-42, 150, 42, 246]");
+        let (a, b) = value_span(inner, "note").unwrap();
+        assert_eq!(&inner[a..b], "\"a, b\"");
+        assert!(value_span(inner, "why").is_none());
+        // The table's precision and a shift written in it.
+        assert_eq!(precision_of("[2296, 3340]"), 0);
+        assert_eq!(precision_of("[[3266, 3614], [3300, 3613.5]]"), 1);
+        assert_eq!(precision_of("[3745.5, 2.25]"), 2);
+        assert_eq!(precision_of("2290 2050; 2590 2050"), 0);
+        assert_eq!(snap(2.03125, 0), 2.0);
+        assert_eq!(snap(-0.0094, 0), 0.0);
+        assert_eq!(snap(1.96, 1), 2.0);
+        assert_eq!(num_at(3339.99, 0), "3340");
+        assert_eq!(num_at(-0.004, 0), "0");
+        assert_eq!(num_at(3615.5, 1), "3615.5");
+        assert_eq!(num_at(3616.0, 1), "3616");
+        assert_eq!(list_at(&[2936.0, 3260.0], 0), "[2936, 3260]");
+        assert_eq!(point_list_at(&[[2298.0, 3340.0]], 0), "[[2298, 3340]]");
     }
 }

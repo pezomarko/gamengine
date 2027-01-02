@@ -81,6 +81,20 @@ fn inside(poly: &[[f64; 2]], x: f64, y: f64) -> bool {
     c
 }
 
+/// Where the segments `a-b` and `c-d` cross, or none.
+fn crossing(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<[f64; 2]> {
+    let (r, s) = ([b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]]);
+    let den = r[0] * s[1] - r[1] * s[0];
+    if den.abs() < 1e-9 {
+        return None;
+    }
+    let q = [c[0] - a[0], c[1] - a[1]];
+    let t = (q[0] * s[1] - q[1] * s[0]) / den;
+    let u = (q[0] * r[1] - q[1] * r[0]) / den;
+    ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u))
+        .then(|| [a[0] + t * r[0], a[1] + t * r[1]])
+}
+
 const GRID: f64 = 512.0;
 
 impl Built {
@@ -247,6 +261,72 @@ impl Built {
             ));
         }
         out
+    }
+
+    /// A drawn solid (a wall, a house; not a clip) whose footprint meets the rectangle
+    /// `[x0, y0, x1, y1]` (units) above the ground: said in words, with where it meets, or
+    /// none. A plot or a level pad laid across a wall is nothing the land's check sees.
+    pub fn solid_in_rect(&self, r: [f64; 4], name: &str) -> Option<String> {
+        let solids = self.world.solids();
+        let corners = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+        let mut seen: Vec<usize> = Vec::new();
+        for cx in (r[0] / GRID).floor() as i32..=(r[2] / GRID).floor() as i32 {
+            for cy in (r[1] / GRID).floor() as i32..=(r[3] / GRID).floor() as i32 {
+                let Some(list) = self.solid_grid.get(&[cx, cy]) else {
+                    continue;
+                };
+                for &k in list {
+                    if seen.contains(&k) {
+                        continue;
+                    }
+                    seen.push(k);
+                    let s = &solids[k];
+                    if s.clip {
+                        continue;
+                    }
+                    let f = footprint(s);
+                    // A solid that stands on the ground there: its base within 3 m of the
+                    // ground under its first corner (a wall top or a roof is not in the way).
+                    let Some(c0) = f.corners.first() else {
+                        continue;
+                    };
+                    let ground = self.height(c0[0], c0[1]).unwrap_or(f.base);
+                    if f.base > ground + 96.0 || f.top - f.base < 16.0 {
+                        continue;
+                    }
+                    let met = f
+                        .corners
+                        .iter()
+                        .find(|c| c[0] >= r[0] && c[0] <= r[2] && c[1] >= r[1] && c[1] <= r[3])
+                        .copied()
+                        .or_else(|| {
+                            corners
+                                .iter()
+                                .find(|c| inside(&f.corners, c[0], c[1]))
+                                .copied()
+                        })
+                        .or_else(|| {
+                            // Neither holds a corner of the other: a wall through the whole
+                            // rectangle crosses one of its edges.
+                            let n = f.corners.len();
+                            (0..n).find_map(|i| {
+                                let (a, b) = (f.corners[i], f.corners[(i + 1) % n]);
+                                (0..4)
+                                    .find_map(|j| crossing(a, b, corners[j], corners[(j + 1) % 4]))
+                            })
+                        });
+                    if let Some(at) = met {
+                        return Some(format!(
+                            "{name} lies across a solid ({:.1} m high) at {:.0}, {:.0} m: the land's check does not see this, so look at it in the game",
+                            (f.top - f.base) / 32.0,
+                            at[0] / 32.0,
+                            at[1] / 32.0
+                        ));
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// The ground under a point: its height in units, its kind's paint, its zone.
