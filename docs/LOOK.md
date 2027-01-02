@@ -370,6 +370,14 @@ column, never on the fill. Mana shows from the first second. A name too long for
 in small print ends in dots, here, in the squad's rows and on the one fought (2026-12-25;
 one of 24 letters ran in under "Unbound").
 
+**A bar rises evenly** (2027-01-01, `hud_view/glide.rs`). What is drawn of HP, ST and MP, and
+of the health in the squad's rows, over the bodies and on the one fought, follows the value:
+upward over about 0.3 s, never above it and never back, since the zone's word is in whole
+points (a point of MP is a ninth of a young character's bar); downward at once. The numbers
+are the drawn ones. A seated body pays for nothing, so its ST and MP wait out a forecast put
+right by up to two points instead of falling back. What the hand can pay for is asked of the
+value, not of the picture.
+
 Under it, touching it, the squad's plate: a row a companion with its portrait (28 dots;
 the look it is drawn in: a lent Ironclad's helm, a hired Brute's own face), its name from the table (`companion.<preset>.name`) and its role in a word
 (`role.*`: Vanguard, Healer, Striker, Scout), under them what it does now, and its health as a
@@ -1279,6 +1287,630 @@ Tests: `grip::tests::a_blow_on_its_path_keeps_the_weapon_out_of_its_holder_and_b
 more than a graze inside the trunk, and the second palm is within 3 cm of the haft); the
 count of `gm-tools content grips`, which asks for the second hand beat by beat.
 
+### 6.9 The pose bench (2026-12-27; 2026-12-28: nothing he does is lost, the hand along the weapon; movements of his own, who plays them, the legs; what it says is what the game and its build do; its own scale, numbers that scroll; a weapon's own carry; a film beside the bodies; how fast and how hard a skill is; his whole body, filmed; 2026-12-29: a guard by hand, on the whole body, with grip points of its own; a movement by hand, in keys; what two reviewers found; every action by name, a weapon's own walk, jog, parry and fall; a filmed take on its line and as the weapon's own; every body: hands that do not turn over, the sheet of twelve, the weapon moved out; 2026-12-30: the hands change sides and never move the weapon, which way each lies on it, the weapon rolled about itself)
+
+The owner, who corrects grips, carries, guards and blows himself: "you need to setup some UI
+or something for me to make it easy, I can't just adjust numbers, well maybe, if they
+instantly reflect changes." `gm-pose --pose` is that: a window of the native client's own
+code, offline, with three bodies in a row that hold the same weapon in the same moment (one row
+serves every body, so a large, a slight and a small one are seen together), the numbers
+of `assets/content/grips.toml` that hold it there, and the `[[play]]` rows of `anims.toml` that
+say who plays which movement. `crates/gm-client/src/pose/`.
+
+- **By name** (2026-12-29; `pose/actions.rs`, `pose/list.rs`, `pose/scroll.rs`). The owner: "first menu
+  list are weapons, submenus are skills for it ... not only skill name, but any action". The left column
+  is that menu: *1. Pick a weapon*, then *2. What the Staff does*: `staff_stand`, `staff_walk`,
+  `staff_jog`, `staff_sprint`, `staff_guard`, `staff_parry`, `staff_air`, its strikes
+  (`greataxe_greataxe`), the skills it can use (`greataxe_kick`), and everything else the game plays
+  (`staff_dash`, `_stagger`, `_down`, `_dead`, `_command`, `_use`, `_sit`; `_reload` of a gun). A name
+  is the file's in `my-moves/` that a weapon's own one has. A few letters find a line of any weapon, the
+  picked one's first (Ctrl+F; Up, Down and Enter).
+  - *Where the list comes from*: the states that a row of `anims.toml` may name
+    (`gm_content::plays::STATES`), a stride for every speed the table has one for, and the skills of
+    `abilities.toml` that go with the weapon or with any (not what empty hands and creatures strike
+    with). A test holds it to the rows of the table and to what the build acts when it counts.
+  - *Whose it is* stands on the line: *everybody's*, *every staff's*, *4 weapons'*, *the Spear's own*,
+    by the game's own choice of row. What he made his own has a gold mark and under it *not saved yet*,
+    *not in the game yet*, or of a skill that others have too *the game cannot play this per weapon
+    yet*.
+  - *Every line can be the weapon's own* on the whole body (*Make it the Staff's own*, then *A guard by
+    hand* and *A movement by hand* below). A walk, a jog, a sprint, a body in the air, a dash and a
+    command pose are one round of what the game draws on the middle body, under **one key that holds for
+    all of it, wherever the cursor stands**: a back is straightened once. *Key here* makes a second. A
+    parry (the 0.55 s of its window and of a miss), a fall, a death have an end and are keys from start
+    to end.
+  - *The other strides are the game's until he asks*: *Give it to walk and sprint too* lays the same
+    keys over those two rounds, at the same share of the stride, each a file of its own; one step of
+    Undo.
+  - *A wand and a book are carried by the body's own pose while it stands*: their stand has no numbers
+    and says where they begin, with the button that goes there.
+  - *The screen*: the list at the left, one large body (*All three* beside the views), its numbers at
+    the right with the picked joint first, the time line below; at the top the name of what is on the
+    bench, Undo, Redo, and *Save staff_jog* with what is not saved beside it. Nothing lies over the body
+    but the points and the name of the one under the pointer: what a point ran into is said at the
+    right. The four tabs, *Hold ‹ ›*, *Weapon ‹ ›* and *For* are gone; *Standing, Running* is left on a
+    guard, a blow and a cast, which are done in both. The side of a pose is scrolled where the window
+    has not the height for it (1920 by 1080), and says so.
+  - *The file* is as before; one that goes round though its name does not say so has `loop = true`.
+- **A program of its own** (2026-12-28): `cargo build --release -p gm-client --features pose
+  --bin gm-pose`. It is the client's source with the bench in it; the players' client is built
+  without the feature and has none of it, not a byte (asked for `--pose`, it names `gm-pose`).
+  The tests have it whatever the features are.
+- **How it is started.** `gm-pose --pose` sets the tables of the repo (or the bundle) it
+  stands in; `--grips FILE.toml` another, `--anims FILE.toml` who plays what beside it (without:
+  the one of the same name, `my-grips.toml` and `my-anims.toml`; where there is none yet, the
+  game's own is read and the file is written with the first change to it). The bodies, the weapons and the clips are the built
+  content's, the times of the blows `abilities.toml`'s. For the owner's PC:
+  `scripts/dev/play.sh pose` ships the bench with both tables (there:
+  `~/Downloads/gamengine-pose/pose`), `scripts/dev/play.sh pose-back` brings his tables back
+  and prints how they differ from the repo's and how to take them (`--aside`: a pair that was
+  put aside there). What he has worked on there is not shipped over: a ship
+  touches no table and nothing an open bench reads (it lies in `new/` until the launcher,
+  started with no bench open, puts it in the place of `bundle/`), and the launcher alone
+  decides about the table: one nobody has saved into is renewed from the shipped one, a
+  worked-on one is kept, or put aside under a name with the time after `pose --fresh`. Before
+  it ships, `play.sh` asks the client itself (`--pose-check`: no window; whether it has the
+  bench and whether the content beside it fits, the build's count with it: every table of the
+  content is shipped). **A table has one bench**: the launcher starts no second on one that is
+  open and says so. A table named there (`pose --grips NAME`) is looked for where the launcher
+  was called, then beside it; one that a bench put beside (`my-grips.mine-1.toml`) and that was
+  saved later is named at the start. `pose-back` asks what is there first: a table that is
+  there and does not come is an error and nothing is said of taking the other; the last line
+  takes both.
+- **The grip in the fist** has the weapon's own numbers (its `[prop.KEY]` row) over those of
+  every weapon of the hold, and says which are which. The weapon's: *Hand along the weapon*
+  (`palm`) and *Second hand along the weapon* (`second`), both in centimetres from the butt
+  towards the head over the whole length, and *Thickness in the hand* (`radius`, as a
+  diameter). The hold's: *Hands apart* (`second.apart`, where the hold spreads the hands: the
+  second hand's own number is then the farthest it goes), *Turned in the palm*, *Rolled in the
+  fist*. A hand that is moved leaves the other where it is on the haft: the table counts
+  `second` from the palm, so both numbers of that row change. `gm-tools content build` holds
+  the points to the weapon's mesh: a hand put where the haft is more than twice, or less than
+  half, as thick as the row says is refused there. **The bench says so in the frame it is set**,
+  in red as long as it stands and again at Save, by the same rule (`gm_model::grip::off_mesh`),
+  and *As thick as it is there* takes the thickness from the weapon's own mesh, under both hands.
+- **What is set**: the grip in the fist (a hold's `turn`, `roll`), the carry (`stance`), the
+  guard, or a movement's moments (`[blow.NAME]`), for the hold and the weapon picked at the top.
+- **Whose a carry and a guard are** (`pose/whose.rs`, 2026-12-28). A hold has one of each and
+  every weapon of the hold has it; the owner turned the scythe's edge over and read "the game's
+  build refuses this: Greataxe, 44 frames in the trunk", of a weapon he was not looking at
+  ("like wtf? very unintuitive"). So: **a weapon can have its own** (`[prop.KEY]`'s `stance`
+  and `guard`, in the place of its hold's; `gm_content::grips::Grips::grip` lays them, and
+  nothing after it knows the difference, a grip being a weapon's already). Over the numbers of
+  a carry and a guard stand *As the others* and *Scythe alone*, with the weapons that share
+  it by name. *Scythe alone* takes what is on the screen for the scythe, and what was changed
+  of the hold's and not saved goes with it: the others have the file's again. *As the others*
+  takes its own away. Where the build takes the weapon that is looked at and refuses another
+  for the same carry, the line says that (*The game's build would take the Scythe like this, but
+  not the Greataxe, which has the same carry: …*) and under the numbers stand the two ways
+  out, *Scythe alone* and *Show Greataxe*. A hold of one weapon has nothing to choose.
+- **A player** is who plays a movement: an ability (its script says whether it is a blow or a
+  cast), or a hold's plain blow, cast or guard, which is what every ability without a row of
+  its own goes by. Who plays a movement of the owner's is picked from a list in the game's own
+  names, the weapon's own first, then what any weapon can, then those of other hands and
+  creatures, each with what it plays today; what is written narrows it. The bench asks the
+  game's own choice (`anim::row_of`), on rows resolved by the code that builds the content (`gm_content::plays`).
+- **A recorded movement is seen** as the game plays it, on the same time line, and has no
+  numbers here. **New from this** begins a movement of the owner's own as a copy of what is on
+  the screen: a carry or a guard (one moment), a movement of the table (its moments), or a
+  recorded one, measured on the middle body (`pose/copy.rs`; the free arm is not copied): at
+  0.5, 1, 1.5, 2 and 2.5, and then, as long as the weapon's tip is over 8 cm off at some
+  instant the game shows, at the middle of the stretch it is off in, to 30 moments at the most.
+  The screen says how far the tip is off at the worst instant on each of the three bodies,
+  standing or running as they are shown, and for how long it is over 10 cm: looked at 1,920
+  times a second, and more finely where either weapon jumps (one that is kept out of a body goes
+  from one side of it to the other in an instant, the copy's in another one). Measured
+  2026-12-28 on the 46 copies the game shows, standing, at 98 instants each: 7 cm at the median
+  on the middle body (13 to 17 with five moments); 31 stay within 10 cm. The others are the fast
+  cuts, where a solver of another arm draws a moment otherwise: Break Armor on the sword's three
+  bodies is 219, 194 and 188 cm off at its worst, and over 10 cm for 0.28, 0.07 and 0.09 s of
+  its 0.67. He names it, in any letters the
+  screen has: the bench makes the key (a to z), and where the key cannot say the name the row
+  keeps it (`name = "Čudna oluja"`, which the game does not read). A name another movement has
+  gets a number. **A rename moves no key** of what is saved, so nobody's tie hangs on it. Ctrl+S,
+  or a press beside the field, takes the name that is being written.
+  What was looked at plays it at once; a copy of a carry or a guard is given to somebody from
+  the list that opens. *Rename*, *Take away* (whoever played it plays what the game has it
+  play); a movement the game came with keeps its name and its place in a copy of the table.
+- **A film beside the bodies** (2026-12-28; `pose/take.rs`, `film.rs`, `filmed.rs`). The owner
+  films his own blows: "I wanted to see side by side, me vs animation". A **take** is a folder in
+  `takes/` beside the tables: `take.toml` and `frames/0001.jpg` and on, upright, every frame of
+  the movement. `take.toml` (format 1): `format`, `name`, `like` (the movement of the table it is
+  of), `fps`, `frames`, `moments` (the frames, from 0, of the blow's parts 0, 1, 2, 3), `faces`
+  (the way he faces in the picture: `"right"`, `"left"`, `"camera"`, `"away"`, or degrees from the
+  camera, 90 being right), `show` (may be left out: the `[prop.KEY]` it is shown with first), and
+  `[blow]`, a row as `grips.toml` has them (`two`, `keys`). How a clip becomes a take is not the
+  bench's business. *Filmed takes* at the top lists them by name, and is there only where there
+  are any (looked for every two seconds: one may be copied there while the bench is open).
+  Opening one takes its weapon in hand, turns to who plays `like` there, and makes a movement
+  exactly as *New from this* would, with the take's moments in the place of the copied ones: the
+  weapon that is looked at plays it, on the legs it had, and no other weapon does until it is
+  given it. No file changes before Save, and one Undo takes the opening back. A take whose
+  movement is there already (by its name) opens that one as he left it.
+  The film stands at the right of the bodies: the frame of the time line's moment, straight
+  between the four frames of `moments`, which is the clip stretched as the game stretches it. So
+  Play, a scrub and a step move both. *Seen as filmed* (C) turns the bodies to the side the camera
+  saw; opening does it too. *Filmed* and *The game's* (G) put the game's own `like`, as the
+  content has it whatever his table made of it, on the three bodies in the same moment and back;
+  a changed number puts his back, and the lanes and the numbers are his all the while. (One in the
+  other's place, and not both at once: with the film there is room for three bodies, and six
+  would each be half as large.) *Close* puts the film away; it is gone too while something else
+  is looked at. A wrong take (no frames, one missing, a text that cannot be read, no such `like`,
+  moments out of order, a row the table's rules refuse) is said in red with its folder's name when
+  the list opens, and a frame that is no picture in the film's place; a `show` there is no weapon
+  for is said, and the take opens. Frames are decoded one at a time as they are come to and the
+  last 24 kept (`zune-jpeg`, MIT, Apache-2.0 or Zlib; the bench's program alone has it).
+  `scripts/dev/play.sh pose-take DIR` copies one take beside his tables; a ship leaves them.
+- **His whole body, filmed** (2026-12-28, evening; `pose/whole.rs`, `acted.rs`, `hands.rs`, `stage.rs`).
+  Of the takes above the owner said: "hand positions twirl when my weapon moves because only weapon
+  tracking without body on different body animations really can only lead to chaos". So a take has his
+  body in it: `take.toml` of the format 2, his movement as a clip of the game (`clip.gmk`) and the film's
+  pictures of the same stretch (docs/BUILDING.md, "filmed takes", has the format). The clip is read out of
+  the folder as the take is opened: no build, no table, no row of `anims.toml`.
+  - Under *Filmed takes* it stands before the others, the newest first, as *whole body and weapon*.
+    Opened, **one body** plays it, large, with the take's weapon in its hands, and the film stands beside
+    it in the same second. The bars say whose movement that is, and that nothing of it is in the game.
+    None of the buttons that set a table's rows is there; *Close the take* brings them back.
+  - The time line is the clip's seconds. *Play*, *Loop* and the speeds go from the one gold mark to the
+    other: they stand where the film has him begin and end, are dragged, or put where one stands
+    (*Starts here*, *Ends here*), and *As the film was read* puts them back. They are kept in the take's
+    folder (`marks.toml`), at once.
+  - *The game's* (G) puts on the body what the game plays of that skill today, by the game's own rows and
+    times, at its own speed from the start mark. A skill the game has not says so.
+  - **How the weapon is held is the take's too.** The owner has his right hand before the left on the great
+    axe; the game's `hafted` weapons have the left before the right. The bench lays the weapon into the
+    hands as he had it (`hands`, `both`), and says that the game does otherwise.
+  - **His movement is the clip's and not the animator's.** Played through `Animator` as a clip of a
+    two-handed blow, the greataxe film's left hand turned by 110 to 180 degrees within a sixtieth of a second,
+    three times on the Brute and over ten times on the Sorceress (`grip::second_hand` chooses in every frame
+    which way round it lies on the haft),
+    and the right one shook by up to 77 while the axe was behind the back (`blow::keep_clear`). So the pose
+    is sampled, and only the left hand is brought the rest of the way to the haft, smoothly
+    (`hands::both_on`). The price: **the weapon may go through the body**, and the panel says so.
+  - **What the game lacks for such a clip**, before one can be built in: a word of a clip on which hand is
+    before the other, and from when to when both are on it (`second` is the weapon's, for all it does); a
+    second hand that keeps the side it is on through a clip; a second hand in a cast (`two` has the blow's
+    states); a way out of the body that does not change sides from one frame to the next.
+- **One moment is a pose**: come to at its time and held to the moment 2 (`gm-content` makes the
+  second key; between two moments of the same numbers a weapon stands still). A second moment
+  put in makes the end of the hold a moment too, and nothing moves for it.
+- **Who plays what is a row of `anims.toml`**: *Plays* gives the player that is looked at
+  another movement or its recorded one, *Give it back* what the game has it play. An ability's
+  row counts whatever is held; one that goes by its hold's gets a row of its own, and loses it
+  when it says nothing more. A recorded movement without both its marks cannot time a path: the
+  row then takes the plain cast's (blow's, block's) and keeps the old one's legs.
+- **What the game never shows is said**, in the list at the left and once it is picked: an
+  ability is asked for the stance the zone gives a body in every tick of it
+  (`gm_core::sim::script_stances`, held to the zone by a test). Where a dash has the body (Bull
+  Rush, Dash) or the cast is over before a body is about half on its way to it (Blink, Harden,
+  Leap, the guns: a tick), the time line is bright nowhere. A hold's plain guard or cast that
+  the left arm's own goes before (a shield, a book: `anim::row_of`) says with what it is not
+  seen.
+- **Legs**: under any of them, whose hips and legs: the recorded movement's own, *planted* (the
+  idle's), or any other's, stepped through or picked. That is the row's `legs`: the hips and the
+  legs and nothing else; the arms, the trunk and the head stay with the movement (without one,
+  with the recorded). One that strikes strikes with the ability, another is played on through
+  the blow's parts. On the move they are the stride's.
+- **The time line is the ability's own**, in the game's seconds: moment 1 is where its wind-up
+  ends or its spell leaves, 2 where it is through. A cast is let go a tick after its last step:
+  the dark part of the line is never seen in the game, and the screen says so. A blow's
+  times can be set (the next point); a cast's are not set here.
+- **How fast and how hard a blow is** (2026-12-28; `pose/skills.rs`, `speed.rs`). The owner, of
+  his filmed overhead at the greataxe's 0.31, 0.09 and 0.50 s: "it's way sped up, can I fine tune
+  that because heavy weapons seem off like that", and then "adjust speeds, adjust DPSs … rough
+  estimates and then after doing simulations at some later points, we will fine tune". Over a
+  blow's numbers stand *Moments* and *Speed*. The second turns the panel over: *Wind-up*,
+  *Cut*, *After*, *Damage* (the hit's base amount) and *Cooldown* of the skill whose blow is
+  looked at, by its name (*Greataxe's own strike*) and with the weapons that have their own. The
+  times go in the server's steps, 1/64 s. The bodies, the time line and the build's count go by
+  them in the same frame; the moment that is looked at stays. A hold's plain blow is no skill and
+  has none.
+  - With a film beside the bodies its own three times stand under the numbers, *As filmed* sets
+    them (the nearest steps), and *Towards the film* any share of the way. The film
+    goes by the blow's parts as before, so that with *As filmed* it and the bodies go at one
+    speed through the wind-up and the cut. Not through a long way back: the game plays a recovery
+    no slower than its clip was recorded (`anim::clip_seconds`; 1.00 s for `smash_two`), then the
+    body stands until the skill is over. The panel says so where it is so.
+  - **The fight in a line**: *Greataxe: 54 blows a minute, 8.1 damage a second -> 22 blows a
+    minute, 3.3 damage a second*, the game's and his. The time between two blows is the zone's own
+    (`sim::mover`), held to it by a test that strikes with every weapon's strike: the cooldown
+    runs from the press; nothing begins while a script runs, and a step takes the press before it
+    ends the script, so the next blow begins at the later of the cooldown and one step after the
+    blow's end. A chain's next blow begins as soon as the cut before it is through, and the whole
+    chain is counted. One target, hit every time, struck again at once; without elements, gear,
+    crits, misses, stamina, statuses. A cooldown shorter than the blow is said in red. *Keep the
+    damage a second* sets the damage that gives the game's at the times that are set. *Every
+    weapon's strike* lists the primaries with both.
+  - Save writes what is not the game's, and only that, into a **third table beside the two**,
+    `my-skills.toml`, under `abilities.toml`'s own names (`[greataxe]`, `windup_ms = 968`): in the
+    one save with them. **Only the bench reads it**: `abilities.toml` is not written, and what is
+    wanted goes into it by hand (`pose-back` prints each number beside the game's). A ship leaves
+    it, `--fresh` puts it aside with the others. A slower blow has more frames in which a weapon
+    can be in its holder, and the count's ceilings are in frames: the bench says of its count *at
+    your times*.
+- **What the build says is what the bench says** (`pose/verdict.rs`). `gm-tools content build`
+  counts the frames in which a weapon goes through its holder or a hand is off it, for every
+  weapon on the twelve bodies, standing and running, in every stance, and refuses a table over
+  its ceilings (6.3). That count is `gm_content::held` and the bench runs the same code on the
+  rows as they are: at the start, and a quarter of a second after the last change, beside the
+  frames on half the cores, the weapon on the screen first, and only what a change touches
+  anew. A line under the time line has the word, always: *Checking* until it is back, *The
+  game's build would take it*, or in red *The game's build refuses this: Sword, 4,445 frames in the
+  trunk*, of a carry, a guard or a movement, on the screen or not. A hand beside its weapon and
+  a row that cannot be read are refused there too. Save writes at once, and the word stands
+  in the line over what was saved: that line is good news only when the build would take it. A test holds the two to each other,
+  frame for frame, on tables dragged at random; so did 100 tables put through the build itself.
+- **What the build does not look at is said beside it** (`pose/beside.rs`, 2026-12-28). The
+  build acts with a weapon the abilities that are its own (`prop`, and its second moves), the
+  first of them alone on the run, and every guard standing: not Whirlwind, Fireball or Tiger
+  Roar, nor Frost Breath on the run. Whatever plays a movement that is not the game's own there
+  and is not in the build's count is counted after it by the same code, on the twelve bodies,
+  standing and running: an ability with every weapon the game has it with (one of no weapon with
+  all of them), a hold's plain blow, cast and guard with the hold's, and an ability that is
+  looked at with a weapon that is not its own with that hold's too. Over three frames of one
+  weapon it is said behind the build's word, in red: *The build does not check
+  Whirlwind. Greatsword, 25 frames in the head and 71 in the trunk (most: the Whelp, standing)*;
+  the same at Save. *The game's build would take it* is green only when neither count has
+  anything, no lane of a carry or a guard is coloured, and nothing is said in red under it.
+  Not counted: an ability in whose place the game draws a dash (Bull Rush), a movement nobody
+  plays, and a recorded movement whose hold's grip was changed.
+- **A check that breaks is said** (`pose/watched.rs`): the shipped program ends at a panic on
+  any thread, so a counting thread that panics tells why and stands still instead. The line says
+  in red that the check did not finish, at Save too, and nothing more is checked until the bench
+  is started again; the tables are saved as ever.
+- **A change is seen in the frame it is made in.** Every picture is solved anew from the
+  start of what the bodies do, by the game's own animator, clips and solver
+  (`Animator::advance_motion`), in a few long steps: nothing is played up to the moment and
+  nothing is kept, so there is nothing to wait for. A test holds the picture to the game's own
+  frames.
+- **The words are plain**, and what the table keeps as vectors is set as angles: *Points up*
+  goes all the way round (0 ahead, 90 up, 180 behind: a blow laid back over the head passes
+  the upright without a leap), *Points outward* leaves that plane, *Edge turned* rolls the
+  weapon about its haft. *Fist forward*, *outward* and *up* are hundredths of the arm. An
+  edge the row leaves out stays the wrist's until it is asked for (in a blow it is then
+  written at every moment, as the table wants it), and is handed back by *To the wrist*, saved
+  or not.
+- **The time line** counts a blow in its moments 0 to 3 (6.8), so that the short cut has as
+  much room as the long rise; it is darker where the game has let the blow go. A moment is
+  picked by a press, moved by a drag, put in where the cursor stands with the numbers the path
+  has there, and taken out. **The cursor is what is set** (2026-12-29): between two moments the
+  panel says *At 1.62, between moments 4 and 5* with the path's numbers there, no moment is lit, and a change
+  makes a moment at the cursor and is that one's; the others stay as they were, and one Undo
+  takes it back. *Take out* is off there. At the two ends, where the weapon is carried, a change
+  is refused and says where the carry is set. A pose of one moment is that moment wherever the
+  cursor is in it. It is played once or in a loop, at full, half and quarter speed.
+- **Under it a lane a body** is a guide to where on the time line the numbers would have the
+  weapon in that body's head or trunk (or nearer to them than it is kept). It is no verdict, and
+  red only for a weapon that the build refuses: a blow's and a cast's weapon is moved out by the
+  game (`blow::keep_clear`), a carry's and a guard's is not. A line under the lanes says both,
+  and by how much at the cursor. A moment put in changes the way just before and after it a
+  little (a path's speeds go by its neighbours); an edge taken in hand in a blow is the middle
+  body's, and the other two turn to it: the screen says both.
+- **What is pressed stays where it is**: no button, name or field moves with the camera. The
+  picture has a part of the window to itself, and nothing of it is behind a panel or a button.
+  A fixed view (front, side, three-quarter, top) frames the three bodies with their weapons at
+  the widest moment of what they do; it does so anew for another weapon, movement or body, and
+  not while a number is pulled. The view that is on is lit; *The hand* is one of the five
+  and is on until another is pressed, which holds the whole again (2026-12-29; it had stayed on
+  behind *Quarter* and cut the heads and the feet off).
+- **The screen is laid out for 960 dots by 540 and is drawn at the largest whole scale that
+  gives it them** (`panel::scale_of`, `panel::begin`; 2026-12-28): two pixels a dot on 1920 by
+  1080 and in a window on 2560 by 1440. (Until then the toolkit chose, by the frame's height
+  alone as for the game's HUD: that window had three pixels a dot, 853 dots by 461, and the
+  last numbers of a moment lay under the time line with the buttons that put a moment in.) The
+  window opens as large as the screen has room for, unless `--size` asks for one. *Add here*
+  and *Take out* stand over a moment's numbers, always in sight. Numbers that are higher than
+  their place are scrolled: by the wheel over them, by the bar at their right, and by the key
+  that lights another one; a press where one of them lies out of sight is not its own.
+- **A guard by hand** (2026-12-29; `pose/posing.rs`, `pose/joints.rs`, `pose/points.rs`). The
+  sliders of a guard place the weapon; the back came from a clip that eight weapons share, and
+  nothing here set it. *Make it the Staff's own* begins one from what is
+  seen: one body, large, with nineteen points. A pale one bends the body
+  where it is, a blue one is pulled and its limb follows; Shift turns it round, Ctrl goes slower,
+  Esc before it is let go puts it back. One drag is one step of Undo. The picked joint has three
+  numbers besides, which arrow keys and fields set as any other.
+  - *What follows what* is a fixed order and no general solver. Everything is solved from the pose
+    at the press. The feet stay where they stand (hips that ask too much of straight legs sink), the
+    head goes on looking where it looks, the weapon goes along with the shoulders and keeps its
+    direction, the left hand stays on it. The right hand and the weapon's end lead the weapon; it
+    stops at the last place both arms reach. The left hand slides along it, or is let go of it.
+    A limb is `gm_model::reach`: an elbow stays on its side.
+  - *Where the hands hold it is the pose's own* (`reach::Places`; `pose/joints.rs`, `slid`). The
+    grip in the fist has one place a hand for all a weapon does; a guard with the staff across the
+    body wants them wide. So the panel has a row a hand (*Right hand: cm from its foot*) with a
+    slider, a field and *As the weapon's: 75 cm*, and beside each fist stands a green point, on the
+    weapon: dragged, the hand slides and the arm follows, and the weapon and the other hand stay
+    where they are. (A point and no key: it is seen, and Alt with a drag moves the window on many
+    desktops. The left hand's own point slides it as before.) The hand goes where the pointer goes
+    however slantwise the weapon is seen. Limits, each said at the point with what to do: the
+    weapon's end and a straight arm (not the other hand: *The hands on the weapon*); and a hand inside the weapon's head, or on what is too thin for it,
+    is told so by the weapon's mesh. *Begin from standing* leaves the hands where they hold it.
+  - *It says what stops it, at the point*: a back that bends no farther, both arms at their end, a
+    foot off the floor and by how much, a left hand short of the weapon, with a button that brings the
+    weapon nearer; and under the picture on
+    which of all the bodies that hand does not reach.
+  - *Whose it is*: that weapon's alone; the others of the hold keep everybody's. The sliders of
+    everybody's guard are gone while it stands, with a sentence why. *Begin from standing* puts the
+    standing trunk and legs under the weapon as it is held, *Reset* gives a joint what it had when
+    the pose began (or was opened), *As everybody's* takes the pose away, after asking.
+  - *The file* is `my-moves/staff_guard.toml` beside his tables, one a pose (`pose/posed.rs`): the
+    weapon, what it does, a clip of the game under it (`game:idle`: he goes on breathing), and how
+    each bone is turned away from that clip, a turn vector in degrees. Without a key it is the clip
+    exactly (`gm_model::keyed`). `[hold]` has `both`, and `left` and `right` where the pose has a hand
+    at a place of its own, units along the weapon from its model's origin; without one the hand is
+    where the weapon's grip has it, and moves with that. Save writes it by itself, no table is
+    touched. A file that was changed meanwhile goes beside it (`.other-1`), one that is taken away
+    is put aside (`.taken-away-1`), one this bench cannot read is named and left. `play.sh pose`
+    leaves the folder alone, `--fresh` puts it aside, `pose-back` brings it.
+  - *Played, it goes round with its clip* (2.5 s for `idle`). It is one key, a diamond at the start of
+    the time line and at its end; a point dragged elsewhere on it makes a second, and the body sways
+    between them. (Until 2026-12-29 it was cut at 2 s: 8 degrees and up to 7 cm in one frame.)
+  - *The game does not play it.* The bench says so in the place of the build's word. On the run
+    everybody's is shown. Not here yet: the walk and the run, toes and fingers, a pose for every
+    body of its own.
+- **The hands on the weapon** (2026-12-30; `pose/joints.rs`, `Tied::seen` and `stored`;
+  `gm_model::reach::Places`, `turn_over`). The owner, on the staff's blow: "left hand is always above the
+  right one, and limit doesn't allow to switch places"; and of the way round that the bench told him
+  (left hand free, slide past, on it again): "it brings the weapon back closer and looks even more
+  broken". It did: a left hand that was put on where the weapon's grip has it was short of that, and the
+  bench let the weapon come to it, 12 to 25 cm on a staff held 25 cm farther out.
+  - *Nothing that is done with the hands moves the weapon*, at any key or between them: a hand slid, both
+    changed, one put on, let go or turned over. No key is written by it either. The keys keep the body and
+    the weapon as they have them, and the hands are laid on the weapon when a frame is drawn, on every
+    body by its own arms. Where an arm does not reach its place the hand is as near to it along the
+    weapon as it comes, the screen says at how many centimetres, and has the cures as buttons: *Bring the
+    weapon nearer* (at that key, because he asks for it) and *Hold it here*.
+  - *They pass each other.* A hand slid onto the other one, by its green point, its number or a step of
+    it, lands past it, 5.6 cm from it. It stops only where
+    the weapon ends or its arm does, and says which. *Hands change places* gives each the other's.
+    *Left hand on it* lays the hand on where its palm is nearest to the weapon, and never beyond its end; *As the weapon's: N cm*
+    is the way back.
+  - *Which way a hand lies on it*: a switch a hand, *Left thumb*, *To its head* or *To its foot*, and in words
+    on which side the palm is at the cursor. A hand has two ways: the other two would have the wrist
+    reach round the haft. It holds all through the movement, half of the turn is the forearm's, and it
+    goes round the way that wrings the arm less. What is aimed (a gun) has one way, and no switch.
+  - *On the body where it was set the weapon stays, whatever its arms reach.* On another body it still
+    comes nearer where the left arm does not reach it anywhere: a palm off the haft on eleven bodies
+    helps nobody. Hands crossed over by the button and then turned over, on every weapon of two, a guard,
+    a blow and a jog, twelve bodies: no hand turns over, and the left palm is within 1 cm on every body
+    but where it was set (there up to 6 cm off, in the greataxe's blow, and said).
+  - *In the file* `[hold]` has `taken` (where the keys have the leading hand, if it was slid from there),
+    `left_over` and `right_over` (180 or -180) and `stays` (that body). A file without them is read,
+    written and drawn as before, to the byte; an older bench refuses one that has them, and leaves it.
+  - A pose that the bench made before, with its weapon drawn nearer by an arm that is short, keeps that at
+    its keys once a hand is moved; between them the weapon can be up to 2.3 cm from where it swayed.
+- **The weapon rolls about itself** (2026-12-30; `Key::roll`, `Track::roll`). "There is no roll for the
+  staff, can't rotate it." With the hands' numbers stands *Rolled about itself*, in degrees, with
+  *−90°*, *+90°* and *+360°*; and on the weapon a violet ring, dragged across it. The
+  weapon turns in the fists and no bone moves. (Shift with the weapon's end turns the fists with it, as
+  before.)
+  - *A key holds it* like a bone, eased as they are, and it is not wrapped: 0 and 360 on two keys are one
+    whole turn, up to ten either way. What goes round does not spin back to its start: a whole turn is
+    where it began. Over a film it is a correction on top of nothing, since a film's own roll is in the
+    hand.
+  - *Whose it is* stands under it: this action's own, on top of the weapon's *Rolled in the fist*.
+  - A left hand that holds the weapon beside the line it rolls about (a crossbow's and a musket's
+    fore-end) goes round with it, and the screen says that a wrist follows only some 45 degrees of that,
+    with *Left hand free* beside it. On a haft both fists stay.
+  - *In the file* it is `roll` of a `[[key]]`, only where it is not 0.
+  - Not in the game: a clip has no bone for it. Whoever plays own movements there needs the curve beside
+    the clip (`Track::rolls`, a number a frame) added to the grip's `roll` before the prop is drawn, and
+    the hands laid on by `Tied::seen`'s rules, or baked for each body.
+  - Not here: numbers for a wrist.
+- **A movement by hand** (2026-12-29; `gm_model::keyed::Track`, `pose/keying.rs`,
+  `pose/timeline.rs`). With a blow or a skill picked, *Make it the Staff's own* begins
+  a movement of the whole body in keys: the points of *A guard by hand*, on a time line in seconds.
+  - *A key is the whole body at a second*, a diamond (hollow: it changes nothing). A point that is
+    dragged changes the key at the cursor, or makes one there and says so; there is no button to
+    record. Keys stand on sixtieths of a second. *Key here*, *Take out*, a diamond dragged in time
+    (a frame from its neighbours), *Copy pose* and *Paste* (in any of a weapon's own), *Mirror body
+    and legs* (the weapon stays before the shoulders, in the hands that hold it). Every one is a step
+    of Undo.
+  - *Where it begins.* *The game's movement*: what the bench shows of the skill on the middle body is
+    taken as a clip (120 frames a second, so that a cut of 60 ms has its way) and lies beside the
+    pose's file; the keys are corrections over it, set at its own moments and changing nothing at
+    first. A corrected key changes nothing before the key before it nor after the key after it.
+    *Standing*: nothing lies under the keys, two of them stand at the start and the end, and between
+    keys the body goes through and does not stop (a cubic that never swings beyond a key; there a
+    key's pace hangs on its neighbours, so a change is felt a little into the next stretch). Work is
+    thrown away only after a question.
+  - *How it goes on from a key*: smooth, straight, hold. Over a clip smooth is slow at both ends.
+  - *The skill's time*: two gold marks, where the wind-up ends and where the cut is over (a cast has
+    the first alone). Play stretches the parts to the skill's own times by the game's own function
+    (`anim::clip_seconds`), and the line under it says both.
+  - *The keys on either side are seen dim*, the one before blue, the one after amber, round the body and
+    never over it; a switch and O put them off.
+  - *The left hand* follows the movement under the keys: it comes to the haft, slides on it and leaves
+    it as the game has it. *Left hand on it* and each hand's place are one setting for all of it.
+  - *The file*: `[[key]]` has `t` and `ease`, the head `base` (`game:KEY`, `file:NAME.gmk` beside it, or
+    `none` with `long`), `strike` and `rest`. A file of one key is written and read as before.
+- **A filmed take on its line** (2026-12-29; `pose/shelf.rs`). The owner: "take a few shots, import from
+  phone, let me check manually, re shoot, assigne all movements to skills".
+  - *By its own words*: a take's `weapon` and `skill` are a line of the list, and under `greataxe_greataxe`
+    stands *1 take, 28 Dec 21:04: whole body* (or *3 takes, last ...*, or *weapon only*). A press opens
+    the newest; an opened take has the others of its line at the right. The two folders of one film (the
+    weapon's path and, with `-body`, the whole body) are one take, and the body goes first.
+  - *Given*: a take whose words name no line stands under the weapons as *Filmed, not given to an action
+    yet*, with *Give it to ...*: the list then asks for the weapon and the line. An opened take has the
+    same button. What was given is `my-takes.toml` beside the tables (`[[take]]`: `film`, `weapon`,
+    `action`), written at once; no file of a take is written, renamed or moved. A file the bench cannot
+    read is left as it is, and said.
+  - *What cannot be*: a take of the weapon alone has no body: it opens on the game's body as before, and
+    says so and what helps (film it once more). What goes round (a stand, a guard, a stride) cannot be
+    a film, which has an end; a blow, a cast, a skill, a parry, a fall can. The reason stands under the
+    button.
+- **From the film** (2026-12-29; `pose/filming.rs`, `pose/extremes.rs`, `Clip::cut`). *Make it the
+  Greataxe's own* on an opened take of the whole body.
+  - *The film stays whole under the keys*: the clip's own frames from mark to mark, to the byte, with his
+    hands where they were on the weapon and from when to when both were on it. Without a key it is the
+    take exactly (a test, on every body). Cut down to eight plain keys it would miss the film by 33 to 47
+    cm: so the keys are corrections, and one changes nothing before the key before it nor after the key
+    after it. (Where a hand turns over within a frame of the film it is steadied: *On every body*.)
+  - *Beside it* stands the film, in step, and by a switch over it the body as he was filmed (*Ghost*: green
+    behind the corrected one, only where the two differ; *Beside*) or what the game plays today (*Game*, or
+    G), at the same moment of the skill. *Hide* puts the film away.
+  - *Whose it is* is said at the right for the cursor's place: the film as it was; a key of his and how many
+    centimetres it is from the film, and at what; or the way to or from one. *This pose as the film has it*
+    empties a key.
+  - *Hollow diamonds where to look*: up to eight, where the pose is farthest from what lies between the
+    others (ten points of the body, and half of the way of the weapon's end). They change nothing.
+    *Propose keys* finds them anew at any time and leaves every key of his, and those beside it, up to
+    which it reaches; it is there over the game's movements too.
+  - *Orange arrows*: there a hand (or the hand with the weapon) turns by more than 30 degrees within one
+    sixtieth of a second of the movement, beyond what the weapon (of a free hand: its own forearm) swings
+    there. The pointer or the cursor on one says which and by how much, and what cures it. The game's own
+    pages have them too.
+  - *Its time*: the gold marks begin where the weapon comes to half its greatest pace and where it falls
+    under it again. That is a guess, and it says so; *It cuts from here*, *To here* or a drag put them right.
+    Play stretches wind-up and cut to the skill's times, so a blow filmed slowly plays at the game's pace,
+    and the line says both (*wind-up filmed 1.93 s, played 0.31*). It warns of a pose that is played for
+    less than two frames. What comes after the cut the game plays at most twice as fast (`RECOVER_MOST`):
+    what is over before it is shown is said in seconds, and *Let it end where the game leaves it* cuts it
+    off.
+  - *Another take, or another cut*: *Use this take instead* leaves his keys, each at its share of the
+    wind-up, the cut and the rest, and says how far each is from the new film. Of the same film they stay at
+    their pictures, and the marks too. *Begin anew* and a take over keys that came of no film throw them
+    away: that is asked first, with how many. Every one is a step of Undo.
+  - *The file* has `film` (the take's folder) and `film_from` (the second of it that is the first here), and
+    `[hold]` `when` (pairs of seconds: the left hand is on it). The movement lies beside it as ever: a take
+    that is gone takes the film away and nothing else. An older bench refuses such a file and leaves it.
+- **On every body** (2026-12-29; `gm_model::steady`, `pose/hands.rs`, `pose/every.rs`, `pose/sheet.rs`,
+  `pose/clear.rs`). A movement is set on one body and there are twelve.
+  - *No hand turns over.* The game's solver (6.3) finds anew in each frame how the second hand lies on a
+    haft: it turns over within one frame, by 110 to 180 degrees in the blows of the staff, the greataxe,
+    the scythe and the great swords, and it turns the thumb from one end of the haft to the other as the
+    hand slides. What an own movement is begun from (the game's or a film's cut) is steadied once, for the
+    whole of it: which end the left thumb points to is chosen for as long as that hand is on the weapon,
+    as it comes and as it goes; the roll of a hand about the haft is the cheapest way through all the
+    frames (`slowly`: near the movement's own roll where the forearm lies across the haft, at most 12
+    degrees in a sixtieth of a second), and the elbow and the forearm's twist follow by the same rule. A
+    free hand is held to its own forearm. The weapon, its direction and both palms' places on it stay;
+    only its roll in the right fist changes, and least of all while it cuts. Frames outside of such a
+    stretch, and the first and the last, are left to the byte. The other bodies get the same turns, and the
+    left hand is brought to the haft as before.
+  - Measured on every weapon's own guard, blow and jog, on every body: no hand turns more than 30 degrees
+    in a sixtieth of a second beyond the swing of the weapon, the left palm is within 3 cm of its place (a test);
+    on the staff's blow 180 degrees became 22. What is still quick is an elbow that opens as its arm
+    goes nearly straight (up to 64 degrees in a frame, 187 of 82,000 frames), and the arm in the four frames
+    of a cut, where the weapon itself turns 60 degrees a frame.
+  - *The game's own pages stay as the game plays them*, with the orange marks, and the words at *Make it the
+    Staff's own* say that the game does this and that the weapon's own is cured. A file from before this has
+    the turn in the movement beside it and is drawn as it was: *Let the hands turn slowly* cures it and
+    leaves his keys. The panel and the file say where it was done (`[hold]` `left_steadied`,
+    `right_steadied`, pairs of seconds).
+  - *All bodies*, beside *One body* and *Three*: every body in a cell at the cursor's moment, with its worst
+    numbers over the whole movement and their seconds: how deep the weapon is in its skin (head and trunk,
+    `blow::inside`; the parts are boxes with rounded sides, so a guide and not the mesh), how far the left
+    palm is off the weapon, how far a foot is off the floor (of a held pose the worse one, of a movement the
+    lower). At its name, how deep it is in this very moment. A press makes that body the large one.
+  - *The lane* under the time line, red where the weapon is in any body and the deeper the stronger, amber
+    where a left palm is off it. The pointer on it says which bodies and how far; a press goes there, on the
+    body that has the worst of it.
+  - *Move the weapon out of the body* finds one push for the whole movement and all bodies at once: the
+    hands' place and the weapon's turn, as the shoulders see them, at a few seconds about each stretch where
+    the weapon is in a body (one for a held pose or a round), coming and going in 0.2 s; at most 30 cm and 46
+    degrees. It is laid **over** his keys as keys of the bench's own, the small green diamonds over the line:
+    his are not touched. It says how far the weapon goes and at which second, in which bodies it still is and
+    why. A green key is pressed, dragged (where no key of his stands) or taken out with Del; *Take that out*
+    takes all of them away, *Move it out anew* finds them again after he changed something. One step of Undo.
+  - In the file they are `[[aside]]` with `t`, `ease`, `move` and `[aside.turn]`, behind the keys and under a
+    line that says that they are the bench's. An older bench refuses a file with them, or with a steadied
+    stretch, and leaves it alone.
+  - Not done: a correction that holds for one body alone. What the common push leaves is named.
+- **What goes round closes** (2026-12-29). A guard, a carry and a stride are played on their own round:
+  the breath's 2.5 s, a stride at the length of each body's legs, a guard's drift and breath together
+  (10 s). (All were cut at 2 s: 5 degrees standing, 85 running.) Of a weapon's own the key at the start
+  is the end's too and the last goes on into it; where what lies under the keys does not close, the
+  bench names the bone and by how much. What does not go round rests 0.4 s before it begins again,
+  and says so.
+- **Undo turns the bench to the row it changes and names it.** A number put back to what the
+  file has, as near as its field shows it, is the file's row again.
+- **Save writes the changed rows into the two tables and nothing else**: over the numbers' own
+  places in the text, so that every other byte, the comments too, stays (`pose/write.rs`, by
+  a reader of its own that knows where each value stands, `pose/toml.rs`: the players' client
+  links no TOML reader). A field a row has not yet is put into it, one that was given back is taken
+  out, a row the file has not is written behind the others. A number is written with four
+  decimals at the most. No content is built and no version moves: `gm-tools content build`
+  is what brings the numbers into the game.
+- **The two tables are one save** (`pose/pair.rs`). Both new texts are on the disk, read back,
+  before either table is touched: in one file, `NAME.saving`, with what they take the place of,
+  and each beside its table. Then both take their places, the movements first, or who plays
+  them where a movement goes. Where the second cannot, the first goes back and *Not saved* says
+  that both are as they were (or, where a folder does not let the begun save go either, that the
+  next start writes it); where the bench ends between the two, its next start finishes the save
+  and says so. Where it cannot yet, the bench does not open on half a pair, and says why. A pair that an older bench left broken by a rename keeps its tie.
+- **Nothing is lost** (`pose/table.rs`). Before a new text takes the old file's place it is
+  read back: where its rows are not the bench's, or gm-content's rules refuse them, the old
+  file stays and the bench says which rows could not be saved. A table that is gone is written
+  anew; one that somebody else changed meanwhile is left, and the bench's goes beside it
+  (`NAME.mine-1.toml`), where the bench goes on; where that is so of either table, both go, as a
+  pair. A link is written through. Tables that do not fit each other or the content open: a row
+  that is missing is taken from the game's own, a movement that is gone is played as recorded,
+  and what cannot be shown is named and left as it is. Closing asks
+  whenever something is unsaved. A table with the edge at some moments only (the bench of
+  2026-12-27 could write one) opens with the edge left to the wrist.
+- **What two reviewers found** (2026-12-29; `pose/answer.rs`, `pose/witness.rs`, the end of
+  `pose/whose.rs`; the tests are `pose/fixes_tests.rs`). Beside what stands above of the cursor
+  and the views:
+  - *Whose a new movement will be* is said before *Make it*. A skill has one movement for every
+    weapon that has it (6.8's rows know a skill or a hold, never one weapon), and it says so by
+    name: *EVERY weapon will play it, not the Greataxe alone: Kick is one skill whatever is
+    held*. Where a hold's plain blow is looked at, a switch stands on *The Greataxe alone*: the
+    movement is given to that weapon's own strike, and the others keep the hold's.
+  - *Save is answered at its button*, until the next change: *Saved here. Not in the game yet*,
+    and what has to happen: the tables are brought by `play.sh pose-back`, speed and damage are
+    put into `abilities.toml` by hand, a pose of the whole body is played by no game yet. A
+    refusal of the build's is a second line and does not take the first back.
+  - *Show me* stands at the end of the build's line while it is red: the weapon, the body and the
+    stance that are named first are put on the bench, the cursor where it is worst. A stance the
+    bench has no page of (sitting down, getting up, walking, reloading, the weapon on the back)
+    is acted by the count's own code in the carry's place, on the rows as they are, so that the
+    carry's numbers move it; *Back to the carry* leaves it. A refusal of other weapons alone
+    begins *This is not about the Staff*.
+  - A stride says over the carry's numbers that they are the standing one's too.
+  - Not done: a recorded movement is still copied with up to 30 moments (the kick has 29).
+- **A field that is written in** has its number picked by the click that enters it: what is typed
+  stands in its place, and a second click puts the caret between the digits. It takes digits, a point or a comma and a minus, and says so of
+  anything else; Ctrl+S, Ctrl+Z, Ctrl+Y, Up, Down and Page Up and Down leave it, its number
+  taken first. What is written into a field is one step for Undo.
+
+| Key | What it does |
+|---|---|
+| Space | play, stop |
+| Left, Right; with Shift | a frame back, on; the moment before, the next |
+| Up, Down; with Shift | the lit number by a step; by ten |
+| Page Up, Page Down | the number before, the next |
+| N, Delete | a moment put in at the cursor; the one the cursor stands on taken out |
+| Ctrl+Z, Ctrl+Y | undo, redo (a drag is one step) |
+| X, held | the bodies as the file has them |
+| Ctrl+S | save |
+| 1, 2, 3; with Shift | another body in that place |
+| W, R | the next weapon of the hold; running or standing, on a guard, a blow, a cast |
+| Ctrl+F | find a weapon's action by its name |
+| F, S, Q, T, H | from the front, the side, three-quarter, the top; near the hand |
+| C, G | beside a film: the bodies seen as he was filmed; the game's own movement or his (on a movement from a film: the game's beside it) |
+| I, O | on a take of his whole body: it starts here, it ends here |
+| drag, wheel, middle button | turn the bodies, nearer, shift |
+| drag a point; with Shift, with Ctrl | on a pose by hand: bend or pull it; turn it round; slower |
+| Esc, the right button | with a point in the hand: put it back |
+
+The bodies turn each where it stands, and the camera stays before the row: from the side
+three bodies in a row would hide one another. Rejected: a camera round the row (that is why);
+sliders over the vectors' own numbers (three that must be turned together to turn one thing);
+the bench behind a flag of the players' client (312,000 bytes of it, and 76,000 left under the
+gate, 2026-12-28); a copy of the solver that skips the animator (the bench would then show what the game does
+not). Not here yet: a hold's `view` (6.4: how it is held up into the first person), which the
+bench reads and keeps but does not set.
+
+Release builds, 2026-12-28: the players' client 13,920,056 bytes (14,228,976 with the bench in it
+the day before), `gm-pose` 16,141,888 (14,466,736 before it had the build's count and the reader of the
+content's tables; 16,460,344 with the film beside the bodies, 211,376 of them its own, the JPEG
+decoder among them), which no gate counts. A frame of a take is read and decoded in 1.9 ms, 4.6 at the most, on four
+threads of the dev box, and the bench draws as many frames a second with it as without. The browser builds hold none of it. The build's word on
+all 25 weapons takes 2 to 3 s on 8 threads of the dev box, on one hold's under a second; the bench
+goes on meanwhile. Tests: `pose::tests`, `pose::truth`, `pose::pair`,
+`pose::takes_tests`, `pose::posing_tests`, `pose::hands_tests`, `pose::actions_tests`.
+
 ## 7. The purse: silver and gold
 
 The director dropped copper (2026-10-03). The ledger's integer is **silver**; **100 silver =
@@ -1555,7 +2187,7 @@ numbers, the bullet's mark and the rings stay code.)
 | the zone says another's hand landed on another body, or another's Regen gave one health back (since v32) | a small, pale number where it landed or over the head, and the spark (13.13); nothing for a block |
 | the zone says the own hand landed, since v13 | the number and a spark **where the blow landed** (13.11), not over the head |
 | a bullet meets the world | a dark mark on the surface for twenty seconds (13.11, MODES.md 10.2) |
-| always | **the ring of its aspects** at a body's feet (one colour, or a half each) instead of v1's square plate |
+| always | nothing of its elements at a body's feet since 2027-01-01 (until then a ring in their colours; the HUD says them) |
 
 Colours: the own swing warm white, a friend's blue, anybody else's orange-red.
 
@@ -1628,8 +2260,19 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
 - **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
   body one whole gold line, a companion of the own squad a dashed blue one, the body whose
-  plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
-  (MODELS.md 9), which stays.
+  plate the HUD shows (3.4) two red lines. It is the only ring at a body's feet: **the ring
+  of a body's elements inside it went on 2027-01-01** (the director: the HUD has them).
+- **The element beside a name over a head** (2027-01-01, the director: it overflowed its plate)
+  is a dot more than the name's capitals, on the name's line, inside the plate's rim at every
+  size of the HUD; until then it was 12 dots whatever the letters were.
+- **A body found dead lies** (2027-01-01, the director: the dungeon's dead fell again each time
+  one came back to them). Only a death that comes over a body in sight is a fall; one first drawn
+  dead, or back in sight after a frame or more without it, is in the last pose of its death at once.
+- **A body is drawn as itself or not at all** (2027-01-01, the director: the training dummy was
+  the Sorceress for the first second in the town). What stands in for a frame (CONTENT.md 3.2)
+  is for who has no look, or one that cannot be had; a body whose look the zone has not said, or
+  whose look a browser is still fetching, is not in the scene until it is here
+  (`looks::not_itself_yet`).
 - **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
   "Resisted" after it in small print where the blow's element met its match in the body it
   landed on: the zone's word (`FromZone::Hit::matchup`, PROTOCOL.md 48; until 2026-12-24
@@ -3120,7 +3763,7 @@ WLD-5); the air comes first because it is the largest surface of every frame.
   nor sinks into a riser; where the ground under a point of the rim is further off than
   that (a ledge, a wall) the shadow ends there. Beyond 1,400 units from the eye it lies
   flat (one trace a body instead of nine). The paperdoll's bodies have a flat one at their
-  feet. It is drawn first among the effects: the ring of a body's aspects lies over it.
+  feet. It is drawn first among the effects: the ring of a body's side lies over it.
 - **Fires.** A `gm_flame` burns as a forge and a campfire do (13.1: glints and embers,
   nothing kept): a torch's (size 1) a third of a campfire's across and a tongue, not a bed
   of coals. The glow on the walls is the `light` entity the generator writes beside it.

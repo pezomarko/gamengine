@@ -132,12 +132,17 @@ use frame::*;
 pub(crate) use hud_view::FINGER_COLUMN;
 use hud_view::*;
 pub(crate) use input::BAR_KEYS;
+// (The pose bench reads its keyboard by the same table: `pose::window`.)
+#[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+pub(crate) use input::toolkit_key;
 use input::*;
 use looks::*;
 use moments::Moments;
 use online::*;
 #[cfg(target_arch = "wasm32")]
 use start::fetch_map;
+#[cfg(all(not(target_arch = "wasm32"), any(test, feature = "pose")))]
+pub(crate) use start::run_loop;
 #[cfg(target_arch = "wasm32")]
 pub use start::run_web;
 #[cfg(not(target_arch = "wasm32"))]
@@ -273,7 +278,9 @@ struct Scene {
     /// The combo counter (MODES.md 4.6): blows the own hand landed within two seconds of
     /// each other, and when the last landed.
     combo: (u32, Option<Instant>),
-    /// Per squad slot: the companion's health as last sent, and whether it lives.
+    /// The bars as they are drawn, between frames.
+    glides: Glides,
+    /// Per squad slot: the companion's health as drawn, and whether it lives.
     squad_view: Vec<MateSeen>,
     /// The one whose plate the HUD shows (LOOK.md 3.4): a target chosen, or the body
     /// last fought.

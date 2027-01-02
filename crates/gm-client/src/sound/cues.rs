@@ -2412,6 +2412,25 @@ mod tests {
     /// oftener than every 0.3 s a body by the words' own clock, so that a bleed told four
     /// times a second is one hit, not four; on the own body it is a hurt, and the own
     /// parry that met a blow clangs.
+    /// TB-281: a body that is dead when it is first here, or when it comes back into sight
+    /// (it was let go of when it left), is silent; one that dies here is heard once.
+    #[test]
+    fn a_body_found_dead_is_silent() {
+        let mut s = scene();
+        s.sample(body(9, 1, 300.0, anim::DEAD, true));
+        s.sample(body(9, 2, 300.0, anim::DEAD, true));
+        assert!(s.take(Vec3::ZERO).is_empty(), "found dead");
+        s.sample(body(7, 2, 300.0, anim::IDLE, true));
+        s.removed(7, &|_, _| false);
+        s.sample(body(7, 90, 300.0, anim::DEAD, true));
+        assert!(s.take(Vec3::ZERO).is_empty(), "it died out of sight");
+        s.sample(body(8, 90, 300.0, anim::IDLE, true));
+        for tick in 91..95 {
+            s.sample(body(8, tick, 300.0, anim::DEAD, true));
+        }
+        assert_eq!(cues(&s.take(Vec3::ZERO)), [Cue::Death]);
+    }
+
     #[test]
     fn a_hit_is_the_zone_s_word_shown_and_not_a_bleed_s_every_pulse() {
         let mut s = scene();

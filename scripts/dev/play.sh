@@ -23,6 +23,12 @@
 #   scripts/dev/play.sh web               serve the browser build against this hub on http://127.0.0.1:24510
 #   scripts/dev/play.sh push [USER@HOST]  the native client bundle of this build to a Linux machine's
 #                                         ~/Downloads/gamengine-client over ssh (default pezo@192.168.1.41)
+#   scripts/dev/play.sh pose [--fresh] [USER@HOST]   the pose bench (docs/LOOK.md 6.9, gm-pose) with its tables to that machine's
+#                                         ~/Downloads/gamengine-pose; a table worked on there and the poses set by hand (my-moves/) are kept (--fresh: put aside at the next start)
+#   scripts/dev/play.sh pose-take DIR [USER@HOST]   one filmed take (a folder: take.toml, frames/0001.jpg and on) into takes/ beside
+#                                         those tables: the bench there lists it, one that is open too
+#   scripts/dev/play.sh pose-back [--aside[=NAME]] [USER@HOST]   the tables saved there, brought here, and how they differ from
+#                                         the repo's (--aside: those that were put aside there); and my-moves/, the poses set by hand
 #   scripts/dev/play.sh run [START ARGS]  start, web, and stay: when a process of the stack dies, stop the rest and
 #                                         exit 1 (a supervisor starts it again: the unit of scripts/dev/cloud.sh)
 #   scripts/dev/play.sh revive            `people`, but whoever is still there is left alone (`run` does it every five minutes)
@@ -701,6 +707,326 @@ push() {
   echo "on $to:  ~/Downloads/gamengine-client/play"
 }
 
+# The pose bench for another Linux machine (docs/LOOK.md 6.9): the program gm-pose, the bodies,
+# the weapons and the clips, and the two tables that are set there. It has a directory of its own:
+# `push` empties the game's. There:
+#   pose            the launcher, which decides about everything below when it is started
+#   my-grips.toml   how weapons are held, and the movements; base-grips.toml: what it began as
+#   my-anims.toml   who plays which movement; base-anims.toml
+#   my-skills.toml  what he set of the skills' speed and damage: there once he did, and no game's
+#   my-moves/       a weapon's own guard and the like, set by hand on the whole body: a file each
+#   my-takes.toml   which of his filmed takes he gave to which action; the takes are in takes/
+#   bundle/         the bench that is started; new/: one that was shipped since
+# A ship touches neither a table nor a pose set by hand nor a take (`takes/`, pose-take below) nor `bundle`: a bench may be open there, and it reads its
+# weapons from the bundle as they are picked (until 2026-12-28 a ship replaced the files
+# under it, and took away a table that had nothing saved in it yet).
+POSE=Downloads/gamengine-pose
+pose() {
+  local fresh="" to="" a
+  for a in "$@"; do
+    case "$a" in
+      --fresh) fresh=1 ;;
+      -*) echo "pose: no such option: $a"; exit 2 ;;
+      *) to="$a" ;;
+    esac
+  done
+  to="${to:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
+  local made="$D/pose/gamengine-pose" said
+  [[ -x "$B/gm-pose" ]] || { echo "missing $B/gm-pose: run  cargo build --release -p gm-client --features pose --bin gm-pose  first"; exit 1; }
+  # (The client of a ship before 2026-12-28 lay here under another name.)
+  rm -f "$made/gm-client"
+  mkdir -p "$made/assets/maps" "$made/assets/content" "$made/assets/built" "$made/assets/textures"
+  ln -sfn "$B/gm-pose" "$made/gm-pose"
+  ln -sfn "$R/assets/built/content" "$made/assets/built/content"
+  ln -sfn "$R/assets/textures/palette.lmp" "$made/assets/textures/palette.lmp"
+  # (All of its tables: the bench asks the build's own count what it says of the grips, and that
+  # goes by the bodies, the weapons and the abilities as the content has them.)
+  for f in "$R"/assets/content/*.toml; do ln -sfn "$f" "$made/assets/content/${f##*/}"; done
+  # The bench itself is asked whether the content fits it (one built from another branch was
+  # shipped, 2026-12-27).
+  said="$(cd "$made" && timeout 30 ./gm-pose --pose-check 2>&1 </dev/null)"
+  if [[ "$said" != *"pose bench: ready"* ]]; then
+    echo "not shipped: $B/gm-pose does not open the pose bench on this content. It says:"
+    tail -n 3 <<<"$said" | cut -c1-300
+    echo "build it from the branch that has the bench:  cargo build --release -p gm-client --features pose --bin gm-pose"
+    exit 1
+  fi
+  cat >"$made/pose" <<'EOF'
+#!/usr/bin/env bash
+# The pose bench on this machine's own tables (made by scripts/dev/play.sh pose).
+CALLED="$PWD"
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+HERE="$PWD"
+tell() { # what went wrong, on the screen too when no terminal shows it; the launcher ends after it
+  # (Both locks are let go first: the box may stand behind another window for hours, and nothing
+  # is open here any more.)
+  exec 8>&- 9>&-
+  echo "$1" >&2
+  [[ -t 2 ]] && return
+  if command -v zenity; then zenity --error --no-markup --text="$1"
+  elif command -v kdialog; then kdialog --error "$1"
+  elif command -v xmessage; then xmessage "$1"
+  elif command -v notify-send; then notify-send -u critical "Pose bench" "$1"; fi >/dev/null 2>&1
+}
+# Whoever has the bench open holds this lock, shared; alone with it, nothing is open here.
+# (The bench shipped until 2026-12-28 took none: it is looked for by its command line.)
+exec 9>>lock
+if flock -n -x 9 && ! pgrep -f 'gm-client --pose --grips my-grips.toml' >/dev/null; then
+  if [[ -d new ]]; then
+    rm -rf old && { [[ ! -d bundle ]] || mv bundle old; } && mv new bundle && rm -rf old
+  fi
+  # What the first ship left beside itself, which nothing reads since there is a bundle.
+  [[ -x bundle/gm-pose ]] && rm -rf ./gm-client ./assets
+  aside="$(date +%Y%m%d-%H%M%S).toml"
+  for t in grips anims; do
+    shipped="bundle/assets/content/$t.toml"
+    # (A save that was cut off between the two tables lies beside them until the bench has
+    # finished it: it goes aside with them, and nothing is renewed under it.)
+    [[ -f fresh && $t == grips && -f my-grips.toml.saving ]] && mv my-grips.toml.saving "my-grips.$aside.saving"
+    [[ -f my-grips.toml.saving ]] && continue
+    if [[ -f fresh && -f "my-$t.toml" ]]; then
+      mv "my-$t.toml" "my-$t.$aside" && echo "the table worked on here was put aside as my-$t.$aside"
+      [[ -f "base-$t.toml" ]] && mv "base-$t.toml" "base-$t.$aside"
+    fi
+    # A table nobody has worked on is renewed from the shipped one; a worked-on one is kept.
+    if [[ ! -f "my-$t.toml" ]] || cmp -s "my-$t.toml" "base-$t.toml" || cmp -s "my-$t.toml" "$shipped"; then
+      cp "$shipped" "my-$t.part" && cp "$shipped" "base-$t.toml" && mv "my-$t.part" "my-$t.toml"
+    fi
+  done
+  # (None is shipped of what he set of the skills: there is nothing to renew it from.)
+  if [[ -f fresh && -f my-skills.toml && ! -f my-grips.toml.saving ]]; then
+    mv my-skills.toml "my-skills.$aside" && echo "what was set of the skills here was put aside as my-skills.$aside"
+  fi
+  # (Nor of the poses he set by hand, a file each: they are his alone, and no ship touches them.)
+  if [[ -f fresh && -d my-moves && ! -f my-grips.toml.saving ]]; then
+    mv my-moves "my-moves.${aside%.toml}" && echo "the poses set by hand here were put aside as my-moves.${aside%.toml}"
+  fi
+  rm -f fresh
+elif [[ ! -d bundle && -d new ]]; then
+  mv new bundle
+elif [[ -d new ]]; then
+  echo "a newer bench was shipped: it is started once every bench that is open here is closed"
+fi
+flock -s 9
+for t in grips anims; do
+  [[ -f "my-$t.toml" ]] || cp "bundle/assets/content/$t.toml" "my-$t.toml"
+done
+# The table that is opened: his own, or one named here (its name is looked for where the launcher
+# was called, then beside it). Another table goes with its own of who plays what: OTHER-grips,
+# OTHER-anims.
+tables=(--grips "$HERE/my-grips.toml" --anims "$HERE/my-anims.toml")
+table="$HERE/my-grips.toml" rest=() was=""
+for a in "$@"; do
+  if [[ "$was" == --grips || "$was" == --anims ]]; then
+    if [[ "$a" != /* ]]; then
+      if [[ -f "$CALLED/$a" ]]; then a="$CALLED/$a"; else a="$HERE/$a"; fi
+    fi
+    [[ "$was" == --grips ]] && table="$a" tables=()
+  fi
+  rest+=("$a") was="$a"
+done
+# One bench a table: a second one would save beside the first, where no start looks for it.
+# (One that was started by a launcher until 2026-12-28 is looked for by its command line.)
+if [[ ! -f "$table" && ! -f "$table.saving" ]]; then
+  tell "There is no table here by this name: $table. Nothing was started."
+  exit 1
+fi
+whole="$(readlink -f "$table")"
+if ! { exec 8>>"$(dirname "$whole")/.${whole##*/}.open"; } 2>/dev/null; then
+  tell "Nothing can be written in $(dirname "$whole"), where this table lies ($table): what is set could not be saved there. Copy the table into a folder of your own and open it there. Nothing was started."
+  exit 1
+fi
+if ! flock -n -x 8 || pgrep -f -- "gm-(pose|client) --pose --grips $table( |\$)" >/dev/null; then
+  tell "The pose bench is open on this table already ($table): go on in its window. No second one was started."
+  exit 1
+fi
+cd bundle || { tell "The pose bench is not whole here: ship it again (play.sh pose)."; exit 1; }
+./gm-pose --pose "${tables[@]}" "${rest[@]}" 2>"$HERE/pose.log"
+code=$?
+if [[ $code != 0 ]]; then
+  tell "The pose bench ended with an error. What was saved is in $table and the table of who plays what beside it.
+
+$(tail -n 4 "$HERE/pose.log" | cut -c1-400)
+
+The whole log: $HERE/pose.log"
+fi
+exit $code
+EOF
+  chmod +x "$made/pose"
+  # (The scenery's pack is not drawn there.)
+  tar -czhf "$D/pose/gamengine-pose.tar.gz" --exclude=built/content/world -C "$D/pose" gamengine-pose || exit 1
+  scp -q "$D/pose/gamengine-pose.tar.gz" "$to:Downloads/" || exit 1
+  # shellcheck disable=SC2087  # (FRESH is this side's word, the rest that side's.)
+  ssh "$to" "FRESH='$fresh' bash -s" <<'EOF' || exit 1
+cd ~/Downloads && mkdir -p gamengine-pose && cd gamengine-pose || exit 1
+rm -rf new.part && mkdir new.part && tar xzf ../gamengine-pose.tar.gz --strip-components=1 -C new.part || exit 1
+rm -rf new && mv new.part new && cp new/pose pose.part && mv pose.part pose && ls -l pose || exit 1
+[[ -n "$FRESH" ]] && touch fresh
+worked=""
+for t in grips anims; do
+  [[ ! -f "my-$t.toml" ]] || cmp -s "my-$t.toml" "base-$t.toml" || cmp -s "my-$t.toml" "new/assets/content/$t.toml" || worked+=" my-$t.toml"
+done
+[[ ! -f my-skills.toml ]] || worked+=" my-skills.toml"
+[[ -z "$(ls my-moves 2>/dev/null)" ]] || worked+=" my-moves/"
+if [[ -z "$worked" ]]; then
+  echo "nobody has saved into the tables there: they are the shipped ones from the next start on"
+elif [[ -n "$FRESH" ]]; then
+  echo "what was worked on there is put aside at the next start:$worked (as my-grips.TIME.toml and so on)"
+else
+  echo "what was worked on there is kept:$worked; play.sh pose-back brings it, --fresh begins anew"
+fi
+EOF
+  echo "on $to:  ~/$POSE/pose   (a bench that is open there goes on as it is; the next start is this one)"
+}
+
+# One filmed take (docs/LOOK.md 6.9) beside his tables there. It arrives under a hidden name, which
+# the bench does not list, and takes its place whole; a take of the same name goes for it. Nothing
+# else there is touched, and no ship of the bench (`pose`) touches takes/.
+pose_take() {
+  local dir="${1:-}" to="${2:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}" name frames there
+  [[ -n "$dir" && "$dir" != -* && "$to" != -* ]] || { echo "which take: play.sh pose-take DIR [USER@HOST]"; exit 2; }
+  dir="$(cd "$dir" 2>/dev/null && pwd -P)" || { echo "no such folder: $1"; exit 1; }
+  name="${dir##*/}"
+  # (The name is a folder's there and is read by a shell there.)
+  [[ "$name" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || { echo "not sent: a take's folder is named in letters, digits, . _ and -: $name"; exit 1; }
+  [[ -f "$dir/take.toml" ]] || { echo "not sent: no take.toml in $dir"; exit 1; }
+  # (One of the whole body has a clip beside its frames, and his own marks once it is there.)
+  ! /usr/bin/grep -q '^format = 2$' "$dir/take.toml" || { echo "not sent: that is a take of the whole body: scripts/dev/capture/take.sh ship $dir"; exit 1; }
+  frames="$(sed -n 's/^frames *= *\([0-9]*\).*/\1/p' "$dir/take.toml" | head -1)"
+  there="$(find "$dir/frames" -maxdepth 1 -name '[0-9]*.jpg' 2>/dev/null | wc -l)"
+  [[ -n "$frames" && "$frames" -gt 0 && "$there" -ge "$frames" ]] || { echo "not sent: take.toml says ${frames:-no} frames and there are $there in $dir/frames"; exit 1; }
+  # shellcheck disable=SC2029  # (The two words are this side's.)
+  tar -cf - -C "$dir" take.toml frames | ssh "$to" "cd ~/$POSE || exit 1
+mkdir -p takes && cd takes || exit 1
+rm -rf '.$name.part' && mkdir '.$name.part' && tar -xf - -C '.$name.part' || { rm -rf '.$name.part'; exit 1; }
+rm -rf '.$name.old' && { [[ ! -d '$name' ]] || mv '$name' '.$name.old'; } && mv '.$name.part' '$name' && rm -rf '.$name.old'" ||
+    { echo "not sent: $to did not take it into ~/$POSE/takes (is the bench there? play.sh pose ships it)"; exit 1; }
+  echo "on $to:  ~/$POSE/takes/$name   ($frames frames; the bench lists it under Filmed takes)"
+}
+
+# What he set of the skills (my-skills.toml) beside what the game has: a line a number. A blow's
+# numbers stand in one line of abilities.toml, its cooldown in the skill's own.
+skills_apart() {
+  awk '
+    function of(line, key,   at) {
+      if (!match(line, "(^|[^a-z_])" key " *= *[0-9]+")) return ""
+      at = substr(line, RSTART, RLENGTH); sub(/.*= */, "", at); return at
+    }
+    { sub(/\r$/, "") }
+    FNR == NR && /^\[\[ability\]\]/ { skill = ""; next }
+    FNR == NR && skill == "" && /^key *=/ { skill = $0; gsub(/^key *= *"|".*$/, "", skill); next }
+    FNR == NR && /^cooldown_ms/ { game[skill, "cooldown_ms"] = of($0, "cooldown_ms"); next }
+    FNR == NR && /^melee_arc/ && !((skill, "damage") in game) {
+      for (i = split("windup_ms active_ms recovery_ms", keys, " "); i > 0; i--) game[skill, keys[i]] = of($0, keys[i])
+      game[skill, "damage"] = of($0, "amount"); next
+    }
+    FNR == NR { next }
+    /^\[/ { his = $0; gsub(/[][]/, "", his); next }
+    /^[a-z_]+ *=/ {
+      split($0, part, / *= */); was = game[his, part[1]]
+      if (was == "") was = "nothing"
+      printf "%s %s: %s in the game, his %s%s\n", his, part[1], was, part[2], (was == part[2] ? " (the same)" : "")
+    }' "$1" "$2"
+}
+
+# His saved tables, brought into the play directory, and how they differ from the repo's.
+# Nothing of the repo is changed: the last lines say how to take them, both at once: who plays
+# what names the movements of the grips' table. `--aside` brings the last pair that was put
+# aside there, `--aside=NAME` that one (my-grips.NAME.toml).
+pose_back() {
+  local from="" aside="" of="" a t mine his base there all take=() anims=1
+  for a in "$@"; do
+    case "$a" in
+      --aside) aside=last ;;
+      --aside=*) aside="${a#--aside=}" ;;
+      -*) echo "pose-back: no such option: $a"; exit 2 ;;
+      *) from="$a" ;;
+    esac
+  done
+  from="${from:-${GM_PLAY_PUSH:-pezo@192.168.1.41}}"
+  mkdir -p "$D/pose"
+  rm -f "$D"/pose/{his,base}-{grips,anims,skills}.toml "$D/pose/his-takes.toml"
+  # What is there is asked first: a table that is not there is none of his; one that is there and
+  # does not come is a failure, and then nothing is said of taking the other.
+  all="$(ssh "$from" "cd ~/$POSE && ls -1" </dev/null)" || { echo "$from does not say what is in ~/$POSE: nothing was brought"; exit 1; }
+  is_there() { /usr/bin/grep -qxF -- "$1" <<<"$all"; }
+  there="$(sed -n 's/^my-grips\.\(.*\)\.toml$/\1/p' <<<"$all" | sort)"
+  [[ "$aside" == last ]] && aside="$(/usr/bin/grep '^2' <<<"$there" | tail -1)"
+  if [[ -n "$aside" ]]; then
+    of=".$aside"
+    /usr/bin/grep -qxF -- "$aside" <<<"$there" || { echo "no table was put aside there as my-grips$of.toml; there are: ${there:-none}"; exit 1; }
+  elif [[ "$*" == *--aside* ]]; then
+    echo "no table was put aside there"; exit 1
+  fi
+  is_there "my-grips$of.toml" || { echo "no table was saved there yet (~/$POSE/my-grips$of.toml)"; exit 1; }
+  if is_there "my-grips$of.toml.saving"; then
+    echo "a save there was cut off between the two tables. This start of the bench there finishes it:  ~/$POSE/pose${aside:+ --grips my-grips$of.toml}   Nothing was brought; run this again after it"; exit 1
+  fi
+  is_there "my-anims$of.toml" || anims=""
+  for t in grips ${anims:+anims}; do
+    # (One that the bench saved beside another has no beginning of its own.)
+    base="base-$t$of.toml"
+    is_there "$base" || base="base-$t.toml"
+    if ! scp -q "$from:$POSE/my-$t$of.toml" "$D/pose/his-$t.toml" || ! scp -q "$from:$POSE/$base" "$D/pose/base-$t.toml"; then
+      rm -f "$D"/pose/{his,base}-{grips,anims}.toml
+      echo "~/$POSE/my-$t$of.toml is there and could not be brought: take neither table; run this again"; exit 1
+    fi
+  done
+  if is_there "my-skills$of.toml" && ! scp -q "$from:$POSE/my-skills$of.toml" "$D/pose/his-skills.toml"; then
+    rm -f "$D"/pose/{his,base}-{grips,anims,skills}.toml
+    echo "~/$POSE/my-skills$of.toml is there and could not be brought: take no table; run this again"; exit 1
+  fi
+  # His poses set by hand, a file each: whole, into a folder of this time (an older one stays).
+  local moves=""
+  if is_there "my-moves$of"; then
+    moves="$D/pose/his-moves-$(date +%Y%m%d-%H%M%S)"
+    if ! scp -q -r "$from:$POSE/my-moves$of" "$moves"; then
+      echo "~/$POSE/my-moves$of is there and could not be brought: take nothing; run this again"; exit 1
+    fi
+  fi
+  # Which take he gave to which action: a file of its own, beside those poses.
+  if is_there my-takes.toml && ! scp -q "$from:$POSE/my-takes.toml" "$D/pose/his-takes.toml"; then
+    echo "~/$POSE/my-takes.toml is there and could not be brought: run this again"; exit 1
+  fi
+  for t in grips ${anims:+anims}; do
+    mine="$R/assets/content/$t.toml" his="$D/pose/his-$t.toml" base="$D/pose/base-$t.toml"
+    echo "== $t.toml"
+    if diff -u --label "the repo's $t.toml" --label "his" "$mine" "$his"; then
+      echo "his table is the repo's"
+    elif cmp -s "$mine" "$base"; then
+      take+=("cp $his $mine")
+    else
+      echo "the repo's table has changed since he began (the difference above has both): his rows are merged into it"
+      take+=("git merge-file $mine $base $his")
+    fi
+  done
+  [[ -n "$anims" ]] || echo "== anims.toml: he has none of his own (no such file there): nobody plays anything else"
+  echo "== the skills' speed and damage"
+  if [[ -f "$D/pose/his-skills.toml" ]]; then
+    skills_apart "$R/assets/content/abilities.toml" "$D/pose/his-skills.toml"
+    echo "(his numbers: $D/pose/his-skills.toml. The game does not read them: what is wanted goes into abilities.toml by hand)"
+  else
+    echo "he has set none"
+  fi
+  echo "== the poses set by hand (my-moves)"
+  if [[ -n "$moves" ]]; then
+    (cd "$moves" && ls -1)
+    echo "($moves. The game does not read them: the bench alone has them)"
+  else
+    echo "he has set none"
+  fi
+  [[ ! -f "$D/pose/his-takes.toml" ]] || echo "== which take he gave to which action: $D/pose/his-takes.toml"
+  if [[ ${#take[@]} -gt 0 ]]; then
+    all="${take[0]}"
+    # (One after the other whatever the first says: a merge with conflicts ends with an error.)
+    [[ ${#take[@]} -gt 1 ]] && all+="; ${take[1]}"
+    echo "to take what he set (the game plays it after:  cargo run -q -p gm-tools -- content build):"
+    echo "  $all"
+  fi
+  [[ -n "$there" && -z "$aside" ]] && echo "(put aside there, --aside=NAME brings one: $(tr '\n' ' ' <<<"$there"))"
+  return 0
+}
+
 # The stack under a supervisor (the unit scripts/dev/cloud.sh writes): started with the
 # arguments of `start` unless it runs, its page served, and then watched. When Postgres, the
 # hub, a zone or the page's server is gone, the rest is stopped and this exits 1, for the
@@ -776,5 +1102,8 @@ case "${1:-}" in
   client) shift; client "$@" ;;
   web) web ;;
   push) shift; push "$@" ;;
-  *) sed -n '2,27p' "$0"; exit 2 ;;
+  pose) shift; pose "$@" ;;
+  pose-back) shift; pose_back "$@" ;;
+  pose-take) shift; pose_take "$@" ;;
+  *) sed -n '2,32p' "$0"; exit 2 ;;
 esac
