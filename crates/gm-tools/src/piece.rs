@@ -623,7 +623,7 @@ fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
         "porter_lodge" => Some(("plaster_warm", "the lodge's plaster")),
         "masters_shelter" => Some(("wood_dark", "the shelter's boards")),
         "infirmary" => Some(("plaster_warm", "the ward's plaster")),
-        "monastery_barn" => Some(("wood_plank", "the barn's boards")),
+        "monastery_barn" => Some(("wood_dark", "the barn's boards")),
         _ => None,
     }
 }
@@ -1685,12 +1685,15 @@ mod tests {
             " thatch 0 0 0 1 1",
             " dirt 0 0 0 1 1",
             " stone_rough 0 0 0 1 1",
-            " wood_plank 0 0 0 1 1",
+            " wood_dark 0 0 0 1 1",
         ] {
             assert!(text.contains(want), "{want}");
         }
         // The roof's underside and its gables' faces wear the walls' boards (`under_roof`).
-        assert!(text.contains("underside and its ends `wood_plank`, the barn's boards"));
+        assert!(text.contains("underside and its ends `wood_dark`, the barn's boards"));
+        // Its boards dark, as the model's (2027-01-02, its tester: `wood_plank` read too light
+        // beside it), which is also one tile fewer for the WebGL build.
+        assert!(!text.contains(" wood_plank 0"));
         // Nothing of the journey moves with it: the places are the land's.
         for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
             assert!(!text.contains(&format!("\"{class}\"")), "{class}");

@@ -4793,8 +4793,8 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     -128..512): 3 m of grass west of it, 4 m at each gable and 1 m before the doors, the piece's
     `meadow` at its floor's 284.75 m (the model's floor stood at 284.8).
   - **Its room** (10.5 by 34.5 m inside, one storey, the roof's flat underside the ceiling at
-    7 m): walls of boards over a plinth of field stone 1.5 m high (`wood_plank` over
-    `stone_rough`), a thatched gable roof with a ridge of 11.25 m. The two great doors on the
+    7 m): walls of boards over a plinth of field stone 1.5 m high (`wood_dark` over
+    `stone_rough`; `wood_plank` until its tester's look, below), a thatched gable roof with a ridge of 11.25 m. The two great doors on the
     court's side where the model has them (4 by 5 m each, land y 3459 to 3463 and 3477 to 3481
     m), timber frames and a board sill, each pair of leaves standing open flat against the
     wall; the model's two smaller doors on the west side shut. A frame of posts in both walls
@@ -4825,6 +4825,13 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: the leaves swung in (the wall posts stand there); the threshing floor 2 u over
     the earth (the walk's body rose onto it); the model's slit windows (the doors and four
     lamps light it).
+  - **Its boards dark (the same day, its tester's look).** In sun the south gable of
+    `wood_plank` read lighter and more orange than the model's dark boards beside it. Every
+    board of the table (the walls, the threshing floor, the sills, the leaves, the roof's
+    underside and its gables' faces by `under_roof`) wears the frame's `wood_dark`: the barn
+    names nine tiles where it named ten (`clip`, `dirt`, `meadow`, `skip`, `sky_day`,
+    `stone_rough`, `thatch`, `trigger`, `wood_dark`), a layer fewer of its texture array for
+    the WebGL build. `monastery_barn.bsp` 124,336 bytes, the `.lit` as it was.
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`
