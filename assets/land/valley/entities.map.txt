@@ -89,6 +89,17 @@
 }
 {
 "classname" "gm_area"
+"key" "porter_lodge"
+"origin" "92736 106678 9344"
+"size" "216 120 1280"
+"ambience" "hall"
+"ambience_band" "48"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
@@ -339,8 +350,8 @@
 "classname" "gm_creature"
 "creature" "porter"
 "encounter" "porter"
-"origin" "92928 106944 9000"
-"angle" "296.6"
+"origin" "92856 106788 9000"
+"angle" "330.7"
 }
 {
 "classname" "gm_creature"

@@ -313,8 +313,8 @@ fn the_stream_s_reaches_and_the_bridges_are_w10_s() {
     let keys: Vec<&str> = vg.levels.iter().map(|l| l.key.as_str()).collect();
     // 15 since 2026-12-30: the training ground's pads (`training_yard`, `training_rings`),
     // added to `[levels]` by TB-196; 13 since the heart's `yard` and `rings` went with the old
-    // site (TB-200, 2026-12-31).
-    assert_eq!(keys.len(), 13, "{keys:?}");
+    // site (TB-200, 2026-12-31); 14 since the porter's lodge's pad (TB-298, 2027-01-02).
+    assert_eq!(keys.len(), 14, "{keys:?}");
     let c = &vg.cutting;
     println!(
         "the door's cutting: {:.1} m from its mouth (s {:.1}) to the door",
@@ -389,14 +389,15 @@ fn the_valley_s_water_stands_on_its_level_s_contour() {
 
 #[test]
 fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
-    // W10 5.2: the church, the cloister and the smithy at their origins, bounds on the land's
+    // W10 5.2: the church, the cloister, the smithy and (since TB-298) the porter's lodge at
+    // their origins, bounds on the land's
     // 128 u grid; until a piece's map is built the land is whole there, its pad level ground
     // at the piece's floor.
     let b = first();
     let v = b.valley.as_ref().unwrap();
     let ps = super::piece_places(v).unwrap();
     let names: Vec<&str> = ps.iter().map(|p| p.name.as_str()).collect();
-    assert_eq!(names, ["church", "cloister", "smithy"]);
+    assert_eq!(names, ["church", "cloister", "smithy", "porter_lodge"]);
     assert_eq!(ps[0].offset, [102912, 115008, 9408]);
     assert_eq!(
         (ps[0].mins, ps[0].maxs),
@@ -404,6 +405,9 @@ fn the_pieces_stand_where_their_tables_say_and_on_their_pads() {
     );
     assert_eq!(ps[1].offset, [96000, 115712, 9440]);
     assert_eq!(ps[2].offset, [75904, 74752, 6480]);
+    // The porter's lodge (2027-01-02, TB-298) on its own pad, the outer court's level.
+    assert_eq!(ps[3].offset, [92544, 106496, 8960]);
+    assert_eq!((ps[3].mins, ps[3].maxs), ([0, 0, -128], [384, 384, 256]));
     let surf = super::super::surface::Surface::new(&b.ground.sheet, &b.heights);
     for p in &ps {
         for k in 0..2 {

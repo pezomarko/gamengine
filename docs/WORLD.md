@@ -4593,6 +4593,26 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     `bedroll` on the bed (27,411 bytes on a desktop; detail: a phone leaves it out and sees the
     mattress); the leaf and the mattress are the table's boards (the pair's `door` model would
     be 53,965 bytes on every device for one leaf).
+  - **On the land** (the same day): its name in the pieces' lists (`piece_places`, the tests,
+    `map check`), the lodge's row of `buildings.csv` and its three boxes (walls, roof, the roof's
+    clip) gone. Its pad, `[levels] monastery` `porter_lodge`, is its bounds' rect at the court's
+    280.0 m, after the court's: the court's pad ends at x 2896 and the lodge's west gable stands
+    at 2894. It moves the ground only there: the nine cells under the bounds are holes (the
+    piece's floor), the heights of the strip x 2888 to 2896 m along them are the pad's and its
+    bank's, one cell north of it (2892 to 2896 by 3340 to 3344 m) wears the court's rough grass.
+    No tree, strewn thing or solid moved. The tiles: the lodge's (c11_r13) and its south
+    neighbour's shared edge; seven more are written again because the models after
+    `porter_lodge` in the land's list move down one (the lodge's model is placed nowhere now and
+    leaves the list; it stays in the scenery table).
+  - A named place, `porter_lodge` ("Porter's Lodge"), a `gm_area` of the room before the
+    monastery's with the church's air (`hall`, the band 48 units, under half the room's 120).
+  - The porter stands at his door, just east of it outside (the piece's local 312, 292; land
+    2901.75, 3337.13 m), facing the gate's mouth: seen from the gate, 8.4 m from its axis and off
+    its gravel, 3.3 m east of the court's bench. G18 stood him 6 m off the lodge.
+  - Counts: `pieces` +1 (first 5, lake and country 8), `areas` +1, `solids` and `unseen` -1 each,
+    `porter_lodge` out of the instances; the pins of the first build, the lake and the country
+    move, the pair's not. `land.gmlm` 88,409 to 88,488 bytes; the land's download grows by the
+    piece's 94,956 bytes and the bedroll's 27,411 on a desktop.
   - Rejected: moving the piece inside the court's pad (x from 2896 m: the lodge 2 m narrower,
     its west gable off the court's firewood); the lodge 1.3 m north so that the bounds miss the
     precinct wall (its north wall would stand on the court's bench and barrel); the back wall
