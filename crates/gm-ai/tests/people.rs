@@ -278,3 +278,53 @@ fn a_round_on_land_has_its_ground_held() {
         at(&zone)
     );
 }
+
+/// TB-339: a person posted seated (the land's `pose` `sit`) is held seated from the first
+/// tick on the seat under his post (a bench's top, 18 units over the floor: neither floating
+/// nor sunk), faces his post's way whoever comes, and walks nowhere though he has a round.
+#[test]
+fn a_person_posed_sits_on_a_bench_and_stays() {
+    let mut world = BoxWorld::floor();
+    world.push(Vec3::new(64.0, -48.0, 0.0), Vec3::new(136.0, 48.0, 18.0));
+    let spawn = Spawn {
+        origin: CAMP,
+        yaw: 0.0,
+        team: 1,
+    };
+    let mut zone = Zone::new(RATE, 1, vec![spawn], common::content());
+    let post = CreatureSpawn {
+        creature: "porter".into(),
+        encounter: "porter".into(),
+        origin: Vec3::new(100.0, 0.0, 80.0),
+        yaw: 180.0,
+    };
+    let director = Director::new(&mut zone, &world, "dungeon", &[CAMP], &[post], 1);
+    let mut scene = Scene {
+        rate: RATE,
+        world,
+        zone,
+        director,
+        events: Vec::new(),
+        news: Vec::new(),
+    };
+    let person = scene.director.creatures_of(&scene.zone, "porter")[0].0;
+    scene.director.pose_posts(&scene.zone, vec![(0, anim::SIT)]);
+    let round = vec![stop(at(100.0), 180.0, 1), stop(at(600.0), 0.0, 1)];
+    let (zone, world) = (&scene.zone, &scene.world);
+    scene.director.walk_rounds(zone, world, vec![(0, round)]);
+    scene.step(&[]);
+    let p = scene.zone.player(person).unwrap();
+    assert_eq!(p.staged, Some(anim::SIT), "seated from the first tick");
+    let seat = p.mover.mv.origin;
+    assert!(
+        (seat.z - (18.0 + 24.0)).abs() < 0.1,
+        "on the bench's top: {seat}"
+    );
+    let player = scene.human(160.0, 0, 0);
+    scene.run(5.0, &[]);
+    let p = scene.zone.player(person).unwrap();
+    assert_eq!(p.staged, Some(anim::SIT));
+    assert_eq!(p.mover.mv.origin, seat, "walks nowhere");
+    assert_eq!(p.mover.yaw, 180.0, "turned to nobody");
+    assert!(scene.zone.player(player).is_some());
+}

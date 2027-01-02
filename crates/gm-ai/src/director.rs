@@ -343,6 +343,9 @@ struct CreatureSlot {
     /// where he has one (`walk_rounds`).
     spawn: usize,
     round: Option<people::Round>,
+    /// A person held in a stance at his post, seated or on his knees (`pose_posts`; a row
+    /// that kneels gives the kneel), who turns to nobody and walks nowhere.
+    pose: Option<u8>,
 }
 
 /// One creature's part in a fight that ended, on land (docs/WORLD.md 7, "Minds on land"):
@@ -592,11 +595,27 @@ impl Director {
         d
     }
 
+    /// The persons posted in a stance (the land's `pose` on a `gm_creature`, docs/WORLD.md
+    /// 16, "A person who sits"): each by its place among the spawns, with the stance (seated,
+    /// `anim::SIT`; on his knees, `anim::KNEEL`). Only a still `npc` is held so; call it
+    /// before `walk_rounds`, which leaves a posed person where he is.
+    pub fn pose_posts(&mut self, zone: &Zone, poses: Vec<(usize, u8)>) {
+        for (spawn, stance) in poses {
+            let Some(c) = self.creatures.iter_mut().find(|c| c.spawn == spawn) else {
+                continue;
+            };
+            let def = zone.content.creatures.get(c.def as usize);
+            if def.is_some_and(|d| d.still && d.npc) {
+                (c.pose, c.round) = (Some(stance), None);
+            }
+        }
+    }
+
     /// The persons who walk round their stops (the land's `stops` on a `gm_creature`,
     /// docs/WORLD.md 16, "A person who walks"): each by its place among the spawns this
     /// director was made with, with his stops in order, the first his post. Only a still
-    /// `npc` who does not kneel walks; anybody else, or a round of fewer than two stops, is
-    /// left as he stands. On land the ground of each round is held for the minds: a circle
+    /// `npc` who is not posed (`pose_posts`) walks; anybody else, or a round of fewer than
+    /// two stops, is left as he stands. On land the ground of each round is held for the minds: a circle
     /// round his post out to his farthest stop and a margin, his stops places of the grid.
     pub fn walk_rounds(
         &mut self,
@@ -610,7 +629,7 @@ impl Director {
                 continue;
             };
             let def = zone.content.creatures.get(c.def as usize);
-            if !def.is_some_and(|d| d.still && d.npc && !d.kneels) || stops.len() < 2 {
+            if !def.is_some_and(|d| d.still && d.npc) || c.pose.is_some() || stops.len() < 2 {
                 continue;
             }
             let round = people::Round::new(stops, self.seed, c.id);
@@ -734,6 +753,7 @@ impl Director {
                 faces: None,
                 spawn,
                 round: None,
+                pose: def.kneels.then_some(gm_core::sim::anim::KNEEL),
             });
             d.creature_ids.insert(id, slot);
             d.creatures[slot].mind.teaches = !def.boss;
@@ -1487,7 +1507,7 @@ impl Director {
         // tick, so that the same ones are not the last, held back, every tick (review RV6, 7).
         let n = creatures.len();
         let first = if on_land { now as usize % n.max(1) } else { 0 };
-        let mut kneel: Vec<EntityId> = Vec::new();
+        let mut posed: Vec<(EntityId, u8)> = Vec::new();
         for k in 0..n {
             let c = &mut creatures[(first + k) % n];
             let Some(at) = zone
@@ -1502,14 +1522,14 @@ impl Director {
             }
             // One that stands still (the dummy) has no mind: an empty frame
             // a tick, facing its post, so that it stands on the floor like everybody. A
-            // person (an `npc`) turns to the player before him (`people`); one whose row
-            // kneels is held on his knees, as a scene holds its cast, and turns to nobody.
+            // person (an `npc`) turns to the player before him (`people`); one posed (seated,
+            // or on his knees) is held so, as a scene holds its cast, and turns to nobody.
             if let Some(d) = zone.content.creatures.get(c.def as usize)
                 && d.still
             {
-                if d.kneels {
+                if let Some(stance) = c.pose {
                     if zone.player(c.id).is_some_and(|p| p.staged.is_none()) {
-                        kneel.push(c.id);
+                        posed.push((c.id, stance));
                     }
                     continue;
                 }
@@ -1614,10 +1634,10 @@ impl Director {
         for (id, input) in frames {
             zone.drive(id, input);
         }
-        // (On his knees from the first tick, on the floor under his post, turned as it is; the
+        // (Posed from the first tick, on the floor under his post, turned as it is; the
         // stance is the zone's word to every client, as a scene's is.)
-        for id in kneel {
-            zone.stage(world, id, gm_core::sim::anim::KNEEL);
+        for (id, stance) in posed {
+            zone.stage(world, id, stance);
         }
         let searches = tiled.as_ref().map_or((0, 0, 0), |t| t.searches());
         if let (Some(l), Some(before)) = (land.as_mut(), unheld_before) {

@@ -429,7 +429,8 @@ true`, for a still `npc` alone (the pack refuses it on any other): the zone hold
 kneel, `anim::KNEEL`, as a scene holds its cast, and he turns to nobody, where every other
 person turns to the player before him (WORLD.md 16, "A person who stands at his post").
 Rejected: seating him as the Sparring Master sits, which every client has drawn as the rest
-pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)*
+pose since 2026-12-26, LOOK.md 13.15, not as a kneel.)* *(2027-01-02, TB-339: the land's block says the same for one post,
+`"pose" "kneel"` or `"pose" "sit"`, WORLD.md 16, "A person who sits".)*
 
 **The bodies' looks** (2026-10-23, BODIES.md 3.1). A row may name a `body` (a key of
 `bodies.toml`, of the row's frame): then it is that body's look, ingested as the frame's is

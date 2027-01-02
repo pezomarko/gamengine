@@ -41,6 +41,9 @@ pub struct ZoneWorld {
     /// The rounds of the persons who walk (docs/WORLD.md 16, "A person who walks"): each by
     /// its post's place in `creature_posts`, its stops in order, the post the first.
     pub rounds: Vec<(usize, Vec<gm_ai::director::Stop>)>,
+    /// The persons posted seated or on their knees (docs/WORLD.md 16, "A person who sits"):
+    /// each by its post's place in `creature_posts`, with the stance the zone holds him in.
+    pub poses: Vec<(usize, u8)>,
     /// The forges (ITEMS.md 6.6): where a craft is made.
     pub forges: Vec<ForgePost>,
     /// Where `E` washes a body clean (SKILLS.md 5).
@@ -325,6 +328,26 @@ fn rounds_of(places: &[Entity]) -> Vec<(usize, Vec<gm_ai::director::Stop>)> {
         .collect()
 }
 
+/// The `gm_creature`s of `places` posted in a stance (docs/WORLD.md 16, "A person who
+/// sits"): each by its post's place among `gm_bsp::creature_posts_in`'s, and the stance its
+/// key `pose` names, `sit` or `kneel`; another word is no pose.
+fn poses_of(places: &[Entity]) -> Vec<(usize, u8)> {
+    use gm_core::sim::anim;
+    let posts = places.iter().filter(|e| {
+        e.classname() == "gm_creature"
+            && e.get("creature").is_some_and(|c| !c.is_empty())
+            && e.origin().is_some()
+    });
+    let posts = posts.take(gm_bsp::MAX_CREATURE_POSTS).enumerate();
+    posts
+        .filter_map(|(i, e)| match e.get("pose")?.trim() {
+            "sit" => Some((i, anim::SIT)),
+            "kneel" => Some((i, anim::KNEEL)),
+            _ => None,
+        })
+        .collect()
+}
+
 impl ZoneWorld {
     pub fn load(path: &Path) -> anyhow::Result<ZoneWorld> {
         let bytes =
@@ -423,6 +446,7 @@ impl ZoneWorld {
             stall_grids: gm_bsp::stall_grids_in(places),
             creature_posts: gm_bsp::creature_posts_in(places),
             rounds: rounds_of(places),
+            poses: poses_of(places),
             forges: gm_bsp::forge_posts_in(places),
             shrines: gm_bsp::points_in(places, "gm_shrine"),
             road_kinds: Vec::new(),
@@ -647,6 +671,24 @@ mod tests {
 
     fn spawns(text: &str) -> Vec<RestPlace> {
         rest_places_in(&gm_bsp::entity::parse_entities(text).unwrap())
+    }
+
+    /// TB-339: a `gm_creature`'s `pose` says the stance he is held in, `sit` or `kneel`; another
+    /// word is no pose, and the post is told by its place among the map's posts.
+    #[test]
+    fn a_person_s_pose_is_read_from_his_block() {
+        use gm_core::sim::anim;
+        let places = gm_bsp::entity::parse_entities(
+            r#"
+{ "classname" "gm_creature" "creature" "pilgrim" "origin" "0 0 60" "pose" "sit" }
+{ "classname" "gm_creature" "creature" "pilgrim" "origin" "90 0 40" "pose" "lie" }
+{ "classname" "gm_spawn" "origin" "9 9 40" }
+{ "classname" "gm_creature" "creature" "monk" "origin" "200 0 40" "pose" " kneel " }
+{ "classname" "gm_creature" "creature" "porter" "origin" "300 0 40" }
+"#,
+        )
+        .unwrap();
+        assert_eq!(poses_of(&places), [(0, anim::SIT), (2, anim::KNEEL)]);
     }
 
     /// TB-295: a `gm_creature` with `stops` walks them, his post the first; each stop is

@@ -496,6 +496,7 @@ fn minds(
         // The persons who walk round their stops, their ground held with the posts'
         // (docs/WORLD.md 16, "A person who walks").
         if cfg.wild {
+            director.pose_posts(zone, world.poses.clone());
             director.walk_rounds(zone, &ways, world.rounds.clone());
         }
         if minded {
@@ -521,6 +522,7 @@ fn minds(
         cfg.seed,
     );
     if cfg.wild {
+        director.pose_posts(zone, world.poses.clone());
         director.walk_rounds(zone, &ways, world.rounds.clone());
     }
     if minded {

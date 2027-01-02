@@ -5926,6 +5926,22 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who sits** (2027-01-02, TB-339). A `gm_creature` block may say `"pose" "sit"`
+  (or `"pose" "kneel"`, which a creature's row says with `kneels = true` for every post of
+  its kind): a word of the post, so that one pilgrim sits on a bench and another stands at
+  the door (gm-server's `world.rs`, `poses_of`, read beside the posts; `Director::pose_posts`).
+  The zone holds him in that stance from the first tick as a scene holds its cast
+  (`anim::SIT`, the rest pose of LOOK.md 13.15), on whatever is under his post: his origin
+  stands over the seat and the stance's drop sets him on it, so on a bench (its top 17 to 18
+  units, solid) he sits on its top, neither floating nor sunk, and with no seat under him he
+  sits on the floor. He turns to nobody and walks nowhere (a posed person's `stops` are left
+  out); `E`, his name and his line are as for any person, at a seated head. Seen on the
+  Training Yard's watchers' bench with a pilgrim posted for one run: one knee up and a hand
+  on it, leaning back, his feet on the bench: a man sitting on a bench, beside a standing
+  one. It is not a guest at a table, whose legs hang under it: that pose is no stance of
+  ours and would need one drawn (a chair's sit). Rejected: turning him to a player (the
+  whole seated pose would spin on its seat); standing him up (no one has drawn the rise from
+  a seat); a word of the row alone (the same kind sits in one place and stands in another).
 - **A person who walks** (2027-01-02, TB-295). A still `npc` may be given a round of stops
   (`Director::walk_rounds`, by his spawn's place; the first stop is his post). On the land
   they are the key `stops` of his `gm_creature` block: the stops after his post, apart by
