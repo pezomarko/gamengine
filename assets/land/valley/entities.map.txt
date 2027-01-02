@@ -100,6 +100,17 @@
 }
 {
 "classname" "gm_area"
+"key" "monastery_barn"
+"origin" "92320 111040 9496"
+"size" "336 1104 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"

@@ -2203,6 +2203,11 @@ name = "Porter's Lodge"
 the = "the porter's lodge"
 line = "The porter's room by the gate: his fire, his bed and the gate's keys."
 
+[place.monastery_barn]
+name = "Barn"
+the = "the barn"
+line = "The house's barn: its hay, its grain and its cart."
+
 [place.mill]
 name = "Mill"
 the = "the mill"

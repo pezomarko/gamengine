@@ -4675,6 +4675,15 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     climbs by walking.
   - Nothing new to fetch but the piece (`monastery_barn.bsp` 124,500 and `.lit` 78,560 bytes):
     every model in it is placed in the valley already.
+  - **On the land** (the same day): its name in the pieces' lists, the model's row of
+    `buildings.csv` and its three boxes gone, its pad the bounds' own rect at 284.75 m
+    (`[levels] monastery monastery_barn`, after the lodge's): natural ground there is 283.6 to
+    285.1 m, and the Yard's pad (285.0 m) lies 6 m east, so neither bank reaches the other's
+    level ground or the Yard's west wall. A named place, Barn (`gm_area monastery_barn`, the
+    room inside the walls, the church's air). The court's sacks, barrel and crate at the doors
+    stand on the pad's edge (their feet 9112, 9110 and 9106 u), 0.5 m off the open leaves; the
+    cart stands away since TB-338. The minds' grid goes through both doors (`land nav
+    --probe`: from the court before each door to the threshing floor and inside the second).
   - Rejected: the leaves swung in (the wall posts stand there); the threshing floor 2 u over
     the earth (the walk's body rose onto it); the model's slit windows (the doors and four
     lamps light it).
