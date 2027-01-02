@@ -4662,7 +4662,12 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - The walk: from the rings' side in at the door, down the door's line to the south wall and
     out (64 and 20 ticks a second, never held); 43 of 43 drops stand and go off. The roof is
     clip-capped from its eaves, the windows too.
-  - Bytes: `masters_shelter.bsp` 58,596 and `.lit` 10,592.
+  - Bytes: `masters_shelter.bsp` 58,236 and `.lit` 10,544.
+  - **Eight tiles** (the same day, as the porter's lodge's eleven: every tile a piece's map names
+    is a layer of its own texture array, which the WebGL2 build holds in the page's memory):
+    the floor, the sill, the door's frame and the windows' bars wear the walls' `wood_dark` (no
+    `wood_plank`, no `metal_iron`); with `meadow`, `stone_rough` and `thatch` it names three of
+    its own beside the five every piece has (`skip`, `clip`, `trigger`, the sky's).
   - **On the land** (the same day): its name in the pieces' lists, the model's row of
     `buildings.csv` and its three boxes (walls, roof, the roof's clip) gone. Its pad,
     `[levels] monastery` `masters_shelter`, is its bounds' rect at 286.3125 m, after the

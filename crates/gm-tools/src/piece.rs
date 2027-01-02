@@ -1556,12 +1556,16 @@ mod tests {
             " thatch 0 0 0 1 1",
             " stone_rough 0 0 0 1 1",
             " wood_dark 0 0 0 1 1",
-            " wood_plank 0 0 0 1 1",
         ] {
             assert!(text.contains(want), "{want}");
         }
         // The roof's underside and its gables' faces wear the walls' boards (`under_roof`).
         assert!(text.contains("underside and its ends `wood_dark`, the shelter's boards"));
+        // Its tiles kept few (the WebGL build holds a layer of the piece's own array for each):
+        // no `wood_plank`, no `metal_iron`.
+        for gone in [" wood_plank 0 0 0 1 1", " metal_iron 0 0 0 1 1"] {
+            assert!(!text.contains(gone), "{gone}");
+        }
         // Nothing of the trial moves with it: the rings' places are the land's.
         for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge", "gm_creature"] {
             assert!(!text.contains(&format!("\"{class}\"")), "{class}");
