@@ -139,14 +139,18 @@ fn in_or_before_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
 }
 
 /// Whether the body of a person who walks, standing at `at`, shuts a way to one more body
-/// (TB-346): his middle is in a way or before its mouth ([`in_or_before_a_way`]), or one of his
-/// body's four sides that is not against a wall is in a way. Of the middle alone it misses a
-/// body half in a door of a thin wall: beyond the 2 m door of the cloister's kitchen, whose wall
-/// is 16 units thick, the steps before the mouth (straight and aslant) pass over the door from a
-/// spot less than a unit outside it, and a body there stands 15 units in the doorway. It is where
-/// a walker coming out of the door first stands in the next cell of the grid (and asks,
-/// [`Narrows`]) when the wall's face lies on a cell's edge, as the kitchen's does (x 95360, a
-/// multiple of 32).
+/// (TB-346): his middle or one of his body's four corners that is not against a wall is in a
+/// way or before its mouth ([`in_or_before_a_way`]): the reach before a mouth is what his body
+/// leaves, measured from its edge. Of the middle alone it misses a body half in a door of a thin
+/// wall: beyond the 2 m door of the cloister's kitchen, whose wall is 16 units thick, the steps
+/// before the mouth (straight and aslant) pass over the door from a spot less than a unit
+/// outside it, and a body there stands 15 units in the doorway. It is where a walker coming out
+/// of the door first stands in the next cell of the grid (and asks, [`Narrows`]) when the wall's
+/// face lies on a cell's edge, as the kitchen's does (x 95360, a multiple of 32). And it misses a
+/// body of which only a part is in the door's line: the cook stood 65 units before the kitchen's
+/// door for a player in it, his body over the lowest 17 of its 64 (the tester's R3), where his
+/// middle's steps ended on the wall beside the door or 2 units short of it, and his corner's in
+/// the door.
 ///
 /// It is not the companions' question (`companion::shuts_a_way`, docs/COMPANIONS.md "At rest
 /// nobody shuts a narrow way"), which is a squad's: a way under 132 (what three at rest shut),
@@ -155,11 +159,12 @@ fn in_or_before_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
 /// (56 units before the 3 m south door) places that shut one: he would have stopped for nobody
 /// in most of his kitchen.
 fn body_shuts_a_way(world: &dyn CollisionWorld, at: Vec3) -> bool {
-    let sides = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y].map(|d| at + d * HALF_BODY);
+    let corner = |(x, y): (f32, f32)| at + Vec3::new(x, y, 0.0) * HALF_BODY;
+    let corners = [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)].map(corner);
     in_or_before_a_way(world, at)
-        || sides
-            .into_iter()
-            .any(|side| world.trace(Hull::Point, at, side).fraction >= 1.0 && in_a_way(world, side))
+        || corners.into_iter().any(|c| {
+            world.trace(Hull::Point, at, c).fraction >= 1.0 && in_or_before_a_way(world, c)
+        })
 }
 
 /// Where a body let down from `at` stands: its middle as he asks the question at, 24 units
@@ -175,7 +180,7 @@ fn standing(world: &dyn CollisionWorld, at: Vec3) -> Vec3 {
 }
 
 /// What a walker has found out about the ground of his round (TB-346): whether his body
-/// standing in a cell of the grid shuts a way ([`body_shuts_a_way`]: up to 188 sweeps beside a
+/// standing in a cell of the grid shuts a way ([`body_shuts_a_way`]: up to 764 sweeps beside a
 /// wall). He asks it only while a player is within his reach, of the cell he is in (where he
 /// first is in it), and the answer hangs on the walls alone: so it is kept a cell, for as long as
 /// no door has opened or shut.
@@ -558,8 +563,11 @@ mod tests {
 
     /// TB-346: a door in a 16 unit wall is a way: a body in it, or just before either mouth,
     /// shuts it; so does a body half in it, standing half a unit outside the door with a side of
-    /// it 15.5 units in, which his middle alone misses. 4 m beyond it and 6 m before it nothing
-    /// shuts, nor beside the wall away from the door.
+    /// it 15.5 units in, which his middle alone misses; and a body 49 units before a mouth of
+    /// which only the edge (its upper or lower 17 units) is in the door's line, where the steps
+    /// from his middle end on the wall or short of the door (the tester's R3: the cook at
+    /// 95294 114881 before the kitchen's door). 4 m beyond it and 6 m before it nothing shuts,
+    /// nor beside the wall away from the door.
     #[test]
     fn a_door_in_a_16_u_wall_is_a_way_also_for_a_body_half_in_it() {
         let world = door(false);
@@ -577,6 +585,16 @@ mod tests {
             body_shuts_a_way(&world, at(416.5, 10.0)),
             "but his side is in it"
         );
+        for (x, y) in [(351.0, -31.0), (351.0, 31.0), (465.0, -31.0), (465.0, 31.0)] {
+            assert!(
+                !in_or_before_a_way(&world, at(x, y)),
+                "the middle alone at {x} {y}"
+            );
+            assert!(
+                body_shuts_a_way(&world, at(x, y)),
+                "his edge in its line at {x} {y}"
+            );
+        }
         assert!(!body_shuts_a_way(&world, at(600.0, 0.0)), "4 m beyond it");
         assert!(!body_shuts_a_way(&world, at(200.0, 0.0)), "6 m before it");
         assert!(
@@ -718,6 +736,30 @@ mod tests {
         };
         let round = Round::new(vec![stop(100.0), stop(408.0), stop(800.0)], 1, 1);
         assert_eq!(round.stops_in_a_way(&world), [1]);
+    }
+
+    /// TB-346 on a built land (`GM_LAND=DIR`): before the cloister kitchen's 2 m door, on both
+    /// sides of its wall, every spot a body can stand on in the door's line within 48 units of
+    /// its mouth shuts the way: also the tester's R3 spot (95294 114881), where the cook stood
+    /// 145 s for a player in the door, his body over its lowest 17 units.
+    #[test]
+    #[ignore = "needs a built land in GM_LAND"]
+    fn the_row_before_the_kitchen_door_shuts_it() {
+        let dir = std::env::var("GM_LAND").expect("GM_LAND names a built land");
+        let found = gm_land::LandDir::open(std::path::Path::new(&dir)).expect("the land");
+        let world = found.world().expect("its world");
+        let shuts =
+            |x: f32, y: f32| body_shuts_a_way(&world, standing(&world, Vec3::new(x, y, 9480.0)));
+        assert!(shuts(95294.0, 114881.0), "the tester's R3 spot");
+        // The door: x 95344..95360, y 114880..114944; a body's middle stands 16 from the wall.
+        for y in [114881.0, 114888.0, 114904.0, 114920.0, 114936.0, 114943.0] {
+            for x in [
+                95296.0, 95304.0, 95312.0, 95320.0, 95328.0, 95376.0, 95384.0, 95392.0, 95400.0,
+                95408.0,
+            ] {
+                assert!(shuts(x, y), "before the door at {x} {y}");
+            }
+        }
     }
 
     /// TB-346, a look at a built land (`GM_LAND=DIR`, `gm-tools land build first --out DIR`):
