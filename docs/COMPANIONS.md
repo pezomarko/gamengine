@@ -323,8 +323,9 @@ picture. So:
   he can see it (a line from his eye to its; in the air or on a ledge as before). And one with
   no place stood still within 220 u of him through a wall: out of his sight, with a way to him
   on the grid, it now comes to within 100 u of him, and at rest the rule above places it (the
-  nearest spot that shuts no way, which may be out of his sight; the party panel's "at your
-  side" is by distance). **What a room of the land needs for a squad to come in**: a door that
+  nearest spot that shuts no way, now also within 220 u of him: one still coming along the
+  cloister's screens passage took the kitchen off it, 12 m from him in the refectory; such a
+  spot may be out of his sight, and the party panel's "at your side" is by distance). **What a room of the land needs for a squad to come in**: a door that
   holds a cell of the grid (cells of 32 u, their centres at 16 units past a multiple of 32; a
   body stands on a centre only, so a clear opening of 64 u, frame and open leaf included,
   always holds one; `gm-tools land nav DIR --probe "OUTSIDE;INSIDE"` shows a nearest node for
