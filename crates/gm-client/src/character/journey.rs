@@ -192,7 +192,7 @@ impl MyCharacter {
 /// name (the others') over where it stands for this character, as the HUD works it out from the
 /// same sheet and journey.
 fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>, first: bool) {
-    use crate::quests::{Stands, cell_name, stage_name, stands, todo};
+    use crate::quests::{Stands, cell_name, heard, stage_name, stands, todo};
     let s = ui.scale;
     let sheet = gm_core::build::Sheet::wearing(v.build.clone(), v.worn.clone(), v.pack, 0);
     let passed = v.journey.map_or(&[][..], |j| j.passed.as_slice());
@@ -214,7 +214,15 @@ fn questions<C: Canvas>(ui: &mut Ui<'_, C>, at: Rect, v: &SheetView<'_>, first: 
                 ),
                 None => (w(W::JourneyStateDone).to_string(), Ink::Good),
             },
-            // (What to do, or of a quest of parts all in, the way back to its giver.)
+            // (What to do, or of a quest of parts all in, the way back to its giver; another
+            // giver's not heard on this client: that he has something to ask, TB-309.)
+            Stands::Open(_) | Stands::Return if !first && !v.heard.contains(&heard(&q.key)) => {
+                let who = find("person", &q.giver, "name").unwrap_or_default();
+                (
+                    say(W::QuestionsStateUnheard, &[("who", who.into())]),
+                    Ink::Bone,
+                )
+            }
             Stands::Open(_) | Stands::Return => (
                 todo(v.pack, &sheet, passed, &q.key, None).unwrap_or_default(),
                 Ink::Bone,

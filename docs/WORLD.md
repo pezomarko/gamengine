@@ -4403,6 +4403,10 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     strip on one of a bed's lengths). The frame with all of it (as above, load 10 to 16): M05
     7.24 and 7.31 ms, M01 7.22 and 7.25, the middle of the way (M03) 7.93 and 8.04, M04 10.01
     and 10.10: 0.1 ms or less at every eye, the median at most 0.2 ms more (M05).
+  - **The grain and the scarecrow remade** (2027-01-02, board card TB-329; CONTENT.md 14.6s): the
+    standing grain in tufts of stalks and ears 0.65 to 0.85 m over its bed, the scarecrow with a
+    coat and arms. Its post is a thin top a Leap stands a body on: `boxes.csv` caps it with a clip
+    from the post's top to 704 units over its foot (TB-242's rule; the church's clips' reach).
   - **The way sees it.** The tester's measure of a newcomer's round inside the wall (TB-284's
     `empty.py`, 928 m; nothing placed and nobody within 30 m): 33.5% and a longest stretch of
     189 m on `main` (the court to the church), 25.0% and 121 m with the garden whole (the church
@@ -4800,6 +4804,48 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Rejected: a new way or a trodden line for the cloister (the ground's rules: a road
     reshapes it; a kind line is code); posts on the road's north-west side (the orchard's rows);
     lighting the lanterns (they stand unlit by day, as the Green's).
+- **Built 2027-01-02 (board card TB-338): a path under the feet wherever a post leads.** The
+  court's level area took its kind (`bo_rough`) over every way that crossed it: the church road
+  from the gate to east of the well (90 m), the foot of the Yard's street that a newcomer walks
+  down from the Gateway to the gate, and the abbey path's and the cart track's ends in the
+  forecourt. At the road's three bends beyond the court its centre line crossed a grass cell's
+  corner (a cell's kind is its south-west node's, and those nodes stood off the formation). And
+  TB-290's posts from the church's apron to the cloister led across 160 m of meadow with no track
+  (its tester: "a lantern post standing alone with no path"). `[court_ways]` (params.toml;
+  `kinds.rs` `CourtWays`), kinds only:
+  - In the monastery's rough level areas (the outer court and its forecourt, the fishpond's
+    ground) a cell whose node lies on a way's formation is that way's kind elsewhere: the
+    precinct's ways gravel, the abbey path and the cart track earth road and verge.
+  - A cell whose middle lies within 2.7 m of a precinct way's centre line is gravel too, in the
+    court and on open ground (a cell the line crosses has its middle within 2.83 m of it; the
+    bends' cells lie 2.0, 2.2 and 2.6 m off it): the line is gravel from the gate to the
+    church's pad.
+  - The gate's passage (4 m) is gravel from the abbey path's end to the church road's start.
+  - A worn track of packed earth (`bo_yard`, the Yard's dust; `bo_trodden` is the training
+    ground's alone, `[yard]`) along the posts from the church's apron to the cloister's pad, a
+    cell wherever its middle lies within 2.1 m of the track's line (over half a cell, so the
+    line is unbroken whichever way it runs; at 1.5 m it broke into dashes), 1.8 to 3.4 m beside
+    each post and the cross. It takes the cloister pad's east bank at y 3585 to 3588, where the
+    bank is 2 m over 4 m (1 in 2, 27 degrees, under the 35 degrees a body walks), onto the paved
+    walk along the south range to its south door. The court's well has the same packed earth
+    round its ring and on a spur to the road.
+  - 122 cells change (gravel 43 from rough and 24 from grass, packed earth 40 from grass and 4
+    from rough, earth road 5 and verge 6 in the forecourt); the court's grass and the meadow stay
+    between the ways. No height, solid, spawn, goal or post moves: the rest place's spawns, the
+    well, the signpost and the pilgrim's place stand where they stood. Gravel is a road's kind to
+    the navigation (gm-nav `ROAD_KINDS`, half the cost a step), packed earth not: a long way
+    across the court now keeps to the road, as it does beyond it. The first build's land is 80
+    bytes larger (8,261,782 to 8,261,862).
+  - Two of TB-290's things moved on its tester's notes: the crane 2 m south (from the church's
+    door its slung block stood cut by the frame's edge; now it is out of that frame), its foot's
+    cut block with it; the barn's cart, seen only from the strip between the barn and the Yard's
+    wall, to between the infirmary's north end and the barn, where the court sees it past the
+    Yard's south-west corner. Nothing of either within 6.5 m before a person.
+  - A test holds it (`the_court_s_ways_are_drawn_under_the_feet`).
+  - Rejected: moving the church road's first point outside the gate, and a way for the track to
+    the cloister (a way's formation shapes the ground it crosses, 60 m out); worn earth for the
+    court's road (the precinct's ways are gravel everywhere else; the Yard's street inside the
+    Yard is its worn earth, `[yard]`).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

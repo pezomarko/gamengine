@@ -31,6 +31,8 @@ struct QuestRow {
     #[serde(default)]
     carry: Option<String>,
     #[serde(default)]
+    take: Option<String>,
+    #[serde(default)]
     after: String,
     #[serde(default)]
     against: String,
@@ -43,17 +45,22 @@ fn compile(row: &QuestRow) -> Result<QuestDef, ContentError> {
     let fault =
         |what: String| ContentError::Invalid(format!("quests.toml: quest {}: {what}", row.key));
     // (Each kind of deed is a field of its own, and a row names one.)
-    let named = [row.cell.is_some(), row.speak.is_some(), row.carry.is_some()];
+    let named = [
+        row.cell.is_some(),
+        row.speak.is_some(),
+        row.carry.is_some(),
+        row.take.is_some(),
+    ];
     match named.iter().filter(|n| **n).count() {
         0 => {
             return Err(fault(
-                "it names no deed (`cell`, `speak` or `carry`)".into(),
+                "it names no deed (`cell`, `speak`, `carry` or `take`)".into(),
             ));
         }
         1 => {}
         _ => {
             return Err(fault(
-                "it names two deeds (one of `cell`, `speak`, `carry`)".into(),
+                "it names two deeds (one of `cell`, `speak`, `carry`, `take`)".into(),
             ));
         }
     }
@@ -72,8 +79,9 @@ fn compile(row: &QuestRow) -> Result<QuestDef, ContentError> {
             }
         }
         (_, Some(to), _) => Deed::Speak { to: to.clone() },
-        (_, _, to) => Deed::Carry {
-            to: to.clone().unwrap_or_default(),
+        (_, _, Some(to)) => Deed::Carry { to: to.clone() },
+        (_, _, None) => Deed::Take {
+            place: row.take.clone().unwrap_or_default(),
         },
     };
     Ok(QuestDef {
@@ -117,7 +125,7 @@ mod tests {
             .map(|q| {
                 let against = match &q.deed {
                     Deed::Cell { against, .. } => against.as_str(),
-                    Deed::Speak { .. } | Deed::Carry { .. } => "",
+                    Deed::Speak { .. } | Deed::Carry { .. } | Deed::Take { .. } => "",
                 };
                 (
                     q.key.as_str(),
@@ -152,7 +160,18 @@ mod tests {
             ]
         );
         let count = &pack.quests[6];
-        assert_eq!(pack.quests.len(), 8);
+        assert_eq!(pack.quests.len(), 9);
+        // (TB-309) brother Krševan's ringed stone, taken at the land's goal of its key.
+        let stone = &pack.quests[8];
+        let at = Deed::Take {
+            place: "ringed_stone".into(),
+        };
+        assert_eq!(
+            (stone.key.as_str(), stone.giver.as_str(), stone.back_to()),
+            ("ringed_stone", "krsevan", "krsevan")
+        );
+        assert_eq!((&stone.deed, stone.after.as_str()), (&at, "yard"));
+        assert_eq!((stone.map.as_str(), stone.letter), ("town", None));
         // (TB-308) the gardener's basket for the infirmarian.
         let herbs = &pack.quests[7];
         let basket = Deed::Carry {
@@ -187,7 +206,7 @@ mod tests {
         let yard = pack.trials.iter().find(|t| t.key == "yard").unwrap();
         assert_eq!(yard.creature, "yard_master");
         let acts: Vec<_> = pack.quests.iter().flat_map(QuestDef::acts).collect();
-        assert_eq!(acts.len(), 6 + 1 + 8 + 2);
+        assert_eq!(acts.len(), 6 + 1 + 8 + 2 + 2);
         assert_eq!(pack.trials[pack.trials.len() - acts.len()..].to_vec(), acts);
         // The seven stages are what they were: a question completes none.
         assert_eq!(pack.stages.len(), 7);
@@ -248,6 +267,14 @@ mod tests {
             }
         );
         says("carry = \"porter\"\nspeak = [\"ciril\"]", "two deeds");
+        // TB-309: a place of the land where the thing is taken.
+        let take = load(&row("take = \"ringed_stone\"")).expect("a take row");
+        assert_eq!(
+            take[0].deed,
+            Deed::Take {
+                place: "ringed_stone".into()
+            }
+        );
         assert_eq!(load("").expect("no table"), Vec::new());
     }
 }

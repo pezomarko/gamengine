@@ -677,7 +677,12 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   the pack and not the giver. Its one part is the thing taken, the act `<key>_taken`
   (`gm_core::trial::TAKEN`, `QuestDef::parts`); `QuestDef::back_to` names whom the quest
   waits for once its parts are in (the giver, or this receiver). One of `cell`, `speak` and
-  `carry` a row.
+  `carry` a row. *(2027-01-02, TB-309: the kind `take`.)* `take = "<place>"` (`Deed::Take`):
+  a place of the land by its key, where `E` takes the thing (the part `<key>_taken`); it goes
+  back to the giver. The checker holds the key's shape; the place is the land's `gm_goal` of
+  that key (START.md 5). Its words have, beside a row of parts' own, `at` (the place's name),
+  `take` (the prompt there) and `taken` (the line at `E`): the words check asks for them. The
+  shipped row: brother Krševan's `ringed_stone`, at the Old Quarry.
 - **Brother Toma** is a row of `creatures.toml` (`toma`, a person as the porter is, the porter's
   look as a stand-in) so that the giver is somebody of the pack; he is posted nowhere and has no
   words yet: his post, his look and his lines are the card that posts the monastery's people
@@ -3203,8 +3208,28 @@ and library), so the land's instances do not change.
   books is hundreds of brushes, and the bake pays for every face); one model of a shelf's row of
   books set into brush presses (more rows to place, and the same triangles).
 
-**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816. With 14.6o to 14.6q merged beside them (2027-01-02), 174 of 176, desktop 8,477,150 and
-phone 151 models 7,264,752.
+**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816.
+
+### 14.6s The grain and the scarecrow remade (2027-01-02, board card TB-329)
+
+The tester of TB-285's tip, with somebody who was not told: the grain strip read as "one
+solid, flat yellow wall with a few spikes; looks like a box, not wheat", from 10 m as "flat
+yellow slabs at different heights", and from the walk beside bed 8 it stood over a body's eye;
+the scarecrow as "a thin dark post with a small round head, no arms".
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `grain_strip`: eight metres along the model's Y, 2 m across, four rows of tufts 0.44 m apart, each tuft three thin stalks leaning out from its foot, two under a ripe ear, 0.65 to 0.85 m high, no two tufts alike, the soil between them | 1,080, 128 | 43,023 / 43,756 | no (its box the footprint) |
+| `scarecrow`: a post 2 m high and a crossbar 1.7 m wide, an old coat of faded brown to the knees with a blue patch, sleeves 0.2 m thick along the bar, straw at the cuffs, a sackcloth head, a broad straw hat; 2.2 m | 180, 64 | 5,963 / 6,033 | its post (clip, to 2 m) |
+
+- The grain is on a 128 atlas with a small margin: three colours of many thin faces bleed on 64
+  (14.6l's trap). Its sides and top are gone: from far a field reads by its gold and its
+  stooks, from near by its stalks.
+- Rejected: fruit on the orchard's trees (the orchestrator, the same day: `orchard_tree` has 12
+  triangles to spare of its 1,500, a hero's budget is not for a model that stands a thousand
+  times, and the story's present is the winter before Lent).
+
+**Bytes**: the pack is 170 models of 176, desktop 8,467,666 and phone 148 models 7,260,177.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 

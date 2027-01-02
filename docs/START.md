@@ -883,11 +883,57 @@ the giver was heard (the walk a newcomer made before would be done for nothing).
   the quest heard last or advanced last, whichever came later (a part written, a brother greeted
   or the basket taken, makes its quest the one under the objective; `quests::advanced`). Until
   then a word with brother Toma took the count of the brethren off the objective (the tester's
-  judgement of TB-307).
+  judgement of TB-307). *(2027-01-02, the tester's judgement of TB-308; `quests::shown`.)* The
+  rule in full: **among the quests heard on this client and still open, the one heard or
+  advanced last.** Never a quest not heard (a brother greeted before the prior was heard does
+  not put the count there). A hearing wins over what its own `E` writes (the gardener's basket
+  heard at the `E` that also greets him for the count and gives the basket: the basket stands;
+  the parts written by speaking to the person a quest was just heard from move nothing). Never
+  empty while such a quest is open: when the one shown is answered, the block falls back to the
+  open heard quest heard or advanced last (this connection's order, then the order the
+  character's `heard` marks were learned in, which is all a new login has).
 
 Rejected: a real item, with the hub's grant and hand-in, an item's row and picture, and rules for
 selling, dropping, trading and dying with a thing that is a quest's (the plan's second round,
 with the rewards).
+
+*Taking a thing at a place (2027-01-02, card TB-309; brother Krševan's "A Ringed Stone").* The
+kind `take`: a row names a place of the land by its key (`take = "<place>"`). `E` at the place,
+while the quest is open, takes the thing (the part `<key>_taken`, as a carried thing's); with it
+taken, `E` at the giver answers the quest, and the giver's mark stands while it is on its way
+back (`QuestDef::back_to`). **The place is a `gm_goal` of the land keyed with the row's place**
+(`gm_goal key=ringed_stone`): a kind of point both sides already read in the same order
+(`goals_in`), which the journey's marks are, and which the land's check already holds to a cell
+a body reaches. `E` within the stall's reach of it, while the quest is open and the thing not
+taken, sends `FromClient::Take` with the goal's number (PROTOCOL.md 72); the zone takes it by
+the shrine's rule of reach (a press a few steps early waits for them, `press.rs`) as the deed
+`Told::Took`, which takes the thing of every open take quest whose place that goal is; from out
+of reach it is dropped without a word. Rejected: a new kind of point (`gm_take`), which the
+land's vocabulary, its check and its picture would all have to learn for what a keyed goal
+already is; the place's key on the wire, where a goal's number is what `Use` already sends for a
+fixture. **What a player sees** (the client, `quests::to_take`): the place has no model (the
+quarry is full of stone; a mark in the land is the land's to dress), so the words carry it. Within
+the stall's reach of the goal, while a quest heard on this client is open and its thing not taken,
+the prompt names the place (`quest.<key>.at`) and the deed (`quest.<key>.take`), and `E` sends
+`Take`; a quest not heard here gives no prompt and no `E` (the stone is not found before it is
+asked for). The zone's pass of the part brings the row's `taken` line as a toast (`quests::lit`,
+where a carried thing's taking, said by its giver, has none). Under the objective, while the thing
+is to be taken in this map, a second line names the place and its distance in the tracker's own
+sentence (`{place} · {dist}`): the journey's pointer in words, for a spot in a quarry (rejected:
+a mark drawn over the place in the world, as the stage's waypoint is, which would be new drawing
+code in the browser build for one quest). Taken, the block says `back` and the giver's mark
+stands. *For the land's session (the tester's note, 2027-01-02):* the prompt shows only within
+the stall's reach of the point (about 4 m), so the last few metres are a hunt by the distance line;
+a thing in the world at the point (a heap of ringed stones, a marked block) would end the hunt,
+and is the land's to dress when it will. **On the journey's page of other givers** a quest open
+but not heard on this client says that its giver has a task (`questions.state_unheard`, "{who}
+has a task."), not its deed, for every kind of deed: a newcomer who reads the page before the giver
+is not sent to a place where nothing can be taken yet. Brother Toma's page is as it was. **The land's point**
+(the card's last commit): `gm_goal key=ringed_stone` at 72491 108562 8104 in the valley's table, on
+the Old Quarry's gravel floor among strewn stones, about 9 m west of the path from the signpost
+before the quarry's mouth to the Dungeon's door: where a newcomer on his way there passes, off the
+journey bot's line, where a body comes to rest; the land's goals count one more (23 in the first
+land, 29 in the lake's, 37 in the country).
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that

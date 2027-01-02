@@ -222,6 +222,10 @@ pub enum Deed {
     /// [`TAKEN`]: today from the giver, spoken to), and speaking to `to` with it answers the
     /// quest (TB-308). The thing is the part on the books, not an item in the bag.
     Carry { to: String },
+    /// Taking a thing at a place of the land (`place`: its key) and bringing it back to the
+    /// giver (TB-309): `E` at the place takes it (the part [`TAKEN`]); with it taken, speaking
+    /// to the giver answers the quest.
+    Take { place: String },
 }
 
 /// The part a carry deed's thing is taken by: `<key>_taken`.
@@ -242,7 +246,7 @@ impl QuestDef {
     pub fn cell(&self) -> Option<Cell> {
         match self.deed {
             Deed::Cell { cell, .. } => Some(cell),
-            Deed::Speak { .. } | Deed::Carry { .. } => None,
+            Deed::Speak { .. } | Deed::Carry { .. } | Deed::Take { .. } => None,
         }
     }
 
@@ -253,7 +257,7 @@ impl QuestDef {
         match &self.deed {
             Deed::Cell { .. } => Vec::new(),
             Deed::Speak { to } => to.iter().map(String::as_str).collect(),
-            Deed::Carry { .. } => vec![TAKEN],
+            Deed::Carry { .. } | Deed::Take { .. } => vec![TAKEN],
         }
     }
 
