@@ -4585,11 +4585,15 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     light of 200), its cheeks to the south wall and its hood to the ceiling; a table under the
     window with bread, cheese and the gate's book, a bench, a wall lamp over the table (200
     and 160 with the fire); the bed under the east window, 22 units high so that a body walks
-    round it and not onto it, the gate's chest at its foot, a water barrel, a bucket.
+    round it and not onto it, the gate's chest in the corner beyond the hearth's north cheek, a
+    water barrel at the bed's foot, a bucket. (The tester of the first tip: the chest at the
+    bed's foot lay in the door's line, 18 units high, and every body walking in stepped up onto
+    it; the barrel's 29 units are a block, not a step.) Eaves and barge boards of the round
+    tiles, the model's red-brown trim.
   - The walk: from the court in at the door, past the bench's end and the chest, along the
     south wall to the hearth and out (64 and 20 ticks a second, never held); 72 of 72 drops on
     it stand and go off. The roof is clip-capped from its eaves (TB-242), the windows too.
-  - Bytes: `porter_lodge.bsp` 78,448 and `.lit` 16,508. One model new to the valley, the
+  - Bytes: `porter_lodge.bsp` 84,880 and `.lit` 18,968 (with the barge boards; 78,448 and 16,508 without). One model new to the valley, the
     `bedroll` on the bed (27,411 bytes on a desktop; detail: a phone leaves it out and sees the
     mattress); the leaf and the mattress are the table's boards (the pair's `door` model would
     be 53,965 bytes on every device for one leaf).
@@ -4612,7 +4616,7 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
   - Counts: `pieces` +1 (first 5, lake and country 8), `areas` +1, `solids` and `unseen` -1 each,
     `porter_lodge` out of the instances; the pins of the first build, the lake and the country
     move, the pair's not. `land.gmlm` 88,409 to 88,488 bytes; the land's download grows by the
-    piece's 94,956 bytes and the bedroll's 27,411 on a desktop.
+    piece's 103,848 bytes and the bedroll's 27,411 on a desktop.
   - Rejected: moving the piece inside the court's pad (x from 2896 m: the lodge 2 m narrower,
     its west gable off the court's firewood); the lodge 1.3 m north so that the bounds miss the
     precinct wall (its north wall would stand on the court's bench and barrel); the back wall

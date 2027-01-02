@@ -1267,10 +1267,10 @@ mod tests {
             ([92544, 106496, 8960], [0, 0, -128], [384, 384, 256], 64)
         );
         // Its floors and sill, four walls in twelve rows round a door and two windows, the
-        // door's frame, four shutters, the roof and its eaves boards, the hearth with its cheeks,
-        // hood and chimney, the bed and its mattress, the door's leaf, the chest and its band,
-        // three clips; its things, two fires' flames and lights, and the spawn.
-        assert_eq!((t.brushes.len(), t.things.len()), (38, 15));
+        // door's frame, four shutters, the roof and its eaves and barge boards, the hearth with
+        // its cheeks, hood and chimney, the bed and its mattress, the door's leaf, the chest and
+        // its band, three clips; its things, two fires' flames and lights, and the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (42, 15));
     }
 
     #[test]
