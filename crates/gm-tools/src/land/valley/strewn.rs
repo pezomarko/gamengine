@@ -6,7 +6,9 @@
 //! (`surface::draw`), kept by `chance`, placed by its draw, its model and scale by a second
 //! draw, and kept off what the rules' words keep it off (the constants below, named so). A
 //! thing is an instance of its model, its foot at the lowest ground under its model's bounds,
-//! and what of it stops a body a solid as the placed things' are (`dressing::stand`).
+//! and what of it stops a body a solid as the placed things' are (`dressing::stand`). Since
+//! 2027-01-02 (TB-288) the house's fields (`[fields]`, `fields.rs`): the grid rules leave their
+//! plots alone, and their rows and things stand by the fields' own rule, within its reach.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -78,6 +80,9 @@ pub struct Thing {
     pub scale: f64,
     /// Its foot's height (units): the lowest ground under its model's bounds.
     pub z: f64,
+    /// How far it is drawn (metres), where its rule says (the fields'); else by its model's
+    /// tier, `COVER_WITHIN_M` or `STANDING_WITHIN_M`.
+    pub reach_m: Option<u16>,
 }
 
 /// The strewn things' count by rule and model, as `dressing-strewn.csv` has them.
@@ -212,6 +217,7 @@ pub fn strew(
     let (g, h, vg) = (at.g, at.h, at.vg);
     let s = &g.sheet;
     let (rules, vines) = rules(v)?;
+    let fields = super::fields::Fields::of(v)?;
     let cells = (s.w - 1) * (s.h - 1);
     let mut mask = vec![false; cells];
     for fp in footprints {
@@ -332,6 +338,10 @@ pub fn strew(
                 if g.zone[n] != vg.mv {
                     continue;
                 }
+                // A field's plot is its own rows' (TB-288).
+                if fields.as_ref().is_some_and(|f| f.plot_at([x, y]).is_some()) {
+                    continue;
+                }
                 let kind = key_of(at.kinds.of(g, vg, h, ci, cj)).unwrap_or_default();
                 if !rule.kinds.iter().any(|k| k == kind) {
                     continue;
@@ -408,6 +418,7 @@ pub fn strew(
                     yaw: 360.0 * d3,
                     scale: pick.2 + (pick.3 - pick.2) * m1,
                     z: 0.0,
+                    reach_m: None,
                 });
             }
         }
@@ -489,9 +500,94 @@ pub fn strew(
                         yaw: ty.atan2(tx).to_degrees() - 90.0,
                         scale: 1.0,
                         z: 0.0,
+                        reach_m: None,
                     });
                 }
                 off += VINE_UP_M;
+            }
+        }
+    }
+    // The house's fields (TB-288): each plot's things where the table says, then its rows, a
+    // spot kept where its cell is still the plot's kind, off every solid and 3 m, every piece
+    // and 4 m, every placed thing, a way's formation and 2 m and a tree's foot and 3.6 m (the
+    // vineyards' keep-offs); every one drawn within the table's reach.
+    if let Some(f) = &fields {
+        let kind_of = |key: &str| {
+            at.inp
+                .palette
+                .iter()
+                .position(|c| c.key == key)
+                .map(|k| k as u8)
+                .ok_or_else(|| anyhow!("[fields]: the palette has no {key}"))
+        };
+        for t in &f.things {
+            *counts
+                .entry((format!("fields {}", t.plot), t.model.clone()))
+                .or_default() += 1;
+            out.push(Thing {
+                rule: format!("fields {}", t.plot),
+                model: t.model.clone(),
+                at: t.at,
+                yaw: t.yaw,
+                scale: 1.0,
+                z: 0.0,
+                reach_m: Some(f.reach_m),
+            });
+        }
+        for r in &f.rows {
+            let plot = f
+                .plots
+                .iter()
+                .find(|p| p.key == r.plot)
+                .ok_or_else(|| anyhow!("[fields]: no plot {}", r.plot))?;
+            let want = kind_of(&plot.kind)?;
+            let swathe = plot
+                .swathes
+                .as_ref()
+                .map(|w| kind_of(&w.kind))
+                .transpose()?;
+            let rule = format!("fields {}", r.plot);
+            for spot in r.spots() {
+                let (mut x, mut y, mut yaw) = (spot.at[0], spot.at[1], spot.yaw);
+                if let Some(seed) = r.seed {
+                    let [d0, d1, _, d3] = draw(seed, spot.cell.0, spot.cell.1);
+                    let (sn, c) = (yaw + 90.0).to_radians().sin_cos();
+                    let (u, w) = ((2.0 * d0 - 1.0) * r.jitter, (2.0 * d1 - 1.0) * r.jitter);
+                    (x, y) = (x + u * c - w * sn, y + u * sn + w * c);
+                    yaw = 360.0 * d3;
+                }
+                let ci = ((x - s.x0) / s.step).floor();
+                let cj = ((y - s.y0) / s.step).floor();
+                if ci < 1.0 || cj < 1.0 || ci >= (s.w - 2) as f64 || cj >= (s.h - 2) as f64 {
+                    continue;
+                }
+                let (ci, cj) = (ci as usize, cj as usize);
+                let n = s.idx(ci, cj);
+                let kind = at.kinds.of(g, vg, h, ci, cj);
+                if g.zone[n] != vg.mv
+                    || (kind != want && Some(kind) != swathe)
+                    || mask[cj * (s.w - 1) + ci]
+                {
+                    continue;
+                }
+                if ways
+                    .query(x, y)
+                    .iter()
+                    .any(|q| q.d <= vg.ways[q.line].a + VINE_OFF_WAY_M)
+                    || near_tree(x, y, VINE_OFF_TREE_M)
+                {
+                    continue;
+                }
+                *counts.entry((rule.clone(), r.model.clone())).or_default() += 1;
+                out.push(Thing {
+                    rule: rule.clone(),
+                    model: r.model.clone(),
+                    at: [x, y],
+                    yaw,
+                    scale: 1.0,
+                    z: 0.0,
+                    reach_m: Some(f.reach_m),
+                });
             }
         }
     }

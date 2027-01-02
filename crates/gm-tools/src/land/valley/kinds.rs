@@ -8,7 +8,8 @@
 //! ground's packed earth is worn by use (`[yard]`, G14): hard-trodden where people walk and
 //! train, thin turf inside the Yard's walls where nobody goes. Since 2026-12-31 (TB-200) it
 //! stands in the monastery's wall alone: the heart's old Yard and rings are open land. Since
-//! 2027-01-02 (TB-338) the ways across the outer court are drawn in it (`[court_ways]`).
+//! 2027-01-02 (TB-338) the ways across the outer court are drawn in it (`[court_ways]`), and
+//! (TB-288) the house's fields in the precinct's north strip and their cart ways (`[fields]`).
 
 use std::collections::BTreeMap;
 
@@ -67,6 +68,9 @@ pub struct ValleyKinds {
     /// The ways across the monastery's outer court (`[court_ways]`, TB-338), when the valley
     /// has the table.
     court: Option<CourtWays>,
+    /// The house's fields (`[fields]`, TB-288): the plots and their kinds, the cart ways and
+    /// theirs, when the valley has the table.
+    fields: Option<(super::fields::Fields, BTreeMap<String, u8>, u8)>,
 }
 
 /// The ways across the monastery's outer court drawn under the feet (TB-338, the valley's
@@ -563,6 +567,25 @@ impl ValleyKinds {
         } else {
             None
         };
+        let fields = match super::fields::Fields::of(v)? {
+            Some(f) => {
+                let kind = |k: &str| -> Result<u8> {
+                    index
+                        .get(k)
+                        .copied()
+                        .ok_or_else(|| anyhow!("[fields]: the palette has no {k}"))
+                };
+                let mut plots = BTreeMap::new();
+                for p in &f.plots {
+                    for k in std::iter::once(&p.kind).chain(p.swathes.iter().map(|w| &w.kind)) {
+                        plots.insert(k.clone(), kind(k)?);
+                    }
+                }
+                let way = kind(&f.way_kind)?;
+                Some((f, plots, way))
+            }
+            None => None,
+        };
         Ok(ValleyKinds {
             index,
             training: [level_rect("training_yard")?, level_rect("training_rings")?],
@@ -582,7 +605,16 @@ impl ValleyKinds {
             water,
             worn,
             court,
+            fields,
         })
+    }
+
+    /// The kind of a field's cart way at a cell's middle, if one passes there.
+    fn field_way(&self, p: P) -> Option<u8> {
+        self.fields
+            .as_ref()
+            .filter(|(f, _, _)| f.on_way(p))
+            .map(|(_, _, w)| *w)
     }
 
     fn key(&self, k: &str) -> u8 {
@@ -630,6 +662,12 @@ impl ValleyKinds {
             .filter(|c| t != tag::MONASTERY && c.on_track([x, y]))
         {
             return c.worn;
+        }
+        // The fields' cart ways on open ground (`[fields]`, TB-288).
+        if t != tag::MONASTERY
+            && let Some(k) = self.field_way([x, y])
+        {
+            return k;
         }
         let wl = self.water[n];
         if !wl.is_nan() && f64::from(wl) > z {
@@ -709,6 +747,10 @@ impl ValleyKinds {
                     return c.worn;
                 }
             }
+            // A field's cart way down a pad's bank (the church's north side, TB-288).
+            if let Some(k) = self.field_way([x, y]) {
+                return k;
+            }
             return self.key("bo_rough");
         }
         if t == tag::FARM {
@@ -722,6 +764,12 @@ impl ValleyKinds {
         }
         if inb(GRAVES) {
             return self.key("bo_grass");
+        }
+        // The house's fields on natural ground (`[fields]`, TB-288): each plot its kind.
+        if let Some((f, kinds, _)) = &self.fields
+            && let Some(p) = f.plot_at([x, y])
+        {
+            return kinds[p.kind_at([x, y])];
         }
         if t == tag::TERRACE && in_poly(&self.terraces, x, y) {
             let k = ((g.natural[n] - self.base) / self.step).floor() as i64;
