@@ -12,6 +12,61 @@
 }
 {
 "classname" "gm_area"
+"key" "kitchen"
+"origin" "95208 114912 9824"
+"size" "272 256 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "refectory"
+"origin" "96216 114912 9824"
+"size" "1424 256 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "cellar"
+"origin" "95200 116064 9824"
+"size" "256 512 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "storeroom"
+"origin" "95200 115344 9824"
+"size" "256 544 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
+"key" "chapter_house"
+"origin" "96800 115776 9824"
+"size" "256 448 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
@@ -297,8 +352,8 @@
 "classname" "gm_creature"
 "creature" "stjepan"
 "encounter" "stjepan"
-"origin" "94912 116032 9480"
-"angle" "225"
+"origin" "95216 116000 9480"
+"angle" "270"
 }
 {
 "classname" "gm_creature"
@@ -306,15 +361,22 @@
 "encounter" "gardener"
 "origin" "98496 110208 9033"
 "angle" "250"
-"stops" "98016 110208 9033 0; 98016 111488 9033 0; 99136 111528 9033 270; 98016 111488 9033 270 2; 98016 110208 9033 0 2"
+"stops" "98016 110208 9033 0; 98976 110208 9033 180"
 }
 {
 "classname" "gm_creature"
 "creature" "cook"
 "encounter" "cook"
-"origin" "98240 107752 8792"
-"angle" "300"
-"stops" "98880 107850 8792 270; 98560 108040 8792 270; 97760 107980 8792 0"
+"origin" "95230 114840 9480"
+"angle" "30"
+"stops" "95424 114840 9480 270; 95424 114560 9480 270; 95150 114800 9480 180"
+}
+{
+"classname" "gm_creature"
+"creature" "carter"
+"encounter" "carter"
+"origin" "95782 114868 9480"
+"angle" "80"
 }
 {
 "classname" "gm_creature"
@@ -343,7 +405,7 @@
 "encounter" "carpenter"
 "origin" "102368 114304 9448"
 "angle" "35"
-"stops" "103008 114164 9448 90; 103968 114164 9448 90; 103488 114224 9448 90"
+"stops" "102380 114520 9448 0; 102150 114460 9448 270"
 }
 {
 "classname" "gm_creature"
@@ -1963,6 +2025,18 @@
 "text" "place.dungeon.name"
 "origin" "94364 108877 9057"
 "angle" "238.1"
+}
+{
+"classname" "gm_prop"
+"model" "sign_arm"
+"origin" "94364 108877 9069"
+"angle" "80.3"
+}
+{
+"classname" "gm_sign"
+"text" "place.cloister.name"
+"origin" "94364 108877 9069"
+"angle" "80.3"
 }
 {
 "classname" "gm_prop"

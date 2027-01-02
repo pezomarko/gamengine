@@ -129,8 +129,15 @@ pub const FIRST: Counts = Counts {
     // table (TB-209, 2027-01-01): rock_b's boxes. 57 more since the stands' ages (TB-261,
     // 2027-01-01): the young stands' closer trees and the bushes and rocks about them. One
     // more since the herb garden's scarecrow (TB-285, 2027-01-01): its post's clip. 81 more
-    // since the precinct's orchard (TB-287, 2027-01-01): its trees' trunks.
-    unseen: 53_912,
+    // since the precinct's orchard (TB-287, 2027-01-01): its trees' trunks. 11 more since the
+    // builders' yard at the church (TB-290, 2027-01-02): the boxes of its three cut blocks, two
+    // timber stacks, cart, bench and the crane's mast, the scaffold's clip, and the two caps
+    // over the scaffold and the mast (`boxes.csv`). 17 more since the outer court is dressed
+    // (TB-290): the boxes of its five benches, four barrels, two crates, two carts and four
+    // woodpiles. 43 more since the church road and the way to the cloister are marked
+    // (TB-290): the boxes of 18 lantern posts, two wayside crosses (their steps and shafts) and a
+    // bench, and the 20 caps over the posts and the crosses (`boxes.csv`).
+    unseen: 53983,
     // bo_pine, bo_tree (the pair's), then the valley's nineteen models in `[trees] models`'
     // order (nine more since TB-208: oak_old, ash_old, birch, edge_tree, fir, snag, log_fallen,
     // oak_giant, lime_giant),
@@ -145,7 +152,10 @@ pub const FIRST: Counts = Counts {
     // (the Yard's two at its walls' feet, the rest strewn), rack_long, weapon_stand,
     // hay_target (the Yard's, since TB-201), herb_row and cabbage_row (the herb garden's
     // beds, four rows each, since TB-286), bean_row, grain_strip, sheaf, scarecrow, barrow and
-    // basket (its beds 7 and 8 and its walks, TB-285); then the strewn ones' in the order of their first
+    // basket (its beds 7 and 8 and its walks, TB-285), scaffold, timber_stack and workbench
+    // (the builders' yard at the church, TB-290), woodpile (the court's, TB-290),
+    // wayside_cross (the church road's and the cloister way's, TB-290); then the
+    // strewn ones' in the order of their first
     // thing: vine_row (the ground cover the client grows since 2026-12-26, CONTENT.md 17, is
     // none of the land's); then the buildings' in the order of their first row in
     // `buildings.csv`: cottage, cottage_b, farmhouse, byre, barn, mill_house, porter_lodge,
@@ -165,11 +175,17 @@ pub const FIRST: Counts = Counts {
     // the beds are stepped down the slope, a row runs its bed's whole length and beds 7 and 8
     // are planted too (TB-285); 264 of each since beds 7 and 8 have their own crops (TB-285):
     // bean_row 44, grain_strip 28, sheaf 29, scarecrow 1, barrow 1 and basket 2 after them.
+    // Since 2027-01-02 (TB-290) the builders' yard at the church: crane 2, cut_blocks 9,
+    // bucket 6, cart 4, sack 14, and scaffold 1, timber_stack 2 and workbench 1 after basket;
+    // the outer court's doors and well (TB-290): trough 6, crate_big 9, barrel 24, crate 7,
+    // bucket 7, bench 14, cart 6, sack 19, and woodpile 4 after workbench; the church road
+    // and the way to the cloister (TB-290): lantern_post 22, bench 15, and wayside_cross 2
+    // after woodpile.
     instances: &[
-        13_433, 652, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
-        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 774, 10,
-        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 264, 264, 44, 28, 29, 1,
-        1, 2, 1926, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        13433, 652, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
+        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
+        11, 9, 24, 2, 7, 976, 4, 4, 7, 22, 15, 6, 19, 1, 94, 1428, 1, 2, 3, 264, 264, 44, 28, 29,
+        1, 1, 2, 1, 2, 1, 4, 2, 1926, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     // The North Gate and the valley's church, cloister and smithy.
     pieces: 4,
@@ -177,11 +193,14 @@ pub const FIRST: Counts = Counts {
     // The pair's 15 and the valley's 122 (W10 10's 102 bodies, some in pieces on the land's
     // 4 m cells; 34 fewer since the stream's beds were widened to a cell, TB-88).
     waters: 137,
-    areas: 41,
+    // 43 since the cloister's kitchen and refectory are rooms (2027-01-02, TB-297), 45
+    // since its cellar and storeroom are, 46 since its chapter house is.
+    areas: 46,
     // 91 since S7's arm to the Training Yard (2026-12-31, TB-199).
     // 95 since TB-262 (2026-12-31): the Dungeon on S6, S7 and S14, the Monastery on S14. 96
-    // since its follow-up (2027-01-01): the Dungeon on S4.
-    signs: 96,
+    // since its follow-up (2027-01-01): the Dungeon on S4. 97 since S7's arm to the
+    // cloister (2027-01-02, TB-297).
+    signs: 97,
     // The pair's 5 (W5's 3, G8's `hire` and `to:arena`) and the valley's 18 but to:lake_country.
     goals: 22,
     spawns: 256,
@@ -195,8 +214,9 @@ pub const FIRST: Counts = Counts {
     // Gateway's two banners. One more since the Dungeon's door's portcullis is two bays drawn up
     // into the arch (TB-57, 2026-12-31), where one stood edge on.
     // Five more since TB-262 (2026-12-31): S14's post and two arms, S6's and S7's Dungeon arms.
-    // One more since its follow-up (2027-01-01): S4's Dungeon arm.
-    props: 219,
+    // One more since its follow-up (2027-01-01): S4's Dungeon arm. One more since TB-297
+    // (2027-01-02): S7's Cloister arm.
+    props: 220,
 };
 
 /// The reach of the valley's south-west tip about the City's north-east corner tower (W8
@@ -218,13 +238,13 @@ pub const LAKE: Counts = Counts {
     // The first build's 37,932 less the Narrows' shut gate kept as its leaves' collider, and
     // the boxes of the four open leaves' models; and the first build's TB-242 clips (and the
     // forest's, TB-207, and its clumps', TB-208, as the first build's).
-    unseen: 62_284,
+    unseen: 62355,
     // The first build's, and Lake Country's woods by rule: 8,365 more broadleaves.
     instances: &[
-        13_433, 9017, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
-        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40, 774, 10,
-        11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 264, 264, 44, 28, 29, 1,
-        1, 2, 1926, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        13433, 9017, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
+        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
+        11, 9, 24, 2, 7, 976, 4, 4, 7, 22, 15, 6, 19, 1, 94, 1428, 1, 2, 3, 264, 264, 44, 28, 29,
+        1, 1, 2, 1, 2, 1, 4, 2, 1926, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 4,
     // The North Gate, the valley's three, the East, South and West Gates.
@@ -233,14 +253,14 @@ pub const LAKE: Counts = Counts {
     // the six pans (W8 1.5: the whole country's water, whichever zones a build opens).
     waters: 283,
     // Lake Country's four and the three gates'.
-    areas: 48,
-    signs: 108,
+    areas: 53,
+    signs: 109,
     // The first build's 20, the valley's goal beyond the Narrows (now in a zone of the land)
     // Lake Country's two and the three gates'.
     goals: 28,
     spawns: 260,
     // The first build's and the six zones' (the Dungeon's two bays since TB-57).
-    props: 235,
+    props: 236,
     ..FIRST
 };
 
@@ -256,26 +276,26 @@ pub const COUNTRY: Counts = Counts {
     // 17).
     solids: 11_232,
     // With the first build's TB-242 clips and its forest (TB-207, TB-208).
-    unseen: 117_755,
+    unseen: 117826,
     // The first build's, and the six zones' woods by rule: 63,826 more broadleaves (one fewer
     // since the landmarks' footprints grew on 2026-12-27: a tree keeps 8 m off one).
     instances: &[
-        13_433, 64_478, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333,
-        1489, 745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 5, 4, 10, 2, 1, 2, 1, 6, 3, 5, 8, 69, 40,
-        774, 10, 11, 8, 20, 2, 6, 976, 4, 4, 5, 4, 9, 3, 12, 1, 94, 1428, 1, 2, 3, 264, 264, 44,
-        28, 29, 1, 1, 2, 1926, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
+        13433, 64478, 7366, 4700, 2798, 5031, 1002, 229, 1149, 1895, 54, 0, 2064, 1490, 3333, 1489,
+        745, 262, 133, 9, 1, 5, 2, 28, 1, 1, 17, 6, 4, 10, 2, 1, 2, 2, 9, 3, 5, 8, 69, 40, 774, 10,
+        11, 9, 24, 2, 7, 976, 4, 4, 7, 22, 15, 6, 19, 1, 94, 1428, 1, 2, 3, 264, 264, 44, 28, 29,
+        1, 1, 2, 1, 2, 1, 4, 2, 1926, 4, 4, 2, 2, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1,
     ],
     zones: 9,
     pieces: 7,
     waters: 283,
     // The Broken Bridge's, the Sea Bridge's and the Old Causeway's areas and the last two's
     // goals stand at their decks' feet inside their zones (docs/WORLD.md 17, 2026-12-27).
-    areas: 62,
-    signs: 138,
+    areas: 67,
+    signs: 139,
     goals: 36,
     spawns: 280,
     // The Dungeon's two bays since TB-57.
-    props: 275,
+    props: 276,
     ..FIRST
 };
 

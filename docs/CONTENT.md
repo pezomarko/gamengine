@@ -686,7 +686,9 @@ story's fields it has `key`, `giver` and `after`, and builds none that only the 
   and `pilgrim_veteran` (the veteran, a colossus), all empty-handed; `recruit_spear` (the brute, a colossus, a spear), `recruit_sword` (the
   whelp, an infiltrator, a sword) and `recruit_bow` (the huntress, a striker, a bow). A
   newcomer of one of those bodies wears the same look: nothing else is there to wear
-  without a new cast row.
+  without a new cast row. 2027-01-02 (TB-297): `carter`, a guest at table in the cloister's
+  refectory, in the thiefman's look (the man in charcoal with two belts, an infiltrator),
+  empty-handed; a body's look no person wore before.
 - **Words**: the family `quest` (`ask`, `do`, `letter`), held both ways to the table by the
   words check, and `questsay` and `questions` beside it (WORDS.md 4 and 6).
 
@@ -3119,6 +3121,54 @@ Made as 14.6l's, opaque and one-sided in flat colours; the pack is 166 of 176 (1
   things (as a bucket or a sack are).
 
 **Bytes**: the pack is 166 models, desktop 8,331,960 and phone 144 models 7,125,641.
+
+### 14.6o The builders' yard at the church (2027-01-02, board card TB-290)
+
+The story has the Templars burn the church's roof this winter and the prior set the brethren
+building; the mason and the carpenter stand before the west front. Two models by `scenery.py`
+for their yard, of the kits' sheets (timber, bark, planks, stone) rather than flat colours: a
+yard's timber reads by its grain. The crane and the cut stone are the Old Quarry's (14.6e).
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `timber_stack`: squared beams 5 m long along the model's Y, five, four and three in three layers on three dark bearers, two boards on top, fresh sawn (paler than old wood), their sawn ends darker; 0.96 m high | 492, 128 | 18,453 / 18,180 | its box (shadowed) |
+| `scaffold`: a mason's scaffold against a wall, two rows of pole standards 1.4 m apart along 6 m of it (the model's Y), ledgers, putlogs into the wall and a deck of three planks at 2, 4 and 6 m, a rail over each deck, braces zigzag across its face (+X), a ladder to the first deck at its +Y end, two dressed blocks on that deck, a mortar tub with a hoe before its middle bay; the wall 0.9 m behind the origin; 7 m high | 808, 256 | 49,065 / 48,854 | one clip over its poles and decks to its top, the monastery's cap over that (WORLD.md 16) |
+
+- Not detail: both show on a phone.
+- Rejected: a new model for the cut stone (the quarry's `cut_blocks` is the same stone, and
+  the yard's stone comes from there); a flat-coloured scaffold (poles of one colour on a 64
+  atlas read as pipes).
+
+- Seen end on, beams of one tone read as a pile of ashlar (the first bake, orange, as bricks):
+  each sawn end is its own thin face a shade darker.
+
+**Bytes**: the pack is 168 models of 176, desktop 8,399,478 and phone 146 models 7,192,675.
+
+### 14.6p The court's firewood (2027-01-02, board card TB-290)
+
+The outer court's buildings read as used from outside by what stands at their doors: the
+kits' barrels, sacks, crates and benches, and firewood, which no model was.
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `woodpile`: split logs stacked against a wall, 2.3 m along the model's Y and 1.25 m high on two log rails, seven courses of log ends to the front (+X) and the back, each a hexagon of the timber sheet in one of four tones, a post at each corner, a cover of two boards sloping to the front; its back 0.45 m behind the origin | 828, 128 | 23,982 / 23,397 | its box to the cover (shadowed) |
+
+- The log ends are faces proud of a dark core, not logs: a stack of 88 round logs was over
+  the 1,500 triangles.
+- Rejected: stacks of `log_seat` (a campfire's seat on two stones reads as a seat).
+
+**Bytes**: the pack is 169 models of 176, desktop 8,423,460 and phone 147 models 7,216,072.
+
+### 14.6q The wayside cross (2027-01-02, board card TB-290)
+
+| Model: what | Triangles, atlas | Bytes BC1 / ETC2 | Stops a body |
+|---|---|---|---|
+| `wayside_cross`: a cross of pale dressed stone on two square steps (1.3 and 0.9 m) and a socket stone, its shaft 0.24 m square to 3.3 m, its arms 1.2 m across at 2.45 m along the model's Y, so that it faces +X | 60, 128 | 9,287 / 8,505 | its steps and its shaft (shadowed); the monastery's cap over the shaft (WORLD.md 16) |
+
+- Rejected: the `shrine` (the valley's rest places' sign: a cross on the way is not a rest
+  place) and a wooden crucifix under a small roof (a roof is a top a body stands on).
+
+**Bytes**: the pack is 170 models of 176, desktop 8,432,747 and phone 148 models 7,224,577.
 
 ### 14.7 Review (Gemini 3.1 Pro, 2026-12-23, over the pipeline and the tools)
 
