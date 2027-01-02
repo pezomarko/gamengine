@@ -893,10 +893,19 @@ with the rewards).
 kind `take`: a row names a place of the land by its key (`take = "<place>"`). `E` at the place,
 while the quest is open, takes the thing (the part `<key>_taken`, as a carried thing's); with it
 taken, `E` at the giver answers the quest, and the giver's mark stands while it is on its way
-back (`QuestDef::back_to`). As built so far: the kind in the pack, the reader, the checker (the
-key's shape), the zone's answer at the giver, and the client's reading of where it stands. The
-place as a point both sides know, its `E` (as a shrine's), the prompt, the pointer and the land's
-point are the card's next parts.
+back (`QuestDef::back_to`). **The place is a `gm_goal` of the land keyed with the row's place**
+(`gm_goal key=ringed_stone`): a kind of point both sides already read in the same order
+(`goals_in`), which the journey's marks are, and which the land's check already holds to a cell
+a body reaches. `E` within the stall's reach of it, while the quest is open and the thing not
+taken, sends `FromClient::Take` with the goal's number (PROTOCOL.md 72); the zone takes it by
+the shrine's rule of reach (a press a few steps early waits for them, `press.rs`) as the deed
+`Told::Took`, which takes the thing of every open take quest whose place that goal is; from out
+of reach it is dropped without a word. Rejected: a new kind of point (`gm_take`), which the
+land's vocabulary, its check and its picture would all have to learn for what a keyed goal
+already is; the place's key on the wire, where a goal's number is what `Use` already sends for a
+fixture. As built so far: the kind in the pack, the reader, the checker (the key's shape), the
+place and its `E` in the zone, the zone's answer at the giver, and the client's reading of where
+it stands. The prompt, the lines, the pointer and the land's point are the card's next parts.
 
 **Stages in parts (2026-12-27, K12; the valley study W6 4.1, its E8).** A stage may name its part
 (`part = "valley"`; none, or `journey`: the journey's own, an empty string in the pack, so that

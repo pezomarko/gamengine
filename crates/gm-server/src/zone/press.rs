@@ -1,6 +1,6 @@
 //! `E` pressed on the run. The word for the zone overtakes the steps before it (a step waits
 //! its turn among the body's inputs, a word does not), so a body its own client has at the
-//! shrine or at the altar is a few steps short of it here. Such a press waits for them, half
+//! shrine, at the altar or at a quest's place (TB-309) is a few steps short of it here. Such a press waits for them, half
 //! a second at most; one from too far for that is answered at once, as it always was. (Until
 //! 2026-12-24 both were told "Walk up to the ... first." with the prompt on the screen.)
 
@@ -18,15 +18,21 @@ const EARLY_UNITS: f32 = 160.0;
 pub(super) enum Press {
     Shrine,
     Altar,
+    /// A place where a quest's thing is taken: the map's `gm_goal` by its number (TB-309).
+    Take(u8),
 }
 
 impl Run {
     /// How far a living body is from being in reach of the nearest post `press` is for,
     /// along the ground (0: in reach); `None`: none on its own height, or no such body.
     pub(super) fn short_of(&self, id: EntityId, press: Press) -> Option<f32> {
-        let posts = match press {
+        let posts: &[Vec3] = match press {
             Press::Shrine => &self.world.shrines,
             Press::Altar => &self.world.altars,
+            Press::Take(place) => match self.world.goals.get(usize::from(place)) {
+                Some(goal) => std::slice::from_ref(&goal.origin),
+                None => &[],
+            },
         };
         let p = self.zone.player(id).filter(|p| p.alive && !p.ghost)?;
         let feet = p.mover.mv.origin + Vec3::Z * Hull::Player.mins().z;
@@ -70,6 +76,7 @@ impl Run {
             match press {
                 Press::Shrine => self.wash(id),
                 Press::Altar => self.show_card(id),
+                Press::Take(place) => self.take_at(id, place),
             }
         }
     }
