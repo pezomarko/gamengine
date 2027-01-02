@@ -675,6 +675,7 @@ mod tests {
             "smithy",
             "cloister",
             "church",
+            "porter_lodge",
         ] {
             let report = check(&load(name), None);
             assert!(report.faults.is_empty(), "{name}: {:?}", report.faults);

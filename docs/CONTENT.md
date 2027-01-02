@@ -3203,7 +3203,8 @@ and library), so the land's instances do not change.
   books is hundreds of brushes, and the bake pays for every face); one model of a shelf's row of
   books set into brush presses (more rows to place, and the same triangles).
 
-**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816.
+**Bytes**: the pack is 170 models, desktop 8,376,363 and phone 147 models 7,165,816. With 14.6o to 14.6q merged beside them (2027-01-02), 174 of 176, desktop 8,477,150 and
+phone 151 models 7,264,752.
 
 ### 14.6s The grain and the scarecrow remade (2027-01-02, board card TB-329)
 
