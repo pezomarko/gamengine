@@ -90,7 +90,7 @@
     <section>
       <h2>Job</h2>
       <div id="jobname" class="muted">Nothing runs.</div>
-      <div id="log"></div>
+      <details id="logBox"><summary class="muted">the whole log</summary><div id="log"></div></details>
     </section>
   </aside>
 </div>
@@ -252,13 +252,26 @@ function draw() {
       for (const p of L.pieces) {
         const [sx0, sy0] = toScreen(p.offset[0] + p.mins[0], p.offset[1] + p.maxs[1]);
         const [sx1, sy1] = toScreen(p.offset[0] + p.maxs[0], p.offset[1] + p.mins[1]);
+        if (sx1 < 0 || sy1 < 0 || sx0 > w || sy0 > h) continue;
         ctx.strokeRect(sx0, sy0, sx1 - sx0, sy1 - sy0);
-        if (S.view.ppu > 0.03) label(S.places.get(p.name) || p.name, sx0 + 3, sy0 + 12, 'rgba(255,255,255,0.8)');
+        // The piece's plain name at every scale (the church is the landmark he looks for).
+        label(S.places.get(p.name) || p.name.replace(/_/g, ' '), sx0 + 3, sy0 + 12, 'rgba(255,255,255,0.9)');
       }
+    }
+    // Where a newcomer arrives: the places' first spawns, marked whatever the scale.
+    const first = S.data.things.filter(t => t.kind === 'spawn' && t.name === 'first spawn');
+    if (first.length) {
+      const ax = first.reduce((a, t) => a + t.x, 0) / first.length, ay = first.reduce((a, t) => a + t.y, 0) / first.length;
+      const [sx, sy] = toScreen(ax, ay);
+      ctx.strokeStyle = '#6fd3ff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx, sy, 7, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx, sy - 11); ctx.lineTo(sx, sy + 11); ctx.moveTo(sx - 11, sy); ctx.lineTo(sx + 11, sy); ctx.stroke();
+      label('you arrive here', sx + 10, sy - 8, '#6fd3ff');
     }
   } else {
     ctx.fillStyle = '#aaa'; ctx.font = '16px system-ui';
-    ctx.fillText('No built land yet: press Build. The tables are drawn as points meanwhile.', 20, 40);
+    const j = S.job && S.job.job;
+    ctx.fillText(j && j.exit == null ? 'The land is being built for the first time (about 12 s): the plan comes when it is done.' : 'No built land yet: press Build (about 12 s). The tables are drawn as points meanwhile.', 20, 40);
   }
   const things = S.data.things;
   const close = S.view.ppu > 0.06, named = S.view.ppu > 0.2;
@@ -339,6 +352,21 @@ function draw() {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(sx, sy, r + 6, 0, 7); ctx.stroke();
   }
+  // The north arrow and the scale bar (a round length in metres about 120 px long).
+  ctx.save();
+  ctx.translate(w - 34, 58);
+  ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(0, -18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(-7, -10); ctx.lineTo(7, -10); ctx.closePath(); ctx.fill();
+  ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('N', 0, 36);
+  ctx.restore();
+  const metresWanted = 120 / (S.view.ppu * U);
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].reduce((a, b) => Math.abs(b - metresWanted) < Math.abs(a - metresWanted) ? b : a);
+  const barPx = step * U * S.view.ppu;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(w - barPx - 24, h - 34, barPx + 16, 26);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(w - barPx - 16, h - 14); ctx.lineTo(w - 16, h - 14); ctx.moveTo(w - barPx - 16, h - 20); ctx.lineTo(w - barPx - 16, h - 8); ctx.moveTo(w - 16, h - 20); ctx.lineTo(w - 16, h - 8); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '11px system-ui'; ctx.textAlign = 'right'; ctx.fillText(step + ' m', w - 18, h - 20); ctx.textAlign = 'left';
 }
 function label(text, x, y, col) {
   ctx.font = '11px system-ui'; ctx.fillStyle = 'rgba(0,0,0,0.7)';
@@ -347,8 +375,11 @@ function label(text, x, y, col) {
   ctx.fillStyle = col; ctx.fillText(text, x, y);
 }
 
-// Picking: the nearest point within 12 px, or a footprint under the pointer; else the
-// smallest box, area or outline that holds it; else the built land's nearest instance.
+// Picking, in this order: the nearest point within 12 px, or a footprint under the pointer;
+// a box (a solid) under it; an area's or an outline's edge within 6 px; else nothing here
+// (the caller then asks the built land for the nearest instance, and only when that gives
+// nothing, the smallest area or outline that holds the click: an area like "the monastery"
+// holds the whole precinct and must not hide a crown or a haystack).
 function pick(px, py) {
   const [wx, wy] = toWorld(px, py);
   let best = null, bestD = 12;
@@ -370,16 +401,34 @@ function pick(px, py) {
   }
   let bestA = Infinity;
   for (const t of S.data.things) {
+    if (!layerOn(t.kind) || t.shape.type !== 'box') continue;
+    const a = -t.yaw * Math.PI / 180, dx = wx - t.x, dy = wy - t.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    const inside = Math.abs(lx) <= t.shape.len / 2 + 4 && Math.abs(ly) <= t.shape.wid / 2 + 4;
+    const area = t.shape.len * t.shape.wid;
+    if (inside && area < bestA) { bestA = area; best = t; }
+  }
+  if (best) return best;
+  const edge = 6 / S.view.ppu;
+  for (const t of S.data.things) {
+    if (!layerOn(t.kind)) continue;
+    if (t.shape.type === 'rect') {
+      const r = t.shape, nearX = Math.abs(wx - r.x0) < edge || Math.abs(wx - r.x1) < edge, nearY = Math.abs(wy - r.y0) < edge || Math.abs(wy - r.y1) < edge;
+      const inX = wx >= r.x0 - edge && wx <= r.x1 + edge, inY = wy >= r.y0 - edge && wy <= r.y1 + edge;
+      if ((nearX && inY) || (nearY && inX)) return t;
+    } else if (t.shape.type === 'poly' && nearPolyEdge(t.shape.points, wx, wy, edge)) return t;
+  }
+  return null;
+}
+// The smallest area or outline that holds the point: the answer when nothing else is there.
+function pickContaining(wx, wy) {
+  let best = null, bestA = Infinity;
+  for (const t of S.data.things) {
     if (!layerOn(t.kind)) continue;
     let inside = false, area = Infinity;
     if (t.shape.type === 'rect') {
       inside = wx >= t.shape.x0 && wx <= t.shape.x1 && wy >= t.shape.y0 && wy <= t.shape.y1;
       area = (t.shape.x1 - t.shape.x0) * (t.shape.y1 - t.shape.y0);
-    } else if (t.shape.type === 'box') {
-      const a = -t.yaw * Math.PI / 180, dx = wx - t.x, dy = wy - t.y;
-      const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
-      inside = Math.abs(lx) <= t.shape.len / 2 + 4 && Math.abs(ly) <= t.shape.wid / 2 + 4;
-      area = t.shape.len * t.shape.wid;
     } else if (t.shape.type === 'poly') {
       inside = inPoly(t.shape.points, wx, wy);
       area = polyArea(t.shape.points);
@@ -387,6 +436,15 @@ function pick(px, py) {
     if (inside && area < bestA) { bestA = area; best = t; }
   }
   return best;
+}
+function nearPolyEdge(p, x, y, d) {
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [ax, ay] = p[j], [bx, by] = p[i];
+    const l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2));
+    if (Math.hypot(x - (ax + t * (bx - ax)), y - (ay + t * (by - ay))) < d) return true;
+  }
+  return false;
 }
 function inPoly(p, x, y) {
   let c = false;
@@ -399,6 +457,28 @@ function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length
 
 const m = v => (v / U).toFixed(2);
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+// A yaw in words: 0 is east, 90 north (counter-clockwise).
+function facing(yaw) {
+  const names = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  return names[Math.round((((yaw % 360) + 360) % 360) / 45) % 8];
+}
+// What a thing is, in a sentence: what, whose, where in metres, which way it faces.
+function sentence(t) {
+  const c = Object.fromEntries(t.cells);
+  const what = {
+    scenery: `a thing of the dressing (model ${t.model})`, building: `a building (model ${t.model})`,
+    person: `a person (${c.creature || ''}${c.encounter && c.encounter !== c.creature ? ', post ' + c.encounter : ''})`,
+    spawn: t.name === 'first spawn' ? 'where a newcomer first arrives' : 'a spawn (where a body gets up)',
+    prop: 'a prop of the places', sign: 'a signpost', goal: 'a goal of the journey', area: 'an area (its air and its name)',
+    light: 'a light', box: 'a solid (a box of the land, drawn or unseen)', clearing: 'a clearing of the forest',
+    hill: 'a hill', 'giant tree': 'a giant tree', 'fixed point': 'a fixed point the tables measure from',
+  }[t.kind] || t.kind;
+  const where = t.shape.type === 'rect' ? `from ${m(t.shape.x0)}, ${m(t.shape.y0)} to ${m(t.shape.x1)}, ${m(t.shape.y1)} m` : `at ${m(t.x)}, ${m(t.y)} m`;
+  const place = c.place ? `, ${esc(c.place)}` : '';
+  const turned = POINT_KINDS.has(t.kind) && t.kind !== 'spawn' && t.kind !== 'light' ? `, facing ${facing(t.yaw)} (yaw ${t.yaw})` : '';
+  const on = c.stands_on ? `, on the ${esc(c.stands_on)}` : '';
+  return `${what}${place}, ${where}${turned}${on}.`;
+}
 
 async function showPicked(t, wx, wy) {
   const el = $('picked');
@@ -413,9 +493,8 @@ async function showPicked(t, wx, wy) {
         <button id="pDiscard" title="This thing as it was before the editor touched it">Discard its changes</button>
       </div>` : '<div class="muted">Shown, not changed by the editor.</div>';
     el.innerHTML = `<div><b>${esc(plainName(t))}</b> <span class="muted">${esc(t.kind)}${plainName(t) !== t.name ? ' · ' + esc(t.name) : ''}</span></div>
-      <div class="muted">${esc(t.file)} line ${t.line}</div>
-      <div>at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}${t.z ? ', ' + t.z.toFixed(0) : ''} u = ${m(t.x)}, ${m(t.y)} m; yaw ${t.yaw}; scale ${t.scale}</div>
-      ${tools}<table class="cells">${rows}</table>`;
+      <div>${sentence(t)}</div>
+      ${tools}<details><summary class="muted">the row: ${esc(t.file)} line ${t.line}</summary><table class="cells">${rows}</table></details>`;
     if (t.editable) {
       $('pMove').onclick = () => setMode('move', 'Click on the plan where ' + plainName(t) + ' should stand.');
       $('pTurn').onclick = () => act('/api/move', { id: t.id, x: t.x, y: t.y, yaw: +$('pYaw').value });
@@ -428,16 +507,24 @@ async function showPicked(t, wx, wy) {
   S.selected = null;
   el.innerHTML = `<span class="muted">No row here. Asking the built land…</span>`;
   draw();
-  if (!S.data.land) { el.innerHTML = '<span class="muted">No row here, and no built land to ask.</span>'; return; }
+  const holder = pickContaining(wx, wy);
+  if (!S.data.land) {
+    if (holder) return showPicked(holder, wx, wy);
+    el.innerHTML = '<span class="muted">No row here, and no built land to ask.</span>'; return;
+  }
   const n = await api(`/api/near?x=${wx}&y=${wy}&within=${Math.max(64, 14 / S.view.ppu)}`);
   const g = n.ground || {};
-  const ground = g.height == null ? 'no ground (a hole or off the land)' : `ground ${(g.height / U).toFixed(2)} m, ${esc(g.kind || '?')}${g.zone ? ', ' + esc(g.zone) : ''}`;
+  const ground = g.height == null ? 'no ground (a hole or off the land)' : `the ground here is ${(g.height / U).toFixed(2)} m high, ${esc(g.kind || '?')}${g.zone ? ', in ' + esc(S.places.get(g.zone) || g.zone) : ''}`;
   if (n.model) {
     S.near = n;
     const rules = n.rules && n.rules.length ? n.rules.map(esc).join('<br>') : 'a rule the editor cannot name (the generator\'s code)';
-    el.innerHTML = `<div><b>${esc(n.model)}</b> <span class="muted">made by a rule, not a row</span></div>
-      <div>at ${n.x.toFixed(0)}, ${n.y.toFixed(0)}, ${n.z.toFixed(0)} u (${m(n.x)}, ${m(n.y)} m), ${(n.distance / U).toFixed(1)} m from the click; yaw ${n.yaw.toFixed(1)}, scale ${n.scale}</div>
-      <div class="muted">${rules}</div><div>${ground}</div>`;
+    el.innerHTML = `<div><b>${esc(n.model.replace(/_/g, ' '))}</b> <span class="muted">made by a rule, not a row</span></div>
+      <div>At ${m(n.x)}, ${m(n.y)} m, ${(n.distance / U).toFixed(1)} m from the click, facing ${facing(n.yaw)}, scale ${n.scale}. It has no row of its own: the rule that placed it is in
+      <span class="muted">${rules}</span>. To change it, change that rule (the land teams' work) or add a thing of your own here.</div><div class="muted">${ground}${holder ? '; inside ' + esc(plainName(holder)) + ' (' + esc(holder.kind) + ')' : ''}</div>`;
+  } else if (holder) {
+    await showPicked(holder, wx, wy);
+    $('picked').insertAdjacentHTML('beforeend', `<div class="muted">Nothing stands at the click itself; ${ground}.</div>`);
+    return;
   } else {
     el.innerHTML = `<div class="muted">Nothing placed within reach of the click.</div><div>${ground}</div>`;
   }
@@ -573,10 +660,13 @@ function status() {
     (lines && /changed|insertion|deletion/.test(lines) ? ` · <span title="${esc(c.stat)}">${esc(lines)}</span>` : '') +
     ` · slot ${d.slot}`;
   $('status').innerHTML =
-    `<div>Land: ${L ? `<span class="ok">built</span> ${esc(L.hash)}${c.built_at ? ' at ' + esc(c.built_at) + ' UTC' : ''}` : '<span class="bad">not built</span>'}</div>
-     <div>Stack on slot ${p.slot}: ${p.stack ? '<span class="ok">up</span>' : 'down'}; character: ${p.character ? esc(p.character) : '<span class="muted">none yet (made in the client)</span>'}; client: ${p.client ? '<span class="ok">open</span>' : 'closed'}${p.sound ? '' : ' (muted)'}</div>
+    `<div>Land: ${L ? `<span class="ok">built</span> ${esc(L.hash)}${c.built_at ? ' at ' + esc(c.built_at) : ''}` : '<span class="bad">not built</span>'}</div>
+     <div>Stack on slot ${p.slot}: ${p.stack ? '<span class="ok">up</span>' : 'down'}; character: ${p.character ? esc(p.character) + (p.email ? ' (' + esc(p.email) + ')' : '') : '<span class="muted">none yet (made in the client)</span>'}; client: ${p.client ? '<span class="ok">open</span>' : 'closed'}${p.sound ? '' : ' (muted)'}</div>
+     <div>${p.password ? 'Play signs the client in by itself.' : `<label>Password for Play to sign in with (kept in memory only): <input id="pw" type="password" size="12"></label> <button id="bPw">Keep</button>`}</div>
      <div>Spot: ${S.spot ? `${S.spot[0].toFixed(0)}, ${S.spot[1].toFixed(0)}, ${S.spot[2].toFixed(0)} u, yaw ${S.spot[3]}` : '<span class="muted">none (Play here, then click)</span>'}</div>
      <div class="muted">${esc(d.inputs)} at ${esc(c.head.slice(0, 10))}</div>`;
+  const pw = $('bPw');
+  if (pw) pw.onclick = async () => { const r = await post('/api/play/password', { password: $('pw').value }); if (r.error) alert(r.error); else { const j = await api('/api/job'); S.job = j; status(); } };
   changesUi();
 }
 
@@ -595,13 +685,43 @@ function changesUi() {
   };
 }
 
+// How long a job takes, said before it ends, so that nobody reloads or restarts meanwhile.
+const TAKES = { Build: 'about 12 s', Check: 'about 2 to 3 minutes', Play: 'some seconds; up to a minute when a closed client is still held', 'Stack start': 'about 5 s', 'Stack stop': 'some seconds' };
+// What a job's log says, in one line: the result first, the whole log folded under it.
+function jobWords(j) {
+  const lines = j.log.split('\n').filter(l => l.trim());
+  if (j.exit == null) return null;
+  if (j.exit !== 0) {
+    const why = [...lines].reverse().find(l => /^FAILED|^Error|^error|did not|^gm-|cannot/.test(l)) || lines[lines.length - 1] || 'no word why';
+    if (j.name === 'Check') { const n = lines.filter(l => /\bFAULT\b/.test(l) && !/NOT A FAULT/.test(l)).length; return `The check found ${n} fault${n === 1 ? '' : 's'} in ${j.seconds.toFixed(0)} s (listed above).`; }
+    return `${j.name} failed: ${why.replace(/^FAILED: /, '')}`;
+  }
+  if (j.name === 'Build') {
+    const l = lines.find(l => /^land build \S+: \d+ solids/.test(l)) || '';
+    const mm = /(\d+) solids.*?(\d+) instances, (\d+) places/.exec(l);
+    return mm ? `Built in ${j.seconds.toFixed(1)} s: ${(+mm[1]).toLocaleString()} solids, ${(+mm[2]).toLocaleString()} instances, ${mm[3]} places. The plan is drawn anew.` : `Built in ${j.seconds.toFixed(1)} s.`;
+  }
+  if (j.name === 'Check') return `The check found no fault (${j.seconds.toFixed(0)} s).`;
+  if (j.name === 'Play') return lines.some(l => /gm-client started/.test(l)) ? `The client is open (${j.seconds.toFixed(0)} s).` : `Done in ${j.seconds.toFixed(1)} s.`;
+  return `Done in ${j.seconds.toFixed(1)} s.`;
+}
+let jobStarted = null, jobTick = null;
 function showJob(j) {
   const name = $('jobname'), log = $('log');
   if (!j) { name.textContent = 'Nothing runs.'; log.textContent = ''; return; }
-  name.innerHTML = `${esc(j.name)}: ${j.exit == null ? 'running…' : j.exit === 0 ? `<span class="ok">done</span> in ${j.seconds.toFixed(1)} s` : `<span class="bad">failed (exit ${j.exit})</span> after ${j.seconds.toFixed(1)} s`}`;
+  if (j.exit == null) {
+    if (!jobStarted) jobStarted = Date.now() - 500;
+    const secs = Math.floor((Date.now() - jobStarted) / 1000);
+    name.innerHTML = `${esc(j.name)}: running, ${secs} s so far (${TAKES[j.name] || 'a while'})…`;
+    if (!jobTick) jobTick = setInterval(() => { const jj = S.job && S.job.job; if (jj && jj.exit == null) showJob(jj); else { clearInterval(jobTick); jobTick = null; } }, 1000);
+  } else {
+    jobStarted = null;
+    name.innerHTML = `<span class="${j.exit === 0 ? 'ok' : 'bad'}">${esc(jobWords(j))}</span>`;
+  }
   const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
   log.textContent = j.log;
   if (atBottom) log.scrollTop = log.scrollHeight;
+  $('logBox').open = j.exit == null || j.exit !== 0;
   if (j.name === 'Check') faultsFrom(j.log);
   for (const b of ['bBuild', 'bCheck', 'bPlay', 'bStop']) $(b).disabled = j.exit == null;
 }
@@ -609,7 +729,7 @@ function faultsFrom(log) {
   const out = [];
   for (const line of log.split('\n')) {
     // The check prints "land check: FAULT: ..."; the job's own end "FAILED: ...".
-    if (!/\bFAULT\b/.test(line) && !line.startsWith('FAILED')) continue;
+    if ((!/\bFAULT\b/.test(line) && !line.startsWith('FAILED')) || /NOT A FAULT/.test(line)) continue;
     let at = null, mm;
     if ((mm = /\((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?) m\)/.exec(line))) at = [+mm[1] * U, +mm[2] * U];
     else if ((mm = /\((-?\d+(?:\.\d+)?), (-?\d+(?:\.\d+)?)\) u/.exec(line))) at = [+mm[1], +mm[2]];

@@ -213,13 +213,28 @@ impl Built {
     }
 }
 
+/// What a drawing needs of the built land: where it is, which build it is, its tiles' side.
+pub struct Drawn {
+    pub dir: PathBuf,
+    pub hash: u64,
+    pub side: u32,
+}
+
+/// The most a picture may be: pixels (a window of 4,096 by 4,096), and tiles at once (the
+/// zone's own window at 2 m a pixel and coarser; a few tiles finer). A request past these is
+/// refused before anything is drawn (a whole land at 0.0625 m a pixel would be 49,000 by
+/// 53,000 pixels and eat the machine).
+pub const MAX_PIXELS: f64 = 4096.0 * 4096.0;
+pub const MAX_TILES_FINE: i64 = 16;
+pub const MAX_TILES_COARSE: i64 = 400;
+
 /// A plan of a window of tiles at `scale` metres a pixel, drawn once by `gm-tools land
 /// picture` and kept under the editor's scratch directory by the land's hash: the frame is
 /// the tiles' (`x0 = c0 * side`, `y0 = r0 * side`; rows from the north). The file's path.
 pub fn picture(
     gm_tools: &Path,
     root: &Path,
-    built: &Built,
+    built: &Drawn,
     cache: &Path,
     tiles: [i32; 4],
     scale: f64,
@@ -227,8 +242,21 @@ pub fn picture(
     if tiles[0] > tiles[1] || tiles[2] > tiles[3] {
         bail!("an empty window of tiles");
     }
-    if !(0.0625..=16.0).contains(&scale) {
-        bail!("a scale of {scale} m a pixel is not drawn");
+    if !(0.25..=16.0).contains(&scale) {
+        bail!("a scale of {scale} m a pixel is not drawn (0.25 to 16)");
+    }
+    let n = i64::from(tiles[1] - tiles[0] + 1) * i64::from(tiles[3] - tiles[2] + 1);
+    let most = if scale >= 2.0 {
+        MAX_TILES_COARSE
+    } else {
+        MAX_TILES_FINE
+    };
+    if n > most {
+        bail!("{n} tiles at {scale} m a pixel: at most {most} are drawn at once");
+    }
+    let px_a_tile = f64::from(built.side) / (32.0 * scale);
+    if n as f64 * px_a_tile * px_a_tile > MAX_PIXELS {
+        bail!("{n} tiles at {scale} m a pixel would be more than 4,096 by 4,096 pixels: not drawn");
     }
     std::fs::create_dir_all(cache)?;
     let out = cache.join(format!(

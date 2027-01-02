@@ -61,7 +61,8 @@ pub struct Journal {
     pub entries: Vec<Entry>,
 }
 
-/// The clock as "YYYY-MM-DD HH:MM:SS" in UTC (no dependency: from the epoch by hand).
+/// The clock as "YYYY-MM-DD HH:MM:SS" in this machine's local time (no dependency: from the
+/// epoch by hand, the zone's offset asked of `date` once).
 pub fn now() -> String {
     stamp(
         std::time::SystemTime::now()
@@ -71,8 +72,29 @@ pub fn now() -> String {
     )
 }
 
-/// Seconds since the epoch as "YYYY-MM-DD HH:MM:SS" (UTC).
+/// The machine's offset from UTC in seconds (`date +%z`), read once; 0 when it cannot be read.
+fn local_offset() -> i64 {
+    static OFFSET: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *OFFSET.get_or_init(|| {
+        let out = Command::new("date").arg("+%z").output().ok();
+        let text = out
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        let b = text.as_bytes();
+        if b.len() == 5 && (b[0] == b'+' || b[0] == b'-') {
+            let h: i64 = text[1..3].parse().unwrap_or(0);
+            let m: i64 = text[3..5].parse().unwrap_or(0);
+            let v = h * 3600 + m * 60;
+            if b[0] == b'-' { -v } else { v }
+        } else {
+            0
+        }
+    })
+}
+
+/// Seconds since the epoch as "YYYY-MM-DD HH:MM:SS" in local time.
 pub fn stamp(secs: u64) -> String {
+    let secs = (secs as i64 + local_offset()).max(0) as u64;
     let days = secs / 86400;
     let (h, m, s) = ((secs / 3600) % 24, (secs / 60) % 60, secs % 60);
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).

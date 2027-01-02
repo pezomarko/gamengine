@@ -83,6 +83,25 @@ The page's port is 28000 plus the slot, outside the slot's own twenty (26000 + 2
   character and arrives at the Gateway; the client writes the character's name into the
   slot's settings, and the next Play sets it down where he pointed.
 
+What the first tester found, cured 2027-01-02 (the same day): a picture request is capped
+in the server (at most 16 tiles at a fine scale, 400 at 2 m and coarser, 4,096 by 4,096
+pixels; a whole land at 0.0625 m a pixel had eaten 2.6 GB), and the land's lock is not held
+while a picture is drawn; the first start builds the land by itself (about 12 s) and says so;
+a second start on a taken port says the editor runs already; a bad spot request is refused and
+the spot stays; the hub's colour codes are stripped from the job's log. Play's client signs in
+by itself when the page was given the password (kept in memory for this start only, never
+written) and the slot's settings remember the account and the character (the client's own
+`--user`, `--password`, `--character`); "Close client" asks the client to end first, and Play
+waits, saying so, while the hub still holds a just-closed character as playing (up to a
+minute). The wrapper stops the slot's stack whole when it ends (Ctrl+C, a closed terminal),
+and a start that finds a half stack (its Postgres up, its hub down) stops it and says so.
+On the page: a thing or a built instance under the click wins over the area that holds it (an
+area answers at its edge, or when nothing else is there); a job's result comes first in plain
+words with the whole log folded under it, a running job shows its elapsed time and what it
+takes; a north arrow, a scale bar, the pieces' names at every scale, the newcomers' arrival
+marked; the picked panel says in a sentence what a thing is, whose, where in metres and which
+way it faces, the row's cells folded under it; every time shown is the machine's local time.
+
 ## 5. Changing things (slice 2, 2027-01-02)
 
 A row of `dressing.csv` or `buildings.csv`, or a `gm_creature` block of `entities.map.txt`,

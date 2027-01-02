@@ -53,6 +53,9 @@ struct State {
     journal: Mutex<Journal>,
     /// The pack's models, the content's creatures, the words' names.
     lists: Lists,
+    /// The player's password for the client to sign in with, given once in the page and kept
+    /// in memory only (never written, never answered).
+    password: Mutex<Option<String>>,
 }
 
 fn usage() -> ! {
@@ -141,11 +144,15 @@ fn main() -> Result<()> {
             );
             Some(b)
         }
-        Err(e) => {
-            eprintln!("gm-editor: no built land yet ({e:#}): press Build in the page");
+        Err(_) => {
+            eprintln!(
+                "gm-editor: no land built yet in {}: building it now (about 12 s)",
+                setup.land().display()
+            );
             None
         }
     };
+    let first_build = built.is_none();
     let journal = Journal::load(&setup.scratch().join("journal.json"));
     let lists = edit::lists(&setup.root);
     eprintln!(
@@ -165,9 +172,25 @@ fn main() -> Result<()> {
         spot: Mutex::new(None),
         journal: Mutex::new(journal),
         lists,
+        password: Mutex::new(None),
     });
-    let listener =
-        TcpListener::bind(&address).with_context(|| format!("listening on {address}"))?;
+    let listener = match TcpListener::bind(&address) {
+        Ok(l) => l,
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            bail!(
+                "gm-editor seems to be running already on http://{address}/ (the port is taken): use the page its own terminal printed, or end it first"
+            );
+        }
+        Err(e) => return Err(e).with_context(|| format!("listening on {address}")),
+    };
+    if first_build {
+        let st = state.clone();
+        jobs::start(&state.jobs, "Build", move |j| {
+            jobs::build(&st.setup, j)?;
+            reload_land(&st);
+            Ok(())
+        })?;
+    }
     println!("gm-editor: the page is http://{address}/?token={token}");
     println!(
         "gm-editor: zone {} of {}, slot {}",
@@ -403,13 +426,18 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 num_arg(req, "r1")? as i32,
             ];
             let scale = num_arg(req, "scale")?;
-            let built = s.built.lock().unwrap();
-            let b = built.as_ref().ok_or_else(|| anyhow!("no built land"))?;
+            // The land's lock is held only to read where it is and which build it is: the
+            // drawing runs without it, so that nothing else waits for the draw.
+            let (dir, hash, side) = {
+                let built = s.built.lock().unwrap();
+                let b = built.as_ref().ok_or_else(|| anyhow!("no built land"))?;
+                (b.dir.clone(), b.hash, b.side)
+            };
             let cache = s.setup.scratch().join("plans");
             let path = land::picture(
                 &s.setup.bin("gm-tools"),
                 &s.setup.root,
-                b,
+                &land::Drawn { dir, hash, side },
                 &cache,
                 tiles,
                 scale,
@@ -436,20 +464,37 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             Ok(Response::json(&json!({"ok": true})))
         }
         ("POST", "/api/spot") => {
+            // `{"x": .., "y": .., "yaw": ..}` sets the spot; `{"clear": true}` clears it;
+            // anything else is refused and the spot stays.
             let v = body_json(req)?;
-            let spot = match (f(&v, "x"), f(&v, "y")) {
-                (Some(x), Some(y)) => {
-                    let built = s.built.lock().unwrap();
-                    let z = f(&v, "z").or_else(|| built.as_ref().and_then(|b| b.height(x, y)));
-                    let z = z.ok_or_else(|| {
-                        anyhow!("no ground under ({x}, {y}): build the land first")
-                    })?;
-                    Some([x, y, z + 26.0, f(&v, "yaw").unwrap_or(0.0)])
-                }
-                _ => None,
+            let spot = if v.get("clear").and_then(Value::as_bool) == Some(true) {
+                None
+            } else {
+                let (x, y) = (
+                    f(&v, "x")
+                        .ok_or_else(|| anyhow!("the spot needs x and y (units), or clear: true"))?,
+                    f(&v, "y")
+                        .ok_or_else(|| anyhow!("the spot needs x and y (units), or clear: true"))?,
+                );
+                let built = s.built.lock().unwrap();
+                let z = f(&v, "z").or_else(|| built.as_ref().and_then(|b| b.height(x, y)));
+                let z = z.ok_or_else(|| {
+                    anyhow!("no ground under ({x:.0}, {y:.0}): off the land, or not built yet")
+                })?;
+                Some([x, y, z + 26.0, f(&v, "yaw").unwrap_or(0.0)])
             };
             *s.spot.lock().unwrap() = spot;
             Ok(Response::json(&json!({"spot": spot})))
+        }
+        ("POST", "/api/play/password") => {
+            // Kept in memory for this start only, so that Play signs the client in.
+            let v = body_json(req)?;
+            let p = v
+                .get("password")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("password missing"))?;
+            *s.password.lock().unwrap() = (!p.is_empty()).then(|| p.to_string());
+            Ok(Response::json(&json!({"kept": !p.is_empty()})))
         }
         ("POST", "/api/play/start") => {
             let st = state.clone();
@@ -474,17 +519,16 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
             Ok(Response::json(&json!({"ok": true})))
         }
         ("POST", "/api/play/close") => {
-            // Only the client this program opened is ended, by its own handle.
+            // Only the client this program opened is ended, by its own handle: asked to end
+            // first (so that it logs out), ended outright after five seconds.
             let mut g = s.client.lock().unwrap();
-            let closed = match g.as_mut() {
+            let closed = match g.take() {
                 Some(c) => {
-                    let _ = c.kill();
-                    let _ = c.wait();
+                    jobs::close_client(c);
                     true
                 }
                 None => false,
             };
-            *g = None;
             Ok(Response::json(&json!({"closed": closed})))
         }
         ("POST", "/api/play") => {
@@ -521,7 +565,8 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
 }
 
 fn open_client(st: &State, j: &Jobs) -> Result<()> {
-    let child = jobs::play_client(&st.setup, j)?;
+    let password = st.password.lock().unwrap().clone();
+    let child = jobs::play_client(&st.setup, j, password.as_deref())?;
     *st.client.lock().unwrap() = Some(child);
     Ok(())
 }
@@ -608,5 +653,7 @@ fn play_json(s: &State) -> Value {
         "client": client_running(s),
         "display": s.setup.display,
         "sound": s.setup.sound,
+        "password": s.password.lock().unwrap().is_some(),
+        "email": jobs::email(&s.setup),
     })
 }

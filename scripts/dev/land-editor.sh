@@ -43,14 +43,30 @@ if [[ -n "$(find crates/gm-editor -newer target/release/gm-editor -type f 2>/dev
   cargo build --release --locked -p gm-editor || exit 1
 fi
 sound=(); [[ "$SOUND" == 1 ]] && sound=(--sound)
-# The URL is read from the first line the editor prints, and a browser opened on it.
-exec 3< <(target/release/gm-editor --root "$R" --zone "$ZONE" --slot "$SLOT" "${sound[@]}" "${REST[@]}" 2>&1)
-while IFS= read -r line <&3; do
-  echo "$line"
-  if [[ "$BROWSER" == 1 && "$line" == *"the page is http://"* ]]; then
-    url="${line#*the page is }"
-    if command -v xdg-open >/dev/null; then xdg-open "$url" >/dev/null 2>&1 &
-    else echo "land-editor: open $url in a browser"; fi
-    BROWSER=0
+# When this script ends (Ctrl+C, a closed terminal), the editor's stack on the slot is stopped
+# whole: the hub and the zones die with the editor, and the slot's Postgres would stay behind.
+stop_stack() {
+  trap - INT TERM EXIT
+  [[ -n "${EDITOR_PID:-}" ]] && kill "$EDITOR_PID" 2>/dev/null
+  if scripts/dev/land-stack.sh status --slot "$SLOT" 2>/dev/null | /usr/bin/grep -q 'postgres: up'; then
+    echo "land-editor: stopping the stack on slot $SLOT"
+    scripts/dev/land-stack.sh stop --slot "$SLOT" >/dev/null 2>&1
   fi
-done
+}
+trap stop_stack INT TERM EXIT
+# The URL is read from the first line the editor prints, and a browser opened on it.
+open_on_url() {
+  local line
+  while IFS= read -r line; do
+    echo "$line"
+    if [[ "$BROWSER" == 1 && "$line" == *"the page is http://"* ]]; then
+      url="${line#*the page is }"
+      if command -v xdg-open >/dev/null; then xdg-open "$url" >/dev/null 2>&1 &
+      else echo "land-editor: open $url in a browser"; fi
+      BROWSER=0
+    fi
+  done
+}
+target/release/gm-editor --root "$R" --zone "$ZONE" --slot "$SLOT" "${sound[@]}" "${REST[@]}" > >(open_on_url) 2>&1 &
+EDITOR_PID=$!
+wait "$EDITOR_PID"

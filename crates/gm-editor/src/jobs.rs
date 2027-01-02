@@ -123,12 +123,32 @@ fn pump(jobs: &Jobs, mut r: impl std::io::Read) {
         rest.extend_from_slice(&buf[..n]);
         while let Some(k) = rest.iter().position(|&b| b == b'\n') {
             let line: Vec<u8> = rest.drain(..=k).collect();
-            append(jobs, &String::from_utf8_lossy(&line));
+            append(jobs, &plain(&String::from_utf8_lossy(&line)));
         }
     }
     if !rest.is_empty() {
-        append(jobs, &String::from_utf8_lossy(&rest));
+        append(jobs, &plain(&String::from_utf8_lossy(&rest)));
     }
+}
+
+/// A line without the terminal's colour codes (`ESC [ ... m`, as the hub and the zones
+/// print them).
+fn plain(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' && chars.peek() == Some(&'[') {
+            chars.next();
+            for d in chars.by_ref() {
+                if d.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+            continue;
+        }
+        out.push(c);
+    }
+    out
 }
 
 /// Start `name` unless a job runs; `work` runs on a thread and its result ends the job.
@@ -216,16 +236,35 @@ pub fn check(setup: &Setup, jobs: &Jobs) -> Result<()> {
     Ok(())
 }
 
-/// Whether the slot's stack is up.
-pub fn stack_up(setup: &Setup) -> bool {
+/// The slot's stack: up (the hub runs), half (its Postgres runs but not its hub), or down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stack {
+    Up,
+    Half,
+    Down,
+}
+
+pub fn stack_state(setup: &Setup) -> Stack {
     let out = setup
         .stack()
         .args(["status", "--slot", &setup.slot.to_string()])
         .output();
-    match out {
-        Ok(o) => String::from_utf8_lossy(&o.stdout).contains("hub: up"),
-        Err(_) => false,
+    let text = match out {
+        Ok(o) => String::from_utf8_lossy(&o.stdout).into_owned(),
+        Err(_) => return Stack::Down,
+    };
+    if text.contains("hub: up") {
+        Stack::Up
+    } else if text.contains("postgres: up") {
+        Stack::Half
+    } else {
+        Stack::Down
     }
+}
+
+/// Whether the slot's stack is up.
+pub fn stack_up(setup: &Setup) -> bool {
+    stack_state(setup) == Stack::Up
 }
 
 /// The land the stack was started on, by the slot's `land` file.
@@ -261,13 +300,25 @@ pub fn play_start(setup: &Setup, jobs: &Jobs) -> Result<()> {
     let was = std::fs::read_to_string(stack_hash_file(setup))
         .ok()
         .and_then(|s| s.trim().parse::<u64>().ok());
-    if stack_up(setup) {
-        if was == have && stack_land(setup).is_some_and(|l| l == setup.lands().join("town")) {
-            append(jobs, "the stack is up on this land already");
-            return Ok(());
+    match stack_state(setup) {
+        Stack::Up => {
+            if was == have && stack_land(setup).is_some_and(|l| l == setup.lands().join("town")) {
+                append(jobs, "the stack is up on this land already");
+                return Ok(());
+            }
+            append(jobs, "the stack runs another land: stopping it");
+            play_stop(setup, jobs)?;
         }
-        append(jobs, "the stack runs another land: stopping it");
-        play_stop(setup, jobs)?;
+        Stack::Half => {
+            // The hub or the zones are gone but the slot's Postgres still runs (the editor was
+            // ended while its stack was up): stopped whole, then started anew.
+            append(
+                jobs,
+                "a half stack was found on the slot (its database up, its hub down): stopping it before the start",
+            );
+            play_stop(setup, jobs)?;
+        }
+        Stack::Down => {}
     }
     let fresh = !setup.slot_dir().join("pg").is_dir();
     let mut c = setup.stack();
@@ -317,34 +368,84 @@ fn settings_for_play(setup: &Setup) -> Result<PathBuf> {
     Ok(path)
 }
 
-/// The character the slot's client last played, from its settings file.
-pub fn character(setup: &Setup) -> Option<String> {
+/// A value of the slot's client settings file (`character`, `email`), as the client wrote it.
+fn setting(setup: &Setup, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(setup.slot_dir().join("settings.toml")).ok()?;
-    let line = text
-        .lines()
-        .find(|l| l.trim_start().starts_with("character"))?;
+    let line = text.lines().find(|l| {
+        l.trim_start()
+            .strip_prefix(key)
+            .is_some_and(|r| r.trim_start().starts_with('='))
+    })?;
     let v = line.split_once('=')?.1.trim().trim_matches('"').to_string();
     (!v.is_empty()).then_some(v)
 }
 
-/// The character set down at a place of the land (offline: the client must be closed).
+/// The character the slot's client last played, from its settings file.
+pub fn character(setup: &Setup) -> Option<String> {
+    setting(setup, "character")
+}
+
+/// The account the slot's client last signed in with.
+pub fn email(setup: &Setup) -> Option<String> {
+    setting(setup, "email")
+}
+
+/// The character set down at a place of the land. The hub places only a character that is
+/// out of the game, and holds one whose client was ended without a logout for up to about a
+/// minute: the placing is tried again every three seconds for that long, with a word in the
+/// log while it waits.
 pub fn play_place(setup: &Setup, jobs: &Jobs, at: [f64; 3], yaw: f64) -> Result<()> {
     let name = character(setup).ok_or_else(|| {
         anyhow!("no character yet: open the client once, make an account and a character, and leave it; then press Play again")
     })?;
-    let mut c = setup.stack();
-    c.args(["place", "--slot", &setup.slot.to_string(), "--", &name])
-        .arg(format!("{:.1},{:.1},{:.1}", at[0], at[1], at[2]))
-        .arg(format!("{yaw:.1}"));
-    if run(jobs, c)? != 0 {
-        bail!("{name} was not placed (is the client still open? it must be closed)");
+    let mut tries = 0;
+    loop {
+        let mut c = setup.stack();
+        c.args(["place", "--slot", &setup.slot.to_string(), "--", &name])
+            .arg(format!("{:.1},{:.1},{:.1}", at[0], at[1], at[2]))
+            .arg(format!("{yaw:.1}"));
+        if run(jobs, c)? == 0 {
+            return Ok(());
+        }
+        tries += 1;
+        if tries >= 24 {
+            bail!(
+                "{name} was not placed in a minute: the hub still holds it as playing (is a client of it open somewhere?)"
+            );
+        }
+        if tries == 1 {
+            append(
+                jobs,
+                "the hub still holds the character as playing (a client just closed lets go after up to a minute): waiting for it",
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_secs(3));
     }
-    Ok(())
+}
+
+/// The client the editor opened, ended: asked to end first (SIGINT, so that it logs out and
+/// the hub lets the character go at once), ended outright after five seconds.
+pub fn close_client(mut child: std::process::Child) {
+    let _ = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status();
+    for _ in 0..50 {
+        if let Ok(Some(_)) = child.try_wait() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 /// The client opened on the slot's stack: a window on the display the editor was told, or
 /// its own. The child, so that the editor knows while it runs.
-pub fn play_client(setup: &Setup, jobs: &Jobs) -> Result<std::process::Child> {
+pub fn play_client(
+    setup: &Setup,
+    jobs: &Jobs,
+    password: Option<&str>,
+) -> Result<std::process::Child> {
     let settings = setup.slot_dir().join("settings.toml");
     if !settings.is_file() {
         bail!("no stack on slot {}: start it first", setup.slot);
@@ -354,8 +455,22 @@ pub fn play_client(setup: &Setup, jobs: &Jobs) -> Result<std::process::Child> {
         .arg("--settings")
         .arg(&settings)
         .args(["--size", "1920x1080", "--lands-dir"])
-        .arg(setup.lands())
-        .stdin(Stdio::null())
+        .arg(setup.lands());
+    // Signed in straight away when the page was given the password and the settings file
+    // remembers the account and the character (the client's own --user/--password/--character).
+    if let (Some(p), Some(e), Some(ch)) = (password, email(setup), character(setup)) {
+        let hub = setting(setup, "hub").unwrap_or_default();
+        c.args(["--hub", &hub, "--hub-cert"])
+            .arg(setup.slot_dir().join("hub.der"))
+            .args(["--user", &e, "--password", p, "--character", &ch]);
+        append(jobs, &format!("the client signs in as {e}, character {ch}"));
+    } else if password.is_some() {
+        append(
+            jobs,
+            "the password is kept, but the settings file has no account or character yet: sign in once by hand",
+        );
+    }
+    c.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     if let Some(d) = &setup.display {
