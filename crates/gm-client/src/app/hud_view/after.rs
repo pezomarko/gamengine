@@ -302,7 +302,10 @@ mod tests {
         };
         let on_foot = "The Arena is open to you. Its door is in the City: go there on foot.";
         assert_eq!(said("town", &foot), on_foot);
-        assert!(said("town", &[]).ends_with("Travel goes there."));
+        for here in ["town", "dungeon"] {
+            let by_travel = "The Arena is open to you. Travel goes there.";
+            assert_eq!(said(here, &[]), by_travel);
+        }
         assert!(!said("arena", &foot).contains("foot"));
     }
 
