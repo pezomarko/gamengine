@@ -388,8 +388,12 @@ mod tests {
         let built = root.join("built/content");
         let manifest = std::fs::read(built.join("manifest.gmc")).expect("the bundle");
         let manifest = Manifest::decode(&manifest).expect("the bundle");
-        // (The dummy of the practice ground has none that hold.)
-        let looks = manifest.avatars.iter().filter(|a| a.key != "dummy");
+        // (The dummy of the practice ground has none that hold. A generated creature, whose
+        // picture lies in gen3d/creatures, holds what its row gives it and not every weapon:
+        // CONTENT.md 7.10, `gm_model::grip`'s tests.)
+        let pictures = root.join("gen3d/creatures");
+        let generated = |key: &str| pictures.join(format!("{key}.jpg")).exists();
+        let looks = (manifest.avatars.iter()).filter(|a| a.key != "dummy" && !generated(&a.key));
         let world = load(&Asked {
             content: &root.join("content"),
             built: &built,

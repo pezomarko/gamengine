@@ -1466,6 +1466,30 @@ line = "Spits thorns that leave venom in you. It stays until you wash it off."
 tip = ""
 tip_venom = "The venom killed you, not the thorn. Wash it off at the shrine, and guard the stones."
 
+[creature.ogre]
+name = "Ogre"
+a = "an ogre"
+line = "Huge and slow, with a stone maul. His stomp shakes everyone beside him."
+tip = "He is slow to lift the maul. Step out while it is over his head."
+
+[creature.skeleton]
+name = "Skeleton"
+a = "a skeleton"
+line = "Old bones in old iron, with a sword and a shield."
+tip = "It parries. Hit it while its own sword is on the way down."
+
+[creature.goblin]
+name = "Goblin"
+a = "a goblin"
+line = "Small, quick, and never stands still. It throws knives from behind the others."
+tip = "It dashes in and out. Hold your guard and strike when it lands."
+
+[creature.ghoul]
+name = "Ghoul"
+a = "a ghoul"
+line = "A dead man who got up again. He has only his hands, and he does not tire."
+tip = "He has to reach you. Keep a step away and hit first."
+
 [creature.warden]
 name = "The Warden"
 a = "the Warden"

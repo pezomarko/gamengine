@@ -910,7 +910,8 @@ off). Now:
 | shield (shield, buckler, tower shield) | the left grip | before the left side, its face forward | |
 | focus (the book) | the left grip | before the left hip on the move; standing, its bearer's own idle | |
 
-A test draws every prop of a hold on every body of the bundle through every stride
+A test draws every prop of a hold on every body of the bundle *(2027-01-02: but the generated
+creatures of CONTENT.md 7.10, each of which is held to the weapon its own row gives it)* through every stride
 (standing, walking, jogging, sprinting, in the air, dashing) and in its guard and its
 parry, standing and striding, and finds the line of its haft outside the body's head (a ball round the head's own vertices, and two units) and
 outside its trunk (`gm_model::grip`'s tests). What it does not look at: an arm or a leg

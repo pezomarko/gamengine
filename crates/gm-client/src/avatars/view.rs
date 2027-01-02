@@ -198,6 +198,14 @@ mod tests {
         std::fs::read(format!("{dir}{what}")).expect(what)
     }
 
+    /// The generated creatures (CONTENT.md 7.10): nobody looks out of their eyes.
+    fn generated(file: &str) -> bool {
+        let home = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/gen3d/creatures");
+        std::path::Path::new(home)
+            .join(file.replace(".gmm", ".jpg"))
+            .exists()
+    }
+
     /// Every body of the bundle that has two arms.
     fn bodies() -> Vec<(String, Model)> {
         let dir = concat!(
@@ -208,6 +216,7 @@ mod tests {
             .expect("avatars")
             .filter_map(|e| e.ok()?.file_name().into_string().ok())
             .filter(|n| n.ends_with(".gmm") && !n.ends_with(".etc.gmm"))
+            .filter(|n| !generated(n))
             .collect();
         keys.sort();
         let arms = 1u64 << bone::PROP_L | 1 << bone::PROP_R;

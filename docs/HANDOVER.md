@@ -648,6 +648,7 @@ condition the project cannot meet (the table with each licence is CONTENT.md 7.8
 
 - InstantMesh: needs weights that are non-commercial; 16 GB and more.
 - TRELLIS and TRELLIS.2: their export goes through non-commercial renderers; 16 and 24 GB.
+  *(2027-01-02: TRELLIS.2 is used without its export, on a rented card: CONTENT.md 7.10.)*
 - Hunyuan3D: its licence does not apply in the European Union.
 - Stable Fast 3D and SPAR3D: by their stated 6 to 10 GB they would fit an 8 GB card, and
   they make a textured, unwrapped mesh, which is what this method lacks most. Their licence is
