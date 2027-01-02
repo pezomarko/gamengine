@@ -42,6 +42,9 @@ pub const RUN_CYCLE_UNITS: f32 = 160.0;
 pub const FULL_SPEED: f32 = 300.0;
 /// Time a body takes to fall when it dies.
 const FALL_SECS: f32 = 0.45;
+/// How long a body that is dead when it is first seen has been so: longer than any fall, so
+/// that it lies in the last pose of whatever its death is drawn by.
+const LONG_DEAD: f32 = 3600.0;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AnimInput {
@@ -846,11 +849,13 @@ impl Default for Animator {
 }
 
 impl Animator {
+    /// A body first seen in `state`. One that is dead by then lies where it fell: only a
+    /// death that comes over a body in sight is a fall.
     pub fn new(state: u8) -> Animator {
         Animator {
             state,
             crouched: false,
-            t: 0.0,
+            t: if state == anim::DEAD { LONG_DEAD } else { 0.0 },
             whole: 0.0,
             cycle: 0.0,
             from: Pose::REST,
@@ -1646,6 +1651,45 @@ mod tests {
             "head {head:?} hips {hips:?}"
         );
         assert!(head.x < -10.0, "it fell backward: {head:?}");
+    }
+
+    /// TB-281: the Warden and his venomers died again each time one came back to them. A body
+    /// first seen dead lies at the end of its fall on its first frame, by the set's clip and
+    /// by the procedural pose alike; one that dies in sight falls, once.
+    #[test]
+    fn a_body_first_seen_dead_lies_and_one_that_dies_in_sight_falls() {
+        let mut set = made_up_set();
+        set.plays
+            .push(crate::clips::Play::plain(anim::DEAD, hold::ANY, 0, 0));
+        for clips in [None, Some(&set)] {
+            let motion = Motion {
+                clips,
+                ..Motion::NONE
+            };
+            let step = |a: &mut Animator, state: u8| {
+                a.advance_motion(
+                    state,
+                    false,
+                    1.0 / 60.0,
+                    Vec3::ZERO,
+                    0.0,
+                    29.0,
+                    0.0,
+                    &motion,
+                )
+            };
+            let mut seen = Animator::new(anim::IDLE);
+            step(&mut seen, anim::IDLE);
+            let falls: Vec<Pose> = (0..600).map(|_| step(&mut seen, anim::DEAD)).collect();
+            let lies = *falls.last().unwrap();
+            assert_ne!(falls[0], lies, "it stood");
+            assert_ne!(falls[12], lies, "and falls");
+            assert_eq!(falls[500], lies, "and has fallen once");
+            let mut found = Animator::new(anim::DEAD);
+            for frame in 0..60 {
+                assert_eq!(step(&mut found, anim::DEAD), lies, "frame {frame}");
+            }
+        }
     }
 
     #[test]

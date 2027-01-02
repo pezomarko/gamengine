@@ -582,7 +582,6 @@ impl App {
             // Offline there is no mover: the keys draw the squat, on the ground or off it.
             crouched: self.input.holds(Style::Fps, keys::Action::Crouch),
             frame: 1,
-            aspects: 0,
             body: None,
             named: None,
             status: 0,
@@ -715,7 +714,7 @@ impl App {
 
     /// The scene staged for the renderer: the models revoked, the own avatar pinned, the
     /// props and the official avatars that arrived, the view model, the bodies with the
-    /// rings of their aspects, the effects, the crowd. Returns the view-projection.
+    /// rings of their sides, the effects, the crowd. Returns the view-projection.
     fn stage_scene(&mut self, frame_dt: f32, camera: Vec3, cam_yaw: f32, cam_pitch: f32) -> Mat4 {
         // Online the land is held about the body once the zone has placed it.
         let placed = self.online.is_none() || self.in_zone();
@@ -868,15 +867,6 @@ impl App {
                     &mut self.scene.fx,
                     body.origin + Vec3::Z * Hull::Player.mins().z,
                     ring,
-                );
-            }
-            // The ring of its aspects at its feet (MODELS.md 9, LOOK.md 13).
-            if standing && body.aspects != 0 {
-                crate::fx::aspect_ring(
-                    &mut self.scene.fx,
-                    body.origin + Vec3::Z * Hull::Player.mins().z,
-                    body.yaw,
-                    body.aspects,
                 );
             }
         }

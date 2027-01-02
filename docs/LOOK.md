@@ -2187,7 +2187,7 @@ numbers, the bullet's mark and the rings stay code.)
 | the zone says another's hand landed on another body, or another's Regen gave one health back (since v32) | a small, pale number where it landed or over the head, and the spark (13.13); nothing for a block |
 | the zone says the own hand landed, since v13 | the number and a spark **where the blow landed** (13.11), not over the head |
 | a bullet meets the world | a dark mark on the surface for twenty seconds (13.11, MODES.md 10.2) |
-| always | **the ring of its aspects** at a body's feet (one colour, or a half each) instead of v1's square plate |
+| always | nothing of its elements at a body's feet since 2027-01-01 (until then a ring in their colours; the HUD says them) |
 
 Colours: the own swing warm white, a friend's blue, anybody else's orange-red.
 
@@ -2260,8 +2260,19 @@ smear ("Weaponsmith Armour Outfitter" over one another, seen on the live town).
   way, "Weapon Rack", from thirty metres: racks side by side have one, over their middle.
 - **Rings by shape** (`fx::side_ring`, START.md 7.1: colour is never the only sign): the own
   body one whole gold line, a companion of the own squad a dashed blue one, the body whose
-  plate the HUD shows (3.4) two red lines; drawn outside the ring of the body's elements
-  (MODELS.md 9), which stays.
+  plate the HUD shows (3.4) two red lines. It is the only ring at a body's feet: **the ring
+  of a body's elements inside it went on 2027-01-01** (the director: the HUD has them).
+- **The element beside a name over a head** (2027-01-01, the director: it overflowed its plate)
+  is a dot more than the name's capitals, on the name's line, inside the plate's rim at every
+  size of the HUD; until then it was 12 dots whatever the letters were.
+- **A body found dead lies** (2027-01-01, the director: the dungeon's dead fell again each time
+  one came back to them). Only a death that comes over a body in sight is a fall; one first drawn
+  dead, or back in sight after a frame or more without it, is in the last pose of its death at once.
+- **A body is drawn as itself or not at all** (2027-01-01, the director: the training dummy was
+  the Sorceress for the first second in the town). What stands in for a frame (CONTENT.md 3.2)
+  is for who has no look, or one that cannot be had; a body whose look the zone has not said, or
+  whose look a browser is still fetching, is not in the scene until it is here
+  (`looks::not_itself_yet`).
 - **The numbers** (13.8): what the own hand dealt in `Style::Big`, with "Weak!" or
   "Resisted" after it in small print where the blow's element met its match in the body it
   landed on: the zone's word (`FromZone::Hit::matchup`, PROTOCOL.md 48; until 2026-12-24
@@ -3752,7 +3763,7 @@ WLD-5); the air comes first because it is the largest surface of every frame.
   nor sinks into a riser; where the ground under a point of the rim is further off than
   that (a ledge, a wall) the shadow ends there. Beyond 1,400 units from the eye it lies
   flat (one trace a body instead of nine). The paperdoll's bodies have a flat one at their
-  feet. It is drawn first among the effects: the ring of a body's aspects lies over it.
+  feet. It is drawn first among the effects: the ring of a body's side lies over it.
 - **Fires.** A `gm_flame` burns as a forge and a campfire do (13.1: glints and embers,
   nothing kept): a torch's (size 1) a third of a campfire's across and a tongue, not a bed
   of coals. The glow on the walls is the `light` entity the generator writes beside it.

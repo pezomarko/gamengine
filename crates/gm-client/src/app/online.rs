@@ -4056,8 +4056,16 @@ impl App {
         let stance = facing.stance(e.anim, travel, frame_dt);
         let yaw = facing.turn(look, travel, stance, free, frame_dt);
         crate::trace::told(e.id, || trace_name(o, e.id), e.yaw, e.vel);
-        let look = o.looks.get(&e.id).copied().unwrap_or_default();
+        let look = o.looks.get(&e.id).copied();
         let body = o.bodies.get(&e.id).copied();
+        // (Asked for before it is waited for: in a browser the asking begins the fetch.)
+        let named = look
+            .and_then(|look| named_look(&mut self.content, self.active.as_mut(), &o.props, look));
+        let who = (body, frame);
+        if not_itself_yet(&self.content, o.pack.as_ref(), &o.props, look, who) {
+            return;
+        }
+        let look = look.unwrap_or_default();
         let wearer = wearing_as(&self.content, o.pack.as_ref(), &o.props, look, body);
         let worn = worn_overlay(
             &mut self.content,
@@ -4082,10 +4090,9 @@ impl App {
             pitch: e.pitch,
             anim,
             body,
-            named: named_look(&mut self.content, self.active.as_mut(), &o.props, look),
+            named,
             crouched: e.flags & gm_net::snapshot::flags::CROUCHED != 0,
             frame,
-            aspects,
             status: e.status,
             model: o.names.get(&e.id).and_then(|n| n.2),
             distance: (e.pos - camera).length(),
@@ -4356,6 +4363,10 @@ impl App {
                     stall.frame,
                 );
                 keeper.named = named_look(content, self.active.as_mut(), props, look);
+                let who = (stall.body, stall.frame);
+                if not_itself_yet(content, o.pack.as_ref(), props, Some(look), who) {
+                    continue;
+                }
                 keeper.prop = held_prop(content, self.active.as_mut(), props, look);
                 keeper.off = off_prop(content, self.active.as_mut(), props, look);
                 self.scene.bodies.push(keeper);
@@ -5021,6 +5032,11 @@ impl App {
         let build = &c.sheet.build;
         let look = o.looks.get(&c.my_id).copied().unwrap_or_default();
         let frame = gm_model::rig::frame_index(build.frame);
+        // (Nobody until its look is here, as with every other body: `not_itself_yet`.)
+        let key = body_key(o.pack.as_ref(), build.body);
+        if self.content.look_to_come(key, frame) {
+            return None;
+        }
         let worn = worn_overlay(
             &mut self.content,
             self.active.as_mut(),
@@ -5048,7 +5064,6 @@ impl App {
             // (MODES.md 12).
             crouched: c.mover.crouched || c.mover.duck > 0.0,
             frame,
-            aspects: build.aspects.0,
             status: c.mover.statuses.mask(),
             model: o.names.get(&c.my_id).and_then(|n| n.2),
             distance: 0.0,

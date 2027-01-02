@@ -961,6 +961,42 @@ fn a_fingers_buttons_stay_where_they_are() {
     }
 }
 
+/// TB-280: the element beside a name over a head stands on the name's line, a little larger
+/// than its capitals, and inside the plate with two dots of rim over it and under it, at
+/// every size of the HUD.
+#[test]
+fn an_element_over_a_head_is_inside_its_name_s_plate() {
+    for size in [
+        (1280.0, 720.0),
+        (1920.0, 1080.0),
+        (2560.0, 1384.0),
+        (3840.0, 2160.0),
+    ] {
+        let mut canvas = Recorder::with_bundle(size.0, size.1);
+        let mut state = ui::UiState::default();
+        let input = UiInput::default();
+        let ui = Ui::begin(&mut canvas, &mut state, &input, "hud", PANEL_UNITS);
+        let row = tags();
+        let placed = place_tags(&ui, view_of(size), row.iter().collect(), false, &[], &[]);
+        let marked: Vec<_> = placed.iter().filter(|p| p.tag.element.is_some()).collect();
+        assert!(!marked.is_empty());
+        let (side, capitals) = (element_side(&ui), ascent(&ui, Style::Small));
+        assert!(
+            side >= capitals && side <= capitals + 1.5 * ui.scale,
+            "{side} {capitals}"
+        );
+        for p in marked {
+            let words = ui.measure(Style::Small, &p.tag.name);
+            assert!(
+                p.plate.h - side >= 4.0 * ui.scale,
+                "{side} in {:?}",
+                p.plate
+            );
+            assert!(p.plate.w >= 10.0 * ui.scale + side + words, "{:?}", p.plate);
+        }
+    }
+}
+
 /// LOOK.md 13: in a phone's frame the one picked has its name, however far, and the three
 /// nearest within eight metres; in the small face, without the element's picture; and over
 /// its head or not at all, never on what it names.
