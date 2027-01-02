@@ -6252,8 +6252,9 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   player who met him head-on in it could not pass (seen for 87 s at its inner mouth). Now he
   comes to a stand for a player only where his body shuts no way to one more body. **The
   walker's question is its own: a way is two walls facing each other across him** (along one
-  of four axes, both traces end on a wall and the walls' planes face each other; an inside
-  corner is no way) **under 120 units apart** (`people::ONE_SHUTS`: his 32 units anywhere
+  of four axes, both traces end on a wall the axis meets square on, within 25 degrees, and the
+  walls face each other; an inside corner is no way, nor the end of a way beyond it) **under
+  120 units apart** (`people::ONE_SHUTS`: his 32 units anywhere
   between walls 120 apart leave at least 44 on one side, and a body of 32 gets by), **and
   before its mouth it reaches 24 and 48 units** (with his middle 48 before it his body's edge
   is 32 before it, less than another needs to come out beside him). It is asked of the
@@ -6270,11 +6271,17 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   post, his hearth (22 units from the hearth's solid and 16 from the south wall, a corner) and
   his stop in the passage (56 units before the south door) places that shut one: he would
   have stopped for nobody in most of his kitchen. Their answer, steps and number are
-  unchanged. Looked at over the built first build (`GM_LAND=DIR cargo test -p gm-ai --lib
-  where_the_land -- --ignored --nocapture`): no stop of the three rounds shuts a way; of the
-  straight lines between the cook's stops, 11 points of 60 do (the south door and 48 units
-  either side; one more falls in the kitchen's wall beside its door, which the line crosses),
-  of the gardener's and the carpenter's none. With a player within his reach (the same
+  unchanged. It is asked where a body stands, its middle 24 units over the floor, so a table
+  (26 high) is a wall to it and a bench (18) is not. Looked at over the built first build
+  (`GM_LAND=DIR cargo test -p gm-ai --lib where_the_land -- --ignored --nocapture`, each
+  point let down to where a body stands): of the three rounds' stops one shuts a way, the
+  cook's post, 27 units south of the kitchen's work table and 56 north of its south wall (a
+  gap of 83; a row of the land, for whoever moves the post or the table); of the straight
+  lines between his stops 22 points of 60 do (the south door and 48 units either side, the
+  gaps of 83 and 95 round the work table, one point in the wall beside the kitchen's door,
+  which the line crosses); of the gardener's none, of the carpenter's 2 of 46 by his post.
+  So he stops for a player in the kitchen as before except in the gaps round the work table,
+  where he walks on. With a player within his reach (the same
   `people::faces`) he stands and turns to her at a stop, wherever the land put it, and on his
   way where he shuts nothing; where he would, he walks on along his round until he is clear
   and stands there. When somebody stands in his way there (a player or one of a squad; no
