@@ -83,7 +83,7 @@ waits for the acting director's word, because it changes the dungeon's balance.
 | Turn rate | 720°/s | no instant snap-aim |
 | Aim error | 1.5° standard deviation on every projectile, on top of the weapon's spread | leading a target is the hard part (PLAN.md 4.2) |
 | Decision rate | targets re-chosen every 8 ticks, a follower's place too (six companions of a zone a tick, section 14); line of sight to one body looked at every 4; a path planned again when its goal has moved 64 u or the body is stuck; steering every tick | the budget of section 14 |
-| Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc; a companion asks that of the moment the blow lands (2026-12-27, section 9) | friendly fire is always on; a companion that shoots its tank is worse than none |
+| Friendly fire | a mind does not release a projectile or a swing while an ally's capsule is in the line or the arc; a companion asks that of the moment the blow lands (2026-12-27, section 9); a sparring partner does not ask it: his blow touches nobody but his pupil, and a dummy beside the pupil held it back for good (2027-01-02, TB-337) | friendly fire is always on; a companion that shoots its tank is worse than none |
 
 The limits are the same for companions and creatures. Content tunes creatures by their stat
 block and kit, never by cheating minds.
