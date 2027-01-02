@@ -727,6 +727,7 @@ fn page_options(page: &crate::web::PageOptions) -> Result<Options, String> {
                 .push(<[f32; 2]>::try_from(n).map_err(|_| "route expects X,Y X,Y ...")?);
         }
     }
+    opts.walk_seconds = page.number("walk-seconds").unwrap_or(0.0) as f32;
     opts.land_far = page.number("land-far").map(|v| v as f32);
     opts.grown_cover = page.flag("grown-cover");
     Ok(opts)

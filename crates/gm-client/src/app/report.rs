@@ -16,12 +16,13 @@ impl App {
         if self.online.is_none() {
             let (at, v) = (self.sim.curr.origin, self.sim.curr.velocity);
             line.push_str(&format!(
-                " at={:.1},{:.1},{:.1} speed={:.0} on_ground={}",
+                " at={:.1},{:.1},{:.1} speed={:.0} on_ground={} walked={:.1}",
                 at.x,
                 at.y,
                 at.z,
                 v.truncate().length(),
-                self.sim.curr.on_ground as u8
+                self.sim.curr.on_ground as u8,
+                self.sim.walked
             ));
         }
         if let Some(land) = self.active.as_ref().and_then(|a| a.renderer.land.as_ref()) {

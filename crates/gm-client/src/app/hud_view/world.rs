@@ -35,6 +35,16 @@ pub(super) struct Placed<'t> {
     pub(super) plate: Rect,
     /// A sign's arm: the skin's chevron of the way it points.
     arrow: Option<&'static str>,
+    /// A giver's name with his mark at its left end (`asks_of`).
+    asks: bool,
+}
+
+/// A giver of questions with one not heard here (`HudFacts::asks`) has his mark on his own
+/// name, at its left end (START.md 5): it moves with the name when the names are set clear
+/// of each other, and never stands under another's (TB-294).
+fn asks_of(tag: &Tag, asks: &[(u32, Vec3)]) -> bool {
+    let giver = |id| asks.iter().any(|a| a.0 == id);
+    matches!(tag.side, TagSide::Body(_)) && tag.of.is_some_and(giver)
 }
 
 /// The names over the bodies and the boards (LOOK.md 13), under everything else of the
@@ -48,10 +58,16 @@ pub(super) struct Placed<'t> {
 ///
 /// A phone's frame (`phone`) has room for a few: there the one picked has its name and the few that are near (`few_tags`), in the small face and
 /// without the element's picture (the plate of the one fought tells it).
+///
+/// A giver of questions who waits (`asks`) has his mark on his name; where his name is not
+/// drawn (too far for one: the court sees brother Toma from 96 m) it stands alone over his
+/// head, but only a plate's height clear of every name and plate, so that it is read as
+/// nobody else's (START.md 5, TB-294).
 pub(super) fn hud_tags<C: HudCanvas>(
     ui: &mut Ui<'_, C>,
     vp: glam::Mat4,
     (tags, picked, stand): (&[Tag], Option<u32>, Vec3),
+    asks: &[(u32, Vec3)],
     way: &[Rect],
     still: &[Rect],
 ) {
@@ -64,11 +80,31 @@ pub(super) fn hud_tags<C: HudCanvas>(
     // (The small face as it is: under fingers small print is in the text's.)
     let fingers = ui.touch;
     ui.touch = fingers && !few;
+    let placed = place_tags(ui, vp, shown, few, asks, way, still);
     // The farthest first: a nearer plate lies over a farther one's health.
-    for p in place_tags(ui, vp, shown, few, way, still).iter().rev() {
+    for p in placed.iter().rev() {
         draw_tag(ui, p, few);
     }
     ui.touch = fingers;
+    let (s, (fw, fh)) = (ui.scale, ui.size());
+    let named = |id| placed.iter().any(|p| p.asks && p.tag.of == Some(id));
+    for &(id, at) in asks.iter().filter(|a| !named(a.0)) {
+        let Some((x, y)) = project(vp, (fw, fh), at) else {
+            continue;
+        };
+        let side = 20.0 * s;
+        let (mx, my) = ((x - side * 0.5).round(), (y - side - 28.0 * s).round());
+        let r = Rect::new(mx, my, side, side);
+        let mut near = placed
+            .iter()
+            .map(|p| p.plate)
+            .chain(way.iter().chain(still).copied());
+        let inside = mx >= 0.0 && my >= 0.0 && mx + side <= fw && my + side <= fh;
+        if inside && !near.any(|q| cross(r, q, side)) {
+            ui.canvas.image(mx, my, side, side, "mark_new", [1.0; 4]);
+            saw(ui, Id::n("hud.asks", id as usize), "", r);
+        }
+    }
 }
 
 /// How near, in units (8 m), a body or a board has its name in a phone's frame, and how
@@ -100,6 +136,7 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
     vp: glam::Mat4,
     mut order: Vec<&'t Tag>,
     few: bool,
+    asks: &[(u32, Vec3)],
     way: &[Rect],
     still: &[Rect],
 ) -> Vec<Placed<'t>> {
@@ -139,7 +176,9 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
         let element = tag.element.is_some() && !few;
         let marked = element || tag.side == TagSide::Seller || arrow.is_some();
         let icon = if marked { 15.0 * s } else { 0.0 };
-        let w = ui.measure(Style::Small, &words) + icon + 10.0 * s;
+        // A giver's mark is as tall as his plate, at its left end.
+        let mark = asks_of(tag, asks);
+        let w = ui.measure(Style::Small, &words) + icon + if mark { h } else { 0.0 } + 10.0 * s;
         let over_head = Rect::new(
             (x - w * 0.5).round().clamp(0.0, (fw - w).max(0.0)),
             (y - h - 4.0 * s).round(),
@@ -193,6 +232,7 @@ pub(super) fn place_tags<'t, C: ui::Canvas>(
             words,
             plate,
             arrow,
+            asks: mark,
         });
     }
     placed
@@ -214,6 +254,14 @@ fn draw_tag<C: HudCanvas>(ui: &mut Ui<'_, C>, p: &Placed<'_>, few: bool) {
     }
     ui.set_ground(ui::Ground::Wood);
     let mut x = r.x + 5.0 * s;
+    if let (true, Some(of)) = (p.asks, p.tag.of) {
+        // The giver's mark, as tall as the plate, first on it (START.md 5).
+        let mark = Rect::new(x - 3.0 * s, r.y, r.h, r.h);
+        ui.canvas
+            .image(mark.x, mark.y, mark.w, mark.h, "mark_new", [1.0; 4]);
+        saw(ui, Id::n("hud.asks", of as usize), "", mark);
+        x += r.h;
+    }
     if let Some(e) = p.tag.element.filter(|_| !few) {
         let side = 12.0 * s;
         let key = format!("elem_{}", e.name());

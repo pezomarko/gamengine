@@ -23,6 +23,14 @@ impl App {
         }
     }
 
+    /// The altar would refuse the rite for a stage before it (START.md 3.2): not bound, and
+    /// the Rite cannot be begun yet. A person who speaks beside it comes first (TB-294).
+    pub(in crate::app) fn rite_early(&self) -> bool {
+        let pack = self.online.as_ref().and_then(|o| o.pack.as_ref());
+        !self.journey().is_some_and(|j| j.bound)
+            && !pack.is_some_and(|p| rite_open(p, self.passed()))
+    }
+
     /// `E` at an altar: the hub's card is asked for.
     pub(in crate::app) fn ask_altar(&mut self) {
         if let Some(o) = &mut self.online {
@@ -200,5 +208,48 @@ impl App {
         let next = if late { "" } else { w(W::RiteDoneArena) };
         let banner = facts.banner(done, next.to_string());
         self.after_the_scene(banner, Some(cell));
+    }
+}
+
+/// Whether the Rite can be begun by one who has passed `passed`: every stage of the
+/// journey's own before it is passed. The hub's rule (`rite::first_missing`), by which it
+/// answers "Finish ... first" otherwise.
+fn rite_open(pack: &ContentPack, passed: &[String]) -> bool {
+    let before = pack.stages.iter().take_while(|s| s.trial != RITE);
+    before
+        .filter(|s| s.part.is_empty())
+        .all(|s| passed.contains(&s.trial))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// START.md 3.2 (TB-294): the Rite can be begun once the six stages before it are
+    /// passed, and not before; a stage of another part is not asked for.
+    #[test]
+    fn the_rite_is_open_once_the_stages_before_it_are_passed() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/content");
+        let rate = gm_core::tick::TickRate::COMBAT;
+        let mut pack = gm_content::load_dir(std::path::Path::new(dir), rate).expect("the content");
+        let upto = |n: usize, pack: &ContentPack| -> Vec<String> {
+            pack.stages
+                .iter()
+                .take(n)
+                .map(|s| s.trial.clone())
+                .collect()
+        };
+        let rite = pack.stages.iter().position(|s| s.trial == RITE);
+        let rite = rite.expect("a stage of the rite");
+        assert!(!rite_open(&pack, &[]), "a newcomer");
+        assert!(
+            !rite_open(&pack, &upto(rite - 1, &pack)),
+            "the Warden stands"
+        );
+        assert!(rite_open(&pack, &upto(rite, &pack)));
+        pack.stages[1].part = "valley".into();
+        let mut passed = upto(rite, &pack);
+        passed.remove(1);
+        assert!(rite_open(&pack, &passed), "a stage of another part");
     }
 }

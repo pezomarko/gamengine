@@ -4309,6 +4309,64 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     its stone (the candles and the chalice hid his small figure from the nave) and on its north
     side (the slab before the dais did, and the witnesses stand there); a brother at the court's
     well (its rest place's spawns are round it).
+- **Built 2027-01-01 (board card TB-291): the house's eight brethren, each at his office.** Josip
+  found the starting zone empty ("can we add ... some monks"): eleven people stood inside 23 ha and
+  the three monks shared one line. The story's eight brethren (`docs/story/content/PEOPLE.md` 6)
+  are posted as eight persons of their own (`docs/CONTENT.md` 3.5), the three monks of TB-216
+  among them, moved to an office: in `entities.map.txt`, with their reasons in `[people]` and the
+  people's table. Each z is where a body let down on the built land comes to rest, 16 u over it.
+  - Brother Krševan at the writing room's door: the cloister's north walk, 1.25 m before the
+    north range, between two piers (seen from the slype through the arcade); the garth's monk
+    moved there.
+  - Brother Stjepan the cellarer at the stores: 4 m outside the west range, 10 m north of the
+    slype, facing the way up from the rings.
+  - The gardener on the herb garden's walk between beds 5 and 6, 9 m north of its gate, seen over
+    its wall from the church road; the cook at the fishpond's north-west corner, seen past the
+    garden's south-west corner.
+  - The sacristan in the choir, 1.5 m before the dais's steps and 3.5 m north of the axis, facing
+    the altar: off the Rite's place, 4.5 m from its witnesses' nearest mark, north of every line
+    from the nave to Sveti Ćiril. He stands; kneeling is TB-293's.
+  - The infirmarian by the infirmary's porch, 4 m north of its door, facing the court and the
+    gate (the court's monk moved there); the mason and the carpenter at the church's works, 5 and
+    8 m south of the south aisle (the west door's monk moved there), where TB-290's builders' yard
+    is to stand round them.
+  - Kept clear: the journey's way (the Gateway to the gate, the church road, the nave's axis),
+    every way's formation, the doors' gaps, the dummies. Only `land.gmlm` moves (the places, +163
+    bytes); no tile, tree or count.
+  - Rejected: a brother left in the court and at the west door beside the eight (the story has
+    eight; the court keeps the porter and the infirmarian, and the guest hall's pilgrims are
+    TB-292's); the sacristan south of the axis or on the dais.
+- **Built 2027-01-01 (board cards TB-285, TB-286): the herb garden planted.** The owner, having
+  played the start: the zone "feels empty, can we add some crops there". `dressing.csv` (483 rows
+  more, at its end) plants six of the garden's eight beds with the first two crop models
+  (`cabbage_row`, `herb_row`: CONTENT.md 14.6l), herbs and cabbages by turns from the south (beds
+  1, 3, 5 herbs; 2, 4, 6 cabbages; 7 and 8 are kept for the crops of the card's second part).
+  - A bed holds four rows along it, 2.5 and 0.83 m either side of its middle line, each of
+    four-metre lengths end to end from 2 m short of the bed's east end; rows by turns shifted half
+    a plant and turned about (so a herb row's order runs the other way beside its neighbour). A
+    row's foot is its bed's top (`boxes.csv` z1): 449 lengths, 81,809 triangles in all.
+  - **The beds' west ends lie under the slope.** The ground rises to the north-west across the
+    garden, and at the west ends it stands over the beds' tops: by up to about 0.4 m on beds 1
+    to 4 and 0.5 to 1.1 m on beds 5 to 8 (measured by a body set down on the land as built). A row
+    there would stand in the ground, so each row begins where the ground is at or under its bed's
+    top along the whole row (the first 2 to 34 m of a row stay bare, the north rows longest).
+    The beds' boxes and the ground are as they were; raising the west ends is not this card's.
+  - 32 reeds (`detail`) in the fishpond's margins, 1.2 to 1.9 m in from its edge on the wading
+    shelf, their feet 0.5 m under the water, in nine clumps; two hives (`detail`) between the
+    garden's south wall and bed 1, their entrances to the beds.
+  - `land check` on the first build, the lake and the country: none of the 5,962 things of the
+    dressing at fault (inside a solid, on a way, in the water or inside another thing); the
+    counts and the first, lake and country pins move, the pair's not. V12 keeps the beds, the
+    pond, the church and its tower, and now shows the rows.
+  - The frame (the integrated GPU, 1920x1080, 600 frames turning, the lower 99th of two passes,
+    main's land and this one in turn, load 3 to 12): at V12's eye (TB-284's M05) 7.54 and 7.25
+    ms, at the first spawn facing east (M01) 7.37 and 7.15, from the church's door (M04) 10.11
+    and 10.18: inside the noise; the median 0.1 ms more at M05 and M01. V12's frame draws 483
+    more instances and 90,033 more triangles (838,537 to 928,570).
+  - Rejected: a rule for crop rows (the strewn rules do not run on the monastery's level areas
+    and keep 3 m off every solid, a bed among them); rows across the beds (four times the
+    lengths for the same ground); planting the buried west ends over the ground (the plants would
+    float where the ground falls away).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.
@@ -5772,7 +5830,10 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   Seen on the test land at the Narrows: bound, "The road is open. Mind yourself out there.";
   unbound, "Nobody goes through until the gate opens for them." The miller, the farmer and the
   porter say their `hello`. Rejected: the line in the toast lane (it is the person's, and
-  stands over the person as the teacher's does).
+  stands over the person as the teacher's does). *(2027-01-01, TB-294)* Beside an altar that
+  would refuse the Rite (a stage before it not passed) the person comes first, so Sveti Ćiril
+  greets a newcomer at the church's altar; the altar is offered once the Rite can be begun
+  (START.md 3.2).
 - **The journey's gate on land** (`scripts/check-land-journey.sh`, BUILDING.md). One fresh
   Soldier, a newcomer's own account, from creation to the Rite on the journey's stack, fresh in a
   directory of the run's own, judged on the hub's books and on what the zone told the bot as the
