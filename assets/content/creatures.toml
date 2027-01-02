@@ -636,3 +636,102 @@ leash = 0
 still = true
 npc = true
 role = "carter"
+
+# The court's first view alive (TB-351, 2027-01-02): a newcomer out of the Yard's Gateway saw
+# one seated pilgrim and nothing that moved. A servant of the house who walks a round through
+# that view (the guest hall, the well, the fire by the Gateway: his `stops` on the land), in the
+# weaponsmith's look (a working man, shirt sleeves and two belts: the miller's, far off at the
+# mill), empty-handed; and the carter's boy, who minds the salt cart in the court while the
+# refectory's carter eats, in the whelp's body look, seated on the ground. Persons as the
+# pilgrims are, each his own role; the primaries their frames' plain ones, never used.
+[[creature]]
+key = "servant"
+name = "Servant"
+model = "weaponsmith"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "servant"
+
+[[creature]]
+key = "carter_boy"
+name = "Carter's Boy"
+model = "whelp"
+holds = ""
+frame = "infiltrator"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "dagger"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "carter_boy"
+
+# The infirmary's sick (TB-301's tester, 2027-01-02: sixteen beds and nobody in them, so the
+# hall read empty after the first look). Nobody lies, as no lying pose is drawn: a pilgrim sick
+# with a fever sits up on his bed, a recruit of the Yard with a cracked head sits on another,
+# and a servant of the house kneels at a hearth and keeps its fire; persons as the carter is
+# (the house's brethren are eight, none of them), the pilgrim in the elder's body as the
+# pilgrim by the Gateway, the recruit in the swordsman's, the servant in the working man's,
+# all empty-handed.
+[[creature]]
+key = "pilgrim_sick"
+name = "Sick Pilgrim"
+model = "elderman"
+holds = ""
+frame = "caster"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "staff"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "pilgrim_sick"
+
+[[creature]]
+key = "hurt_recruit"
+name = "Hurt Recruit"
+model = "whelp"
+holds = ""
+frame = "infiltrator"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "dagger"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "hurt_recruit"
+
+[[creature]]
+key = "infirmary_servant"
+name = "Servant"
+model = "weaponsmith"
+holds = ""
+frame = "striker"
+aspects = []
+attributes = { str = 5, agi = 5, con = 5, int = 5, spr = 5 }
+health = 100
+primary = "hammer"
+secondary = "kick"
+sight = 0
+leash = 0
+still = true
+npc = true
+role = "infirmary_servant"
