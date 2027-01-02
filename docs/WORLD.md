@@ -5822,7 +5822,13 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
 - **A person who walks** (2027-01-02, TB-295). A still `npc` may be given a round of stops
-  (`Director::walk_rounds`, by his spawn's place; the first stop is his post): he stands his
+  (`Director::walk_rounds`, by his spawn's place; the first stop is his post). On the land
+  they are the key `stops` of his `gm_creature` block: the stops after his post, apart by
+  `;`, each `x y z`, `x y z yaw` or `x y z yaw secs` as the land's other keys are written
+  (`"stops" "98620 110300 9040 180 30; 98700 110150 9040"`); his post, its origin and
+  angle, is always the first and is not written again; a stop that reads as none of these is
+  left out (gm-server's `world.rs`, `rounds_of`, read beside the posts, and handed to the
+  director when the zone's minds are made). He stands his
   time at a stop facing its way (his post's where it gives none), walks to the next at a
   man's walk, about 1.5 m/s (the mind's `amble` along the grid, round bodies in his way),
   and so round again. A stop's time is its own or drawn from the zone's seed, 20 to 40 s,

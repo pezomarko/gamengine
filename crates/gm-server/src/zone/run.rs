@@ -493,6 +493,11 @@ fn minds(
             grid = grid.with_worker(gm_ai::TileWorker::start(collider));
         }
         let mut director = Director::on_land(zone, &ways, &world.name, grid, &posts, cfg.seed);
+        // The persons who walk round their stops, their ground held with the posts'
+        // (docs/WORLD.md 16, "A person who walks").
+        if cfg.wild {
+            director.walk_rounds(zone, &ways, world.rounds.clone());
+        }
         if minded {
             let grid = director.land().expect("on land");
             let (held, bytes) = grid.held();
@@ -515,6 +520,9 @@ fn minds(
         &posts,
         cfg.seed,
     );
+    if cfg.wild {
+        director.walk_rounds(zone, &ways, world.rounds.clone());
+    }
     if minded {
         info!(
             nav_nodes = director.nav.len(),
