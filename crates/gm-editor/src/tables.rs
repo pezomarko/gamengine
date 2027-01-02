@@ -113,10 +113,6 @@ fn split_lines(text: &str) -> (Vec<String>, Vec<&'static str>) {
     (lines, ends)
 }
 
-#[allow(
-    dead_code,
-    reason = "the writers come into use when the page changes things (docs/EDITOR.md 5)"
-)]
 impl Csv {
     /// The table in a file: its first line that is not empty and not a comment is the header.
     pub fn read(path: &Path) -> Result<Csv> {
@@ -265,6 +261,49 @@ impl Csv {
         Ok(line)
     }
 
+    /// The row's line at `line` written anew from `text` (a line the editor took from this
+    /// file before: its cells are read again).
+    pub fn replace_line(&mut self, line: usize, text: &str) -> Result<()> {
+        let r = self
+            .rows
+            .iter_mut()
+            .find(|r| r.line == line)
+            .ok_or_else(|| anyhow!("{}: no row at line {}", self.name, line + 1))?;
+        r.cells = split_cells(text);
+        self.lines[line] = text.to_string();
+        Ok(())
+    }
+
+    /// A row's line put in at `line` (or at the end when the file is shorter now).
+    pub fn insert_line(&mut self, line: usize, text: &str) -> Result<()> {
+        let at = line.min(self.lines.len());
+        let end = self
+            .ends
+            .get(at.saturating_sub(1))
+            .copied()
+            .filter(|e| !e.is_empty())
+            .unwrap_or("\n");
+        if at == self.lines.len()
+            && let Some(last) = self.ends.last_mut()
+            && last.is_empty()
+        {
+            *last = end;
+        }
+        self.lines.insert(at, text.to_string());
+        self.ends.insert(at, end);
+        for r in &mut self.rows {
+            if r.line >= at {
+                r.line += 1;
+            }
+        }
+        self.rows.push(Row {
+            line: at,
+            cells: split_cells(text),
+        });
+        self.rows.sort_by_key(|r| r.line);
+        Ok(())
+    }
+
     /// The row at `line` taken out of the file.
     pub fn remove(&mut self, line: usize) -> Result<()> {
         let k = self
@@ -346,10 +385,6 @@ fn key_value(line: &str) -> Option<(String, String)> {
     Some((k.to_string(), v.to_string()))
 }
 
-#[allow(
-    dead_code,
-    reason = "the writers come into use when the page changes things (docs/EDITOR.md 5)"
-)]
 impl Entities {
     pub fn read(path: &Path) -> Result<Entities> {
         let text =
@@ -431,6 +466,11 @@ impl Entities {
         self.blocks.iter().find(|b| b.start == start)
     }
 
+    /// One line's text.
+    pub fn line(&self, k: usize) -> Option<&str> {
+        self.lines.get(k).map(String::as_str)
+    }
+
     /// Set keys of the block that starts at `start`: a key the block has is written on its
     /// own line; a new key gets a line before the `}`.
     pub fn set(&mut self, start: usize, changes: &[(&str, String)]) -> Result<()> {
@@ -504,6 +544,39 @@ impl Entities {
             props: out,
         });
         Ok(start)
+    }
+
+    /// The block that starts at `start` written anew from `lines` (a block the editor took
+    /// from this file before, `{` to `}`).
+    pub fn replace_block_lines(&mut self, start: usize, lines: &[String]) -> Result<()> {
+        self.remove(start)?;
+        self.insert_block_lines(start, lines)
+    }
+
+    /// A block's lines put in at `start` (or at the end when the file is shorter now), read
+    /// as the file's are.
+    pub fn insert_block_lines(&mut self, start: usize, lines: &[String]) -> Result<()> {
+        let at = start.min(self.lines.len());
+        let end = self
+            .ends
+            .get(at.saturating_sub(1))
+            .copied()
+            .filter(|e| !e.is_empty())
+            .unwrap_or("\n");
+        if at == self.lines.len()
+            && let Some(last) = self.ends.last_mut()
+            && last.is_empty()
+        {
+            *last = end;
+        }
+        for (k, l) in lines.iter().enumerate() {
+            self.lines.insert(at + k, l.clone());
+            self.ends.insert(at + k, end);
+        }
+        let text = self.text();
+        let again = Entities::parse(&self.path, &text)?;
+        self.blocks = again.blocks;
+        Ok(())
     }
 
     /// The block that starts at `start` taken out, with its lines.

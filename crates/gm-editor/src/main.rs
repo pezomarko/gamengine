@@ -15,8 +15,10 @@
 //! lets the client sound (muted otherwise). It prints the page's URL with this start's token
 //! and serves until it is ended.
 
+mod edit;
 mod http;
 mod jobs;
+mod journal;
 mod land;
 mod tables;
 mod things;
@@ -28,8 +30,10 @@ use std::sync::{Arc, Mutex};
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value, json};
 
+use edit::Lists;
 use http::{Request, Response};
 use jobs::{Jobs, Setup};
+use journal::Journal;
 use land::Built;
 use things::Zone;
 
@@ -45,6 +49,10 @@ struct State {
     client: Mutex<Option<std::process::Child>>,
     /// Where Play sets the character down: x, y, z, yaw.
     spot: Mutex<Option<[f64; 4]>>,
+    /// Every change the editor wrote, for the way back and the hand-over.
+    journal: Mutex<Journal>,
+    /// The pack's models, the content's creatures, the words' names.
+    lists: Lists,
 }
 
 fn usage() -> ! {
@@ -138,6 +146,15 @@ fn main() -> Result<()> {
             None
         }
     };
+    let journal = Journal::load(&setup.scratch().join("journal.json"));
+    let lists = edit::lists(&setup.root);
+    eprintln!(
+        "gm-editor: {} models, {} creatures, {} named places; {} changes in the journal",
+        lists.models.len(),
+        lists.creatures.len(),
+        lists.places.len(),
+        journal.entries.len()
+    );
     let state = Arc::new(State {
         setup,
         zone_key,
@@ -146,6 +163,8 @@ fn main() -> Result<()> {
         jobs: Arc::new(Mutex::new(None)),
         client: Mutex::new(None),
         spot: Mutex::new(None),
+        journal: Mutex::new(journal),
+        lists,
     });
     let listener =
         TcpListener::bind(&address).with_context(|| format!("listening on {address}"))?;
@@ -211,9 +230,11 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 Some(b) => b.summary(&s.zone_key)?,
                 None => Value::Null,
             };
+            let l = &s.lists;
             Ok(Response::json(&json!({
                 "root": s.setup.root.display().to_string(),
                 "zone": s.zone_key,
+                "zone_name": zone_name(s),
                 "inputs": s.setup.inputs.display().to_string(),
                 "slot": s.setup.slot,
                 "files": zone.files(),
@@ -222,7 +243,132 @@ fn route(state: &Arc<State>, req: &Request) -> Result<Response> {
                 "job": job_json(s),
                 "play": play_json(s),
                 "spot": *s.spot.lock().unwrap(),
+                "lists": {
+                    "models": l.models,
+                    "creatures": l.creatures,
+                    "bounds": l.bounds.iter().map(|(m, a, b)| json!([m, a, b])).collect::<Vec<_>>(),
+                    "names": l.names,
+                    "places": l.places,
+                },
+                "changes": changes_json(s),
             })))
+        }
+        ("GET", "/api/changes") => Ok(Response::json(&changes_json(s))),
+        ("POST", "/api/set") => {
+            let v = body_json(req)?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("id missing"))?;
+            let changes: Vec<(String, String)> = v
+                .get("changes")
+                .and_then(Value::as_object)
+                .ok_or_else(|| anyhow!("changes missing"))?
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        v.as_str()
+                            .map(str::to_string)
+                            .unwrap_or_else(|| v.to_string()),
+                    )
+                })
+                .collect();
+            let mut zone = s.zone.lock().unwrap();
+            let mut j = s.journal.lock().unwrap();
+            let id = edit::set(&mut zone, &mut j, id, &changes)?;
+            Ok(Response::json(&json!({"id": id})))
+        }
+        ("POST", "/api/move") => {
+            let v = body_json(req)?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("id missing"))?;
+            let (x, y) = (
+                f(&v, "x").ok_or_else(|| anyhow!("x missing"))?,
+                f(&v, "y").ok_or_else(|| anyhow!("y missing"))?,
+            );
+            let mut zone = s.zone.lock().unwrap();
+            let mut j = s.journal.lock().unwrap();
+            let built = s.built.lock().unwrap();
+            let id = edit::move_to(&mut zone, &mut j, built.as_ref(), id, x, y, f(&v, "yaw"))?;
+            Ok(Response::json(&json!({"id": id})))
+        }
+        ("POST", "/api/add") => {
+            let v = body_json(req)?;
+            let kind = v
+                .get("kind")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("kind missing"))?;
+            let what = v
+                .get("what")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("what missing"))?;
+            let (x, y) = (
+                f(&v, "x").ok_or_else(|| anyhow!("x missing"))?,
+                f(&v, "y").ok_or_else(|| anyhow!("y missing"))?,
+            );
+            let mut zone = s.zone.lock().unwrap();
+            let mut j = s.journal.lock().unwrap();
+            let built = s.built.lock().unwrap();
+            let new = edit::New {
+                kind: kind.to_string(),
+                what: what.to_string(),
+                x,
+                y,
+                yaw: f(&v, "yaw").unwrap_or(0.0),
+            };
+            let id = edit::add(&mut zone, &mut j, built.as_ref(), &s.lists, &new)?;
+            Ok(Response::json(&json!({"id": id})))
+        }
+        ("POST", "/api/delete") => {
+            let v = body_json(req)?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("id missing"))?;
+            let mut zone = s.zone.lock().unwrap();
+            let mut j = s.journal.lock().unwrap();
+            edit::delete(&mut zone, &mut j, id)?;
+            Ok(Response::json(&json!({"ok": true})))
+        }
+        ("POST", "/api/discard") => {
+            let v = body_json(req)?;
+            let id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow!("id missing"))?;
+            let mut zone = s.zone.lock().unwrap();
+            let mut j = s.journal.lock().unwrap();
+            let words = edit::discard_thing(&mut zone, &mut j, id)?;
+            Ok(Response::json(&json!({"words": words})))
+        }
+        ("POST", "/api/restore") => {
+            let v = body_json(req)?;
+            let index = v
+                .get("index")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| anyhow!("index missing"))? as usize;
+            let mut zone = s.zone.lock().unwrap();
+            let mut j = s.journal.lock().unwrap();
+            let words = edit::restore(&mut zone, &mut j, index)?;
+            Ok(Response::json(&json!({"words": words})))
+        }
+        ("POST", "/api/discard-all") => {
+            // The page asked first. The patch of what goes is written before anything goes.
+            let rel = journal::relative(&s.setup.root, &s.setup.inputs)?;
+            let out = s.setup.scratch().join(format!(
+                "discarded-{}.patch",
+                journal::now().replace([' ', ':'], "-")
+            ));
+            let written = journal::discard_all(&s.setup.root, &rel, &out)?;
+            let mut zone = s.zone.lock().unwrap();
+            *zone = Zone::read(&s.setup.inputs)?;
+            s.journal.lock().unwrap().clear()?;
+            Ok(Response::json(
+                &json!({"patch": written.display().to_string()}),
+            ))
         }
         ("GET", "/api/job") => Ok(Response::json(
             &json!({"job": job_json(s), "play": play_json(s)}),
@@ -383,6 +529,68 @@ fn open_client(st: &State, j: &Jobs) -> Result<()> {
 fn reload_land(s: &State) {
     let b = Built::open(&s.setup.land()).ok();
     *s.built.lock().unwrap() = b;
+}
+
+/// The zone's name in the game's words: its `[zone] words = "place.KEY"` row of params.toml
+/// looked up in the words' places, else the words of its own key, else the key.
+fn zone_name(s: &State) -> String {
+    let key = std::fs::read_to_string(s.setup.inputs.join("params.toml"))
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find_map(|l| {
+                    l.trim()
+                        .strip_prefix("words")
+                        .and_then(|r| r.trim_start().strip_prefix('='))
+                })
+                .map(|v| {
+                    v.trim()
+                        .trim_matches('"')
+                        .split('#')
+                        .next()
+                        .unwrap_or("")
+                        .trim()
+                        .to_string()
+                })
+        })
+        .and_then(|w| w.strip_prefix("place.").map(str::to_string))
+        .unwrap_or_else(|| s.zone_key.clone());
+    s.lists
+        .places
+        .iter()
+        .find(|(k, _)| *k == key || *k == s.zone_key)
+        .map(|(_, n)| n.clone())
+        .unwrap_or_else(|| s.zone_key.clone())
+}
+
+/// The changes as the page shows them: the journal in words, git's stat of the zone's folder,
+/// and whether the land was built since the last change.
+fn changes_json(s: &State) -> Value {
+    let j = s.journal.lock().unwrap();
+    let rel = journal::relative(&s.setup.root, &s.setup.inputs).unwrap_or_default();
+    let stat = journal::patch(&s.setup.root, &rel)
+        .map(|(_, st)| st)
+        .unwrap_or_default();
+    let built_at = std::fs::metadata(s.setup.land().join("land.gmlm"))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs());
+    let last_change = j.entries.last().map(|e| e.when.clone());
+    // The journal's clock is UTC text; the build's is the epoch: compared in the same form.
+    let built_text = built_at.map(journal::stamp);
+    let unbuilt = match (&last_change, &built_text) {
+        (Some(c), Some(b)) => c > b,
+        (Some(_), None) => true,
+        _ => false,
+    };
+    json!({
+        "journal": j.to_json(),
+        "stat": stat,
+        "unbuilt": unbuilt,
+        "built_at": built_text,
+        "head": journal::head(&s.setup.root).unwrap_or_default(),
+    })
 }
 
 fn job_json(s: &State) -> Value {

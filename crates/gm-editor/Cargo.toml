@@ -11,6 +11,4 @@ description = "gamengine land editor: a zone's tables changed by hand in a brows
 anyhow = { workspace = true }
 # The built land: its zones, pieces, places, instances and the ground under a point.
 gm-land = { workspace = true }
-# The places' entity text, read as a map's is.
-gm-bsp = { workspace = true }
 serde_json = { workspace = true }

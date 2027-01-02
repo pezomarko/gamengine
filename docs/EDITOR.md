@@ -83,12 +83,40 @@ The page's port is 28000 plus the slot, outside the slot's own twenty (26000 + 2
   character and arrives at the Gateway; the client writes the character's name into the
   slot's settings, and the next Play sets it down where he pointed.
 
-## 5. What is not done yet (the slices after the first)
+## 5. Changing things (slice 2, 2027-01-02)
 
-- Changing things: scenery rows and people moved, turned, added, deleted; saved to their
-  line; a way back (this thing, or all: "discard all" asks first and writes the patch of what
-  it discards to a dated file under `target/editor/` before `git checkout -- assets/land/ZONE`;
-  never `git stash`, whose stack every worktree of a clone shares).
+A row of `dressing.csv` or `buildings.csv`, or a `gm_creature` block of `entities.map.txt`,
+is what the editor changes; everything else is shown and read (`boxes.csv` rows are named
+by place in the dressing's `replaces` and `hides`, so they stay where the land teams put
+them). A picked thing is dragged to its new place (or "Move" and a click), turned by a yaw,
+deleted; "Add" places a model of the pack (`assets/scenery/scenery.toml`) as a new row at the
+end of `dressing.csv`, its foot on the built land's ground, `stands_on` ground, a note that
+says it came from the editor, or a creature of the content (`assets/content/creatures.toml`)
+as a new block at the end of the places, 16 units over the ground as the valley posts its
+people, its encounter the creature's key (`key#N` for another post of it). A moved thing's
+foot follows the ground, keeping its old height over it. Only the changed cells of the line
+are written anew; the line's other cells keep their text and quoting.
+
+Every write goes into the journal (`target/editor/journal.json`: when, which file, the lines
+before and after, and the change in words), which outlives a restart. The way back: "Discard
+its changes" puts one thing's lines back as they were before the editor first touched them
+(walking its changes back through the journal; a thing the editor added goes), a deleted
+thing is put back from the changes list, and "Discard all" asks first, writes the patch of
+everything that goes to `target/editor/discarded-DATE.patch`, then runs `git checkout --
+assets/land/ZONE`. Never `git stash`: its stack is shared by every worktree of a clone.
+
+On the plan a thing of the dressing, a building or a prop is drawn as its model's footprint
+(the bounds of scenery.toml, turned by its yaw, scaled) with a tick for its front, and its
+plain name beside it when the view is close: a person by the name the content gives it
+(`Prior Dobrovit`), a sign, a goal or an area by the place's name in the words table; the
+keys stay in the picked panel. The header says the zone's name, how many changes the journal
+holds and whether the land was built since the last one, and git's count of changed lines.
+
+The people's copies (`params.toml [people]`, `people.csv`) are not updated: the hand-over
+lists every person moved, added or deleted so that the land teams can bring them up.
+
+## 6. What is not done yet (the slices after the second)
+
 - The ground: fields and crops, ways, level pads, trees and clearings, as the tables allow
   (`params.toml [fields]`, `[levels]`, `[roads]`, `clearings.csv`).
 - The hand-over: the patch (`git diff -- assets/land/ZONE`) with a list in plain words of what
@@ -101,9 +129,12 @@ The page's port is 28000 plus the slot, outside the slot's own twenty (26000 + 2
 - A `gm-tools land plan` that reads only the window's tiles: today a window's picture costs
   about 2.5 s, nearly all of it the reading of every tile of the land.
 
-## 6. The writer's proof
+## 7. The writer's proof
 
 `cargo test -p gm-editor`: every table and every places file of every land under
 `assets/land/`, read and written back, is the same bytes; one cell changed changes one line
-and no other; rows and blocks added and removed leave the rest standing; the server refuses
-a request without the token, with another host or from another origin.
+and no other; rows and blocks added and removed leave the rest standing; a thing set, deleted
+and put back leaves its file the original bytes and the journal empty; the lists name the
+pack's models with their bounds, the content's creatures with their names and the words'
+places; the server refuses a request without the token, with another host or from another
+origin.
