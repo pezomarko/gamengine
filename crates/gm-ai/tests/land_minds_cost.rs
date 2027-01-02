@@ -478,6 +478,16 @@ fn lent_squads(label: &str, fights: [(&str, usize); 3]) {
         edges: EDGE_COST,
     };
     let (build, worn, passed) = common::bound_starter(&pack, "soldier");
+    // TB-346: `GM_BY_THE_COOK=1` (with `GM_WALKERS=land`) stands a player in the cloister's
+    // screens passage by the kitchen's door for the whole run: the cook walks through the door
+    // within her reach, which is when a walker asks whether his body shuts a narrow way.
+    if std::env::var("GM_BY_THE_COOK").is_ok_and(|v| v == "1") {
+        let sheet = Sheet::wearing(build.clone(), worn.clone(), &pack, 1);
+        let by_the_door = Vec3::new(95440.0, 114960.0, 9470.0);
+        let spot = zone.spot_near(world, by_the_door, Hull::Player);
+        zone.add_body(sheet, spot, 180.0, Driver::Mind);
+        println!("a player by the cook's door at {spot}");
+    }
     let mut leaders: Vec<(EntityId, Raider)> = Vec::new();
     for (fight, n) in fights {
         let at = goal(fight);

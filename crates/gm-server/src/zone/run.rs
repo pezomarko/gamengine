@@ -497,7 +497,10 @@ fn minds(
         // (docs/WORLD.md 16, "A person who walks").
         if cfg.wild {
             director.pose_posts(zone, world.poses.clone());
-            director.walk_rounds(zone, &ways, world.rounds.clone());
+            for s in director.walk_rounds(zone, &ways, world.rounds.clone()) {
+                let (person, stop, at) = (&s.person, s.stop, s.at);
+                warn!(%person, stop, ?at, "a stop of a round shuts a way: the land's row");
+            }
         }
         if minded {
             let grid = director.land().expect("on land");
@@ -523,7 +526,10 @@ fn minds(
     );
     if cfg.wild {
         director.pose_posts(zone, world.poses.clone());
-        director.walk_rounds(zone, &ways, world.rounds.clone());
+        for s in director.walk_rounds(zone, &ways, world.rounds.clone()) {
+            let (person, stop, at) = (&s.person, s.stop, s.at);
+            warn!(%person, stop, ?at, "a stop of a round shuts a way: the land's row");
+        }
     }
     if minded {
         info!(

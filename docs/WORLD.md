@@ -6407,6 +6407,66 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   again (a walk's wish is then enough, and the doubled one overshoots a little). Rejected: a walker as a new kind of creature with a mind (his encounter would be a
   fight somebody is told of); the stops on the spawn itself (every post of every test and
   map would change for three people).
+  *A walker does not stand in a way he shuts* (2027-01-02, TB-346). The cook stopped for a
+  player wherever he was on his round, also in the kitchen's 2 m door, and stood there as
+  long as the player stayed: the door was shut to her, to her squad and to everybody, and a
+  player who met him head-on in it could not pass (seen for 87 s at its inner mouth). Now he
+  comes to a stand for a player only where his body shuts no way to one more body. **The
+  walker's question is its own: a way is two walls facing each other across him** (along one
+  of four axes, both traces end on a wall the axis meets square on, within 25 degrees, and the
+  walls face each other; an inside corner is no way, nor the end of a way beyond it) **under
+  120 units apart** (`people::ONE_SHUTS`: his 32 units anywhere
+  between walls 120 apart leave at least 44 on one side, and a body of 32 gets by), **and
+  before its mouth it reaches 24 and 48 units** (with his middle 48 before it his body's edge
+  is 32 before it, less than another needs to come out beside him). It is asked of the
+  middle of his body and of each of its four corners that is not against a wall, each in a
+  way or before its mouth, a corner up to 40 units from his body's edge (steps of 20 and 40:
+  the reach is what his body leaves). Of the middle alone it misses a body half in a door of a
+  thin wall (the kitchen's wall is 16 units thick, and the steps before the mouth pass over
+  the door from a spot under a unit outside it: where a walker coming out of the door first
+  stands in the next cell of the grid, the wall's face lying on a cell's edge), and a body of
+  which only an edge is in the door's line: the tester found him standing 145 s 65 units
+  before the kitchen's door for a player in it (his edge 34 units before its face, over its
+  lowest 17 units, where his middle's steps ended on the wall or 2 units short), and her walk
+  in along the door's middle held by him. Corners asked with the middle's steps (up to 64
+  from his middle) flagged his passage stop (40 units from his edge to the 3 m south door,
+  32 free on either side of him) and left three clear cells in his kitchen. So the
+  kitchen's 2 m door and the cloister's 3 m south door are ways he does not stand in, and the
+  4 m screens passage is not: he stops and turns to a player there as before. It is not the
+  companions' question (docs/COMPANIONS.md, "At rest nobody shuts a narrow way"), which is a
+  squad's: a way under 132 (what three at rest shut), before its mouth up to 72, and any two
+  walls on an axis, a corner's too. Asked of the cook it made the whole passage a way, and his
+  post, his hearth (22 units from the hearth's solid and 16 from the south wall, a corner) and
+  his stop in the passage (56 units before the south door) places that shut one: he would
+  have stopped for nobody in most of his kitchen. Their answer, steps and number are
+  unchanged. It is asked where a body stands, its middle 24 units over the floor, so a table
+  (26 high) is a wall to it and a bench (18) is not. Looked at over the built first build
+  (`GM_LAND=DIR cargo test -p gm-ai --lib where_the_land -- --ignored --nocapture`, each
+  point let down to where a body stands): of the three rounds' stops one shuts a way, the
+  cook's post, 27 units south of the kitchen's work table and 56 north of its south wall (a
+  gap of 83; a row of the land: session A moves it to 95312 114808, where nothing shuts); of
+  the straight lines between his stops 24 points of 60 do (the south door and 48 units
+  either side, the gaps of 83 and 95 round the work table, one point in the wall beside the
+  kitchen's door, which the line crosses; with the post moved, 24 of 58); of the gardener's
+  none, of the carpenter's 3 of 46 by his post.
+  So he stops for a player in the kitchen as before except in the gaps round the work table,
+  where he walks on. With a player within his reach (the same
+  `people::faces`) he stands and turns to her at a stop, wherever the land put it, and on his
+  way where he shuts nothing; where he would, he walks on along his round until he is clear
+  and stands there. When somebody stands in his way there (a player or one of a squad; no
+  creature) and he does not get on for half a second, he gives way: back toward the stop he
+  came from until he is clear, and there he stands turned to her until the one he gave way
+  to has gone 4 m from where he gave way, or has left; then he takes up his round. He does
+  not push, does not wait in the door, and a player who stays in the door's far mouth finds
+  him standing clear, not pacing between its ends. A stop of a round at which his body shuts
+  a way is a fault of the land's row: `Director::walk_rounds` gives it back and the zone
+  warns of it once when it reads the land (the person, the stop, the place); he stands there
+  as written. The question is asked only for a walker with a player within his reach, of the
+  cell of the grid he is in (where he first is in it), and kept a cell (`people::Narrows`)
+  until a door opens or shuts. Rejected: the companions' question (above); the middle of his
+  body alone (above); giving way at once to anybody before him in a way he shuts (he gives
+  way only when he does not get on); waiting in the door until the player moves (what shut
+  it).
 - **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
   director gives him a yaw a tick (`director/people.rs`). He turns to the nearest living
   player within the reach `E` speaks at (160 units, `NPC_REACH`), at half a turn a second

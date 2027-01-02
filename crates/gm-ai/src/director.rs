@@ -35,7 +35,7 @@ pub use order::{CALL_MS, DOWN_MS, Returning, Room};
 use order::{Call, InOrder, Lent};
 pub use worker::{Collider, TileWorker};
 mod people;
-pub use people::Stop;
+pub use people::{Stop, StopInAWay};
 mod teacher;
 use teacher::Teacher;
 pub use teacher::{Lesson, Missed, RoundNow, Turned, post_name};
@@ -617,13 +617,16 @@ impl Director {
     /// `npc` who is not posed (`pose_posts`) walks; anybody else, or a round of fewer than
     /// two stops, is left as he stands. On land the ground of each round is held for the minds: a circle
     /// round his post out to his farthest stop and a margin, his stops places of the grid.
+    /// What it gives back are the stops at which a body shuts a narrow way, for the zone to
+    /// say once in its log (TB-346: a fault of the land's row; he stands there as written).
     pub fn walk_rounds(
         &mut self,
         zone: &Zone,
         world: &dyn CollisionWorld,
         rounds: Vec<(usize, Vec<Stop>)>,
-    ) {
+    ) -> Vec<StopInAWay> {
         let mut held: Vec<(Vec3, f32)> = Vec::new();
+        let mut in_a_way = Vec::new();
         for (spawn, stops) in rounds {
             let Some(c) = self.creatures.iter_mut().find(|c| c.spawn == spawn) else {
                 continue;
@@ -637,11 +640,22 @@ impl Director {
             if let Some(l) = &mut self.land {
                 round.stops().iter().for_each(|s| l.add_place(s.at));
             }
+            in_a_way.extend(
+                round
+                    .stops_in_a_way(world)
+                    .into_iter()
+                    .map(|stop| StopInAWay {
+                        person: c.name.clone(),
+                        stop,
+                        at: round.stops()[stop].at,
+                    }),
+            );
             c.round = Some(round);
         }
         if let Some(l) = &mut self.land {
             l.hold_posts(world, &held);
         }
+        in_a_way
     }
 
     fn with_grid(
@@ -1539,25 +1553,30 @@ impl Director {
                     c.faces = faced.map(|(id, _)| id);
                     let face = faced.map(|(_, them)| them);
                     let (was, dt) = (p.mover.yaw, zone.rate.dt());
-                    // One going round his stops: stopped by the player before him, standing
-                    // his time at a stop, or on his way at a walk (`people::Round`).
+                    // One going round his stops: stopped by the player before him where he
+                    // shuts no narrow way, standing his time at a stop, or on his way at a
+                    // walk (`people::Round::doing`).
                     if let Some(round) = c.round.as_mut()
                         && let Some(s) = view.senses(zone, c.id, world, nav)
                     {
-                        // (While a player stops him his round is not asked: his walking time
-                        // stands still.)
-                        let doing = match face {
-                            Some(_) => None,
-                            None => Some(round.step(at, now, zone.rate.hz())),
+                        let speed = p.mover.mv.velocity.truncate().length();
+                        let sees = people::Sees {
+                            id: c.id,
+                            at,
+                            yaw: was,
+                            speed,
+                            faced,
+                            bodies: s.bodies,
                         };
-                        let input = match doing {
-                            None => c.mind.stand_at(&s, people::turned(at, was, face, was, dt)),
-                            Some(people::Doing::Stand(way)) => {
+                        let input = match round.doing(&sees, s.world, now, zone.rate.hz()) {
+                            people::Doing::Face(them) => c
+                                .mind
+                                .stand_at(&s, people::turned(at, was, Some(them), was, dt)),
+                            people::Doing::Stand(way) => {
                                 let way = way.unwrap_or(c.yaw);
                                 c.mind.stand_at(&s, people::turned(at, was, None, way, dt))
                             }
-                            Some(people::Doing::Walk(goal)) => {
-                                let speed = p.mover.mv.velocity.truncate().length();
+                            people::Doing::Walk(goal) => {
                                 let pace = people::pace(speed, p.sheet.derived.max_speed);
                                 c.mind.amble(&s, goal, people::AT_STOP * 0.5, pace)
                             }
