@@ -377,6 +377,24 @@ fn number_row<C: Canvas>(
     )
 }
 
+/// A volume, 0 to 100 in steps of ten; whether it changed.
+fn volume_row<C: Canvas>(ui: &mut Ui<'_, C>, r: Rect, id: &Id, name: W, volume: &mut u8) -> bool {
+    let now = i32::from((*volume).min(100));
+    let said = say(W::UiSettingsVolumeValue, &[("n", now.into())]);
+    let step = number_row(ui, r, id, name, &said, (now == 0, now == 100));
+    if step == 0 {
+        return false;
+    }
+    // To the next ten: a volume somebody wrote by hand lands on the steps.
+    let next = if step > 0 {
+        (now / 10 + 1) * 10
+    } else {
+        (now + 9) / 10 * 10 - 10
+    };
+    *volume = next.clamp(0, 100) as u8;
+    true
+}
+
 /// The settings from the top of `area`; whether one changed. The sound (SOUND.md 3.2),
 /// the mouse, the size of everything drawn here, the window.
 fn settings_body<C: Canvas>(
@@ -392,50 +410,33 @@ fn settings_body<C: Canvas>(
     let gap = if ui.touch { 4.0 } else { 5.0 };
     let mut col = Column::new(area, gap * s);
     let mut changed = false;
-    // The sound's volume and the music's own (MUSIC.md 10.2) share a row, and their two boxes
-    // the row below it: the music adds no height to the page, which under fingers is as high
-    // as it may be (2026-12-26).
-    let halves = ui::Row::new(col.take(h), 8.0 * s).split(2);
-    let volume = settings.volume.min(100) as i32;
-    let said = say(W::UiSettingsVolumeValue, &[("n", volume.into())]);
-    let step = number_row(
+    // The sound's volume and the air's own (SOUND.md 3.2) share a row; the music's own
+    // (MUSIC.md 10.2) and the two boxes the row below it: the page under fingers is as high as
+    // it may be (2026-12-26), so neither adds to its height.
+    let volumes = ui::Row::new(col.take(h), 8.0 * s).split(2);
+    let under = ui::Row::new(col.take(h), 8.0 * s).split(2);
+    let boxes = ui::Row::new(under[1], 8.0 * s).split(2);
+    changed |= volume_row(
         ui,
-        halves[0],
+        volumes[0],
         &id!("settings.volume"),
         W::UiSettingsVolume,
-        &said,
-        (volume == 0, volume == 100),
+        &mut settings.volume,
     );
-    if step != 0 {
-        // To the next ten: a volume somebody wrote by hand lands on the steps.
-        let next = if step > 0 {
-            (volume / 10 + 1) * 10
-        } else {
-            (volume + 9) / 10 * 10 - 10
-        };
-        settings.volume = next.clamp(0, 100) as u8;
-        changed = true;
-    }
-    let music = settings.music.min(100) as i32;
-    let said = say(W::UiSettingsVolumeValue, &[("n", music.into())]);
-    let step = number_row(
+    changed |= volume_row(
         ui,
-        halves[1],
+        volumes[1],
+        &id!("settings.ambience"),
+        W::UiSettingsAmbience,
+        &mut settings.ambience,
+    );
+    changed |= volume_row(
+        ui,
+        under[0],
         &id!("settings.music"),
         W::UiSettingsMusic,
-        &said,
-        (music == 0, music == 100),
+        &mut settings.music,
     );
-    if step != 0 {
-        let next = if step > 0 {
-            (music / 10 + 1) * 10
-        } else {
-            (music + 9) / 10 * 10 - 10
-        };
-        settings.music = next.clamp(0, 100) as u8;
-        changed = true;
-    }
-    let boxes = ui::Row::new(col.take(h), 8.0 * s).split(2);
     changed |= ui.checkbox(
         id!("settings.no_sound"),
         boxes[0],

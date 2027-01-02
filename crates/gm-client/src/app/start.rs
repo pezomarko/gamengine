@@ -50,6 +50,7 @@ pub(super) fn app(opts: Options, bsp: Bsp, palette: world::Palette, sim: Sim, st
         start.settings.mute,
         opts.sound_dump.clone(),
     );
+    sound.set_ambience(start.settings.ambience);
     // The music's bank and streams, from the installation (MUSIC.md 4.3), unless "no music";
     // in a browser fetched behind the first session's files (WEB.md 4).
     #[cfg(not(target_arch = "wasm32"))]
