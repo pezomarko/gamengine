@@ -620,6 +620,7 @@ fn under_roof(name: &str) -> Option<(&'static str, &'static str)> {
         "church" => Some(("stone_wall", "the walls' stone")),
         "cloister" => Some(("plaster_warm", "the ranges' plaster")),
         "smithy" => Some(("wood_dark", "the shed's timber")),
+        "porter_lodge" => Some(("plaster_warm", "the lodge's plaster")),
         _ => None,
     }
 }
@@ -1114,7 +1115,7 @@ mod tests {
     const SRC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/maps/src");
 
     /// The pieces committed so far, by name.
-    const PIECES: [&str; 3] = ["smithy", "cloister", "church"];
+    const PIECES: [&str; 4] = ["smithy", "cloister", "church", "porter_lodge"];
 
     fn table(name: &str) -> Table {
         let path = std::path::Path::new(LAND).join(format!("{name}.csv"));
@@ -1257,6 +1258,19 @@ mod tests {
         );
         // And a clip over its roof and chimney (2026-12-31, TB-242).
         assert_eq!((t.brushes.len(), t.things.len()), (12, 6));
+        // The porter's lodge (2027-01-02, TB-298): the model's footprint on the 4 m grid round
+        // it, the precinct wall's foot and the gate's forecourt inside its bounds.
+        let t = table("porter_lodge");
+        assert_eq!((t.study.as_str(), t.name.as_str()), ("W10", "porter_lodge"));
+        assert_eq!(
+            (t.offset, t.mins, t.maxs, t.sky),
+            ([92544, 106496, 8960], [0, 0, -128], [384, 384, 256], 64)
+        );
+        // Its floors and sill, four walls in twelve rows round a door and two windows, the
+        // door's frame, four shutters, the roof and its eaves and barge boards, the hearth with
+        // its cheeks, hood and chimney, the bed and its mattress, the door's leaf, the chest and
+        // its band, three clips; its things, two fires' flames and lights, and the spawn.
+        assert_eq!((t.brushes.len(), t.things.len()), (42, 15));
     }
 
     #[test]
@@ -1431,6 +1445,61 @@ mod tests {
             assert!(text.contains(want), "{want}");
         }
         assert_eq!(text.matches("\"classname\" \"light\"").count(), 1);
+    }
+
+    #[test]
+    fn the_porter_s_lodge_holds_his_fire_his_bed_his_table_and_a_lamp() {
+        // 2027-01-02, TB-298: the lodge by the gate a room, the first piece the valley took after
+        // its three.
+        let text = generate(&table("porter_lodge")).unwrap();
+        // The hearth's fire and the wall lamp, each a flame and its light.
+        assert_eq!(text.matches("\"classname\" \"gm_flame\"").count(), 2);
+        assert_eq!(text.matches("\"classname\" \"light\"").count(), 2);
+        for (model, n) in [
+            ("lantern", 1),
+            ("table", 1),
+            ("bench", 1),
+            ("bedroll", 1),
+            ("campfire_logs", 1),
+            ("barrel", 1),
+            ("books", 1),
+            // The leaf is boards of the table, not the pair's `door` model.
+            ("door", 0),
+        ] {
+            assert_eq!(
+                text.matches(&format!("\"model\" \"{model}\"")).count(),
+                n,
+                "{model}"
+            );
+        }
+        for want in [
+            "\"classname\" \"gm_flame\"\n\"origin\" \"104 166 30\"\n\"size\" \"1\"",
+            "\"classname\" \"light\"\n\"origin\" \"104 166 44\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
+            " stone_wall 0 0 0 1 1",
+            " paving 0 0 0 1 1",
+            " roof_slate 0 0 0 1 1",
+        ] {
+            assert!(text.contains(want), "{want}");
+        }
+        // Eleven tiles and no more (2027-01-02): each is a layer of the piece's texture array,
+        // whose upload the WebGL2 build passes through the page's memory; the lodge's seventeen
+        // took the Gateway's page over its line. The six it gave up wear the tiles it has.
+        for gone in [
+            "coals",
+            "soot_stone",
+            "stone_trim",
+            "cloth_cream",
+            "wood_plank",
+            "metal_iron",
+        ] {
+            assert!(!text.contains(&format!(" {gone} ")), "{gone}");
+        }
+        // The roof's underside and its gables' faces wear the walls' plaster (`under_roof`).
+        assert!(text.contains("underside and its ends `plaster_warm`, the lodge's plaster"));
+        // Nothing of the journey moves with it: the places are the land's.
+        for class in ["gm_altar", "gm_goal", "gm_area", "gm_forge"] {
+            assert!(!text.contains(&format!("\"{class}\"")), "{class}");
+        }
     }
 
     /// A body walked by gm-core's mover along `route` (the piece's own x and y), on flat land
@@ -1687,6 +1756,23 @@ mod tests {
             [-250.0, 0.0],
         ];
         println!("{}", walk("church", &church, 24.0));
+        // The porter's lodge (2027-01-02, TB-298): from the court in at its door, between the
+        // bench's end and the chest at the bed's foot, along the south wall to the hearth, and
+        // back out into the court.
+        let lodge = [
+            [262.0, 340.0],
+            [262.0, 290.0],
+            [262.0, 240.0],
+            [248.0, 212.0],
+            [246.0, 150.0],
+            [150.0, 150.0],
+            [246.0, 150.0],
+            [248.0, 212.0],
+            [262.0, 240.0],
+            [262.0, 290.0],
+            [262.0, 340.0],
+        ];
+        println!("{}", walk("porter_lodge", &lodge, 2.0));
     }
 
     /// Whether the empty space of `t`'s brushes, with `plugs` (boxes) made solid, joins
@@ -1863,7 +1949,12 @@ mod tests {
         // top (a wall, a bench's ends, the hearth) is not a place on the floor.
         use gm_core::movement::{MoveInput, MoveVars, PlayerState, player_move};
         use gm_core::trace::{CollisionWorld, Contents, Hull};
-        for (name, rise) in [("smithy", 0.0f32), ("cloister", 2.0), ("church", 24.0)] {
+        for (name, rise) in [
+            ("smithy", 0.0f32),
+            ("cloister", 2.0),
+            ("church", 24.0),
+            ("porter_lodge", 2.0),
+        ] {
             let (world, t) = on_land(name);
             let o = glam::Vec3::new(t.offset[0] as f32, t.offset[1] as f32, t.offset[2] as f32);
             let dt = 1.0 / 64.0;
