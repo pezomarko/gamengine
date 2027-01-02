@@ -10,32 +10,12 @@ use std::path::Path;
 
 use anyhow::{Context, Result, anyhow};
 use gm_content::looks::Looks;
+use gm_content::plays::{self, PlayRow, state_name};
 use gm_core::build::ContentPack;
 use gm_core::sim::anim;
 use gm_model::anim::Act;
-use gm_model::clips::{self, Clip, ClipSet, Play, hold};
+use gm_model::clips::{self, Clip, ClipSet, hold};
 use serde::Deserialize;
-
-/// The stances a `[[play]]` row may name (VOCABULARY.md 14).
-pub const STATES: [(&str, u8); 17] = [
-    ("idle", anim::IDLE),
-    ("run", anim::RUN),
-    ("air", anim::AIR),
-    ("windup", anim::WINDUP),
-    ("swing", anim::SWING),
-    ("recover", anim::RECOVER),
-    ("dash", anim::DASH),
-    ("dead", anim::DEAD),
-    ("guard", anim::GUARD),
-    ("parry", anim::PARRY),
-    ("cast", anim::CAST),
-    ("stagger", anim::STAGGER),
-    ("command", anim::COMMAND),
-    ("down", anim::DOWN),
-    ("reload", anim::RELOAD),
-    ("use", anim::USE),
-    ("sit", anim::SIT),
-];
 
 /// A part of a clip played slower than this share of its own speed, or faster than
 /// `STRETCH_MOST` times it, is reported.
@@ -48,7 +28,7 @@ struct AnimsToml {
     #[serde(default)]
     clip: Vec<ClipToml>,
     #[serde(default)]
-    play: Vec<PlayToml>,
+    play: Vec<PlayRow>,
     #[serde(default)]
     holds: BTreeMap<String, Vec<String>>,
 }
@@ -85,48 +65,6 @@ struct ClipToml {
     rest: Option<f32>,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PlayToml {
-    state: String,
-    #[serde(default = "any")]
-    hold: String,
-    clip: String,
-    #[serde(default)]
-    speed: u16,
-    /// The clip whose hips and legs stand under this row's clip.
-    legs: Option<String>,
-    /// The ability whose own row this is.
-    ability: Option<String>,
-    /// The look whose own row this is (an official look's key, CONTENT.md 3.2).
-    model: Option<String>,
-    /// Laid over the stance's procedural pose.
-    #[serde(default)]
-    over: bool,
-    /// On an idle row: the arms keep this clip's hold on the move.
-    #[serde(default)]
-    carry: bool,
-    /// The second hand is on the haft through the row's clip, the hands apart as carried:
-    /// "hold" (its palm as the hold's `second` lays it), "over" or "under".
-    two: Option<String>,
-    /// The path the weapon takes while the row plays: a `[blow.NAME]` of grips.toml.
-    path: Option<String>,
-    /// On a blow's row: the whole body turns once over the active part (`play::SPIN`).
-    #[serde(default)]
-    spin: bool,
-}
-
-fn any() -> String {
-    "any".to_string()
-}
-
-pub fn state_name(state: u8) -> &'static str {
-    STATES
-        .iter()
-        .find(|(_, s)| *s == state)
-        .map_or("?", |(n, _)| n)
-}
-
 /// The set, and the names of its holds (a hold's id is its place in them, from 1).
 pub struct Built {
     pub set: ClipSet,
@@ -154,20 +92,6 @@ impl Built {
             hold::EMPTY => "empty",
             hold::OTHER => "other",
             h => self.holds.get(h as usize - 1).map_or("?", String::as_str),
-        }
-    }
-
-    /// A hold by the name a row gives it.
-    fn hold(&self, name: &str) -> Option<u8> {
-        match name {
-            "any" => Some(hold::ANY),
-            "empty" => Some(hold::EMPTY),
-            "other" => Some(hold::OTHER),
-            name => self
-                .holds
-                .iter()
-                .position(|h| h == name)
-                .map(|i| i as u8 + 1),
         }
     }
 }
@@ -248,95 +172,6 @@ fn holds_of(table: &AnimsToml, props: &[&String], built: &mut Built, problems: &
     }
 }
 
-/// The three stances of a swing, which a row's `state = "blow"` stands for.
-const BLOW: [u8; 3] = [anim::WINDUP, anim::SWING, anim::RECOVER];
-
-/// One `[[play]]` row resolved (a `blow` is three), or what is wrong with it.
-fn play_of(
-    row: &PlayToml,
-    built: &mut Built,
-    abilities: &[&str],
-    models: &[&str],
-) -> Result<Vec<Play>, String> {
-    let clip = |key: &str| built.set.clips.iter().position(|c| c.key == key);
-    let states: &[u8] = match STATES.iter().find(|(n, _)| *n == row.state) {
-        Some((_, state)) => std::slice::from_ref(state),
-        None if row.state == "blow" => &BLOW,
-        None => return Err("no such state".into()),
-    };
-    let (Some(held), Some(at)) = (built.hold(&row.hold), clip(&row.clip)) else {
-        return Err("no such hold or clip".into());
-    };
-    let legs = match &row.legs {
-        Some(key) => clip(key).ok_or(format!("no clip `{key}` for its legs"))? as u16,
-        None => clips::NONE,
-    };
-    let ability = match &row.ability {
-        Some(key) if !abilities.contains(&key.as_str()) => {
-            return Err(format!("no ability `{key}`"));
-        }
-        Some(key) => {
-            let known = built.set.abilities.iter().position(|a| a == key);
-            known.unwrap_or_else(|| {
-                built.set.abilities.push(key.clone());
-                built.set.abilities.len() - 1
-            }) as u16
-        }
-        None => clips::NONE,
-    };
-    let model = match &row.model {
-        Some(key) if !models.contains(&key.as_str()) => {
-            return Err(format!(
-                "no look `{key}` (a model of avatars.toml or of a creature)"
-            ));
-        }
-        Some(key) => {
-            let known = built.set.models.iter().position(|m| m == key);
-            known.unwrap_or_else(|| {
-                built.set.models.push(key.clone());
-                built.set.models.len() - 1
-            }) as u16
-        }
-        None => clips::NONE,
-    };
-    if row.carry && states != [anim::IDLE] {
-        return Err("`carry` is an idle row's".into());
-    }
-    if row.spin && !states.contains(&anim::SWING) {
-        return Err("`spin` is a blow's row's: it turns over the active part".into());
-    }
-    let two = match row.two.as_deref() {
-        None => 0,
-        Some("hold") => clips::play::TWO,
-        Some("over") => clips::play::TWO | clips::play::TWO_OVER,
-        Some("under") => clips::play::TWO | clips::play::TWO_UNDER,
-        Some(_) => return Err("`two` is \"hold\", \"over\" or \"under\"".into()),
-    };
-    let flags = if row.over { clips::play::OVER } else { 0 }
-        | if row.carry { clips::play::CARRY } else { 0 }
-        | if row.spin { clips::play::SPIN } else { 0 }
-        | two;
-    let path = match &row.path {
-        Some(name) => {
-            let at = built.paths.iter().position(|p| p == name);
-            at.ok_or(format!("no path `{name}` ([blow.{name}] of grips.toml)"))? as u8
-        }
-        None => clips::NO_PATH,
-    };
-    let play = |state: &u8| Play {
-        state: *state,
-        hold: held,
-        clip: at as u16,
-        speed: row.speed,
-        legs,
-        ability,
-        model,
-        flags,
-        path,
-    };
-    Ok(states.iter().map(play).collect())
-}
-
 /// The keys of the official looks (CONTENT.md 3.2): the models of `avatars.toml`, and
 /// those the creatures' and the presets' rows name. What a play row's `model` may be.
 pub fn look_keys(looks: &Looks) -> Vec<String> {
@@ -394,15 +229,26 @@ pub fn build(
     }
     // The blows' paths (LOOK.md 6.8), which a row names by `path`.
     (built.paths, built.set.blows) = grips.paths().into_iter().unzip();
+    let keys: Vec<&str> = built.set.clips.iter().map(|c| c.key.as_str()).collect();
+    let names = plays::Names {
+        clips: &keys,
+        holds: &built.holds,
+        paths: &built.paths,
+        abilities,
+        models,
+    };
+    let mut resolved = plays::Resolved::default();
     for row in &table.play {
-        match play_of(row, &mut built, abilities, models) {
-            Ok(plays) => built.set.plays.extend(plays),
-            Err(why) => problems.push(format!(
+        if let Err(why) = resolved.add(row, &names) {
+            problems.push(format!(
                 "play {} / {} / {}: {why}",
                 row.state, row.hold, row.clip
-            )),
+            ));
         }
     }
+    built.set.plays = resolved.plays;
+    built.set.abilities = resolved.abilities;
+    built.set.models = resolved.models;
     Ok(Some(built))
 }
 

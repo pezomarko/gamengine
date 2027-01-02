@@ -422,6 +422,10 @@ off on the walk. It is told by the row (`How::Round` and no range; `rpg/alone.rs
 the key. A blade's whole turn, Whirlwind, has its reach: with nobody picked it spins at once, to
 somebody picked the body still walks up. The zone needed no change: it turns nobody for an ability
 without a range.)
+(2027-01-01: **a placed cast is pressed at nobody**: the frame that presses it carries target 0,
+whoever is picked, and he stays picked. Until then it carried the one picked, and the zone lays an
+aimed area under the target it is given: Healing Spring with a foe picked asked for the click and
+then lay under the foe, and so did every area placed by a click while somebody was picked.)
 (2026-12-28: **what is brought down on the floor before the body** (`Origin::Ahead`: Ground Slam)
 goes at the one picked as a cone does: the body turns, and walks up only from farther than the
 far edge of its round. With nobody picked it differs from a cone: it asks for no click and goes
