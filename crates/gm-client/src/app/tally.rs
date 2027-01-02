@@ -2,6 +2,7 @@
 //! last fought, and in the whole stay in the zone. Counted always; shown, and said as a
 //! fight or a stay ends, for who switched it on (`Settings::meter`).
 
+use gm_hub_proto::protocol::CharacterId;
 use gm_words::{Arg, W, say};
 
 use super::*;
@@ -20,6 +21,7 @@ pub(super) struct Tally {
     /// When the fight's last blow or healing was, in the app's seconds; `None`: no fight
     /// goes on.
     last: Option<f32>,
+    cut_off: Option<(CharacterId, String)>,
 }
 
 impl Tally {
@@ -59,6 +61,17 @@ impl Tally {
     pub(super) fn leave(&mut self) -> Option<Sum> {
         let stay = std::mem::take(self).stay;
         Some(stay).filter(|sum| *sum != Sum::default())
+    }
+
+    pub(super) fn cut_off(&mut self, who: CharacterId, zone: &str) {
+        self.cut_off = Some((who, zone.to_string()));
+    }
+
+    pub(super) fn comes_in(&mut self, who: CharacterId, zone: &str) {
+        let back = self.cut_off.take();
+        if back.is_none_or(|(was, left)| was != who || left != zone) {
+            *self = Tally::default();
+        }
     }
 
     /// The fight's and the stay's, for the HUD.
@@ -172,6 +185,41 @@ mod tests {
         assert_eq!(t.leave(), Some(both));
         assert_eq!(t.sums(), [Sum::default(); 2]);
         assert_eq!(t.leave(), None);
+    }
+
+    #[test]
+    fn the_count_is_one_characters_and_waits_only_for_who_was_cut_off() {
+        let (tosta, hunta) = (7, 9);
+        let of = |dealt| Sum { dealt, healed: 0 };
+        let fought = |who| {
+            let mut t = Tally::default();
+            t.comes_in(who, "town");
+            t.dealt(18, 1.0);
+            t
+        };
+        let mut t = fought(tosta);
+        t.comes_in(hunta, "town");
+        assert_eq!(t.sums(), [Sum::default(); 2]);
+        assert_eq!(t.step(20.0), None, "the other one's fight is not told");
+        let mut t = fought(tosta);
+        t.comes_in(tosta, "town");
+        assert_eq!(t.sums(), [Sum::default(); 2], "the stay ended as it left");
+
+        let cut = || {
+            let mut t = fought(tosta);
+            t.cut_off(tosta, "town");
+            t
+        };
+        let mut t = cut();
+        t.comes_in(tosta, "town");
+        assert_eq!(t.sums(), [of(18); 2]);
+        t.comes_in(tosta, "town");
+        assert_eq!(t.sums(), [Sum::default(); 2], "cut off once, kept once");
+        for (who, zone) in [(hunta, "town"), (tosta, "dungeon")] {
+            let mut t = cut();
+            t.comes_in(who, zone);
+            assert_eq!(t.sums(), [Sum::default(); 2], "{who} in {zone}");
+        }
     }
 
     #[test]

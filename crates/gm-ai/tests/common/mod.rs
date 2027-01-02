@@ -20,7 +20,7 @@ use gm_core::build::{Build, ContentPack, Sheet, Worn, locked};
 use gm_core::fixture::{FixtureIs, FixtureWorld, Fixtures, Motion, chest};
 use gm_core::sim::{Driver, Input, Spawn, Zone, ZoneEvent};
 use gm_core::tick::TickRate;
-use gm_core::trace::CollisionWorld;
+use gm_core::trace::{CollisionWorld, Hull};
 use gm_core::trial::Standing;
 use gm_core::vocab::EntityId;
 
@@ -494,7 +494,7 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                 (Sheet::new(build.clone(), &pack, 1), None)
             }
         };
-        let at = zone.spot_near(world, spawn, gm_core::trace::Hull::Player);
+        let at = zone.spot_near(world, spawn, Hull::Player);
         let second = zone.add_body(sheet.clone(), at, setup.yaw, Driver::Mind);
         if let Some(worn) = worn {
             zone.set_worn(second, worn);
@@ -915,7 +915,9 @@ pub fn play(setup: &Setup<'_>) -> Outcome {
                     for (behind, mate) in squad.into_iter().enumerate() {
                         let back = -96.0 - 40.0 * behind as f32;
                         let at = door.to_map(Vec3::new(back, aside, 0.0)) + up;
-                        if zone.player(mate).is_some_and(|p| p.alive) {
+                        let walls = setup.world.trace(Hull::Player, at, at);
+                        let lives = zone.player(mate).is_some_and(|p| p.alive);
+                        if lives && !walls.start_solid {
                             zone.put_at(mate, at, door.yaw);
                         }
                     }

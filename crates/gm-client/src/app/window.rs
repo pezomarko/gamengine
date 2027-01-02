@@ -372,6 +372,7 @@ impl App {
             a.renderer.set_depth(&a.gpu, a.view_format);
         }
         self.set_map(land.bare_map(), land.hash);
+        self.hud_kept.marks.on_land(land.world.zones());
         self.rpg.on_land = true;
         // (Without a renderer yet, `activate` takes the land as it takes one of `--land`.)
         if let Some(a) = &mut self.active {

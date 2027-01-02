@@ -7,6 +7,7 @@
 //! (`<key>_here`): "The Arena is open" was read inside the Arena until 2026-12-25.
 
 use super::*;
+use crate::journey_map::on_foot;
 use gm_core::build::AfterDef;
 use gm_words::{W, find, say};
 
@@ -96,6 +97,20 @@ pub(super) fn tally(hud: &HudState) -> Option<ShareFacts> {
     })
 }
 
+fn way_to(row: &AfterDef, here: &str, foot: &[(String, &'static str)]) -> Option<String> {
+    if row.zone == here {
+        return word(&row.key, "step").map(str::to_string);
+    }
+    if let Some(the) = on_foot(foot, &row.zone) {
+        let place = gm_words::capital(crate::words::place(&row.zone).1);
+        let said = [("place", place.as_str().into()), ("the", the.into())];
+        return Some(say(W::StageAfterFoot, &said));
+    }
+    word(&row.key, "away")
+        .or_else(|| word(&row.key, "step"))
+        .map(str::to_string)
+}
+
 /// The objective's paper of it: in the place itself also how many the own hand felled there and
 /// how often the own body fell; on the way to the smith what he would make, and for how much.
 pub(super) fn tracker(
@@ -103,6 +118,7 @@ pub(super) fn tracker(
     pack: &ContentPack,
     at: On<'_>,
     goal: Option<&GoalFacts>,
+    foot: &[(String, &'static str)],
 ) -> Option<TrackerFacts> {
     let here = o.zone_name.as_str();
     let offer = match at {
@@ -126,9 +142,7 @@ pub(super) fn tracker(
         },
         On::To(row) => TrackerFacts {
             title: named(row),
-            task: (word(&row.key, "away").filter(|_| row.zone != here))
-                .or_else(|| word(&row.key, "step"))?
-                .to_string(),
+            task: way_to(row, here, foot)?,
             share: costs.map(|line| ShareFacts { line, bar: None }),
             notes: lacks.into_iter().collect(),
             place: goal.map(|g| (g.name.clone(), g.far())),
@@ -277,6 +291,44 @@ mod tests {
                 .iter()
                 .all(|k| word("arena", k).is_some())
         );
+    }
+
+    #[test]
+    fn the_arena_behind_a_door_of_the_land_is_gone_to_on_foot() {
+        let rows = rows();
+        let foot = [("arena".to_string(), "the City")];
+        let said = |here: &str, foot: &[(String, &'static str)]| {
+            way_to(&rows[1], here, foot).expect("a sentence")
+        };
+        let on_foot = "The Arena is open to you. Its door is in the City: go there on foot.";
+        assert_eq!(said("town", &foot), on_foot);
+        for here in ["town", "dungeon"] {
+            let by_travel = "The Arena is open to you. Travel goes there.";
+            assert_eq!(said(here, &[]), by_travel);
+        }
+        assert!(!said("arena", &foot).contains("foot"));
+    }
+
+    #[test]
+    fn a_land_says_in_which_of_its_zones_a_door_stands() {
+        let zone = |key: &str, x: i32| gm_land::regions::Zone {
+            key: key.into(),
+            outline: vec![[x, 0], [x + 100, 0], [x + 100, 100], [x, 100]],
+            air: Vec::new(),
+        };
+        let door = |to: &str, x: f32| gm_bsp::Travel {
+            to: to.into(),
+            origin: Vec3::new(x, 50.0, 0.0),
+            radius: 96.0,
+        };
+        let mut marks = HudMarks {
+            travels: vec![door("arena", 150.0), door("dungeon", 50.0)],
+            ..HudMarks::default()
+        };
+        marks.on_land(&[zone("monastery_valley", 0), zone("city", 100)]);
+        assert_eq!(on_foot(&marks.foot, "arena"), Some("the City"));
+        assert_eq!(on_foot(&marks.foot, "dungeon"), Some("Monastery Valley"));
+        assert_eq!(on_foot(&marks.foot, "town"), None);
     }
 
     fn goal_none(row: &AfterDef) -> Option<GoalFacts> {

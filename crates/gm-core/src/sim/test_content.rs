@@ -4063,6 +4063,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 600,
             loot: None,
             still: false,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4106,6 +4107,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 each: vec!["kit".into()],
             }),
             still: false,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4136,6 +4138,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 5,
             loot: None,
             still: true,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4165,6 +4168,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "smith".into(),
             wears: ["cuirass".into(), String::new(), "trousers".into()],
@@ -4195,6 +4199,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "miller".into(),
             wears: [String::new(), String::new(), String::new()],
@@ -4224,6 +4229,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "farmer".into(),
             wears: [String::new(), String::new(), String::new()],
@@ -4253,6 +4259,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "porter".into(),
             wears: [String::new(), String::new(), String::new()],
@@ -4282,6 +4289,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "watchman".into(),
             wears: [String::new(), String::new(), String::new()],
@@ -4312,6 +4320,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 5,
             loot: None,
             still: false,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4342,6 +4351,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: false,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4371,6 +4381,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: false,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4400,6 +4411,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: false,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4436,6 +4448,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
                 each: Vec::new(),
             }),
             still: false,
+            kneels: false,
             npc: false,
             role: String::new(),
             wears: Default::default(),
@@ -4467,6 +4480,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "toma".into(),
             wears: [String::new(), String::new(), String::new()],
@@ -4498,6 +4512,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "ciril".into(),
             wears: [String::new(), String::new(), String::new()],
@@ -4527,6 +4542,7 @@ pub fn pack(rate: TickRate) -> ContentPack {
             respawn_s: 0,
             loot: None,
             still: true,
+            kneels: false,
             npc: true,
             role: "prior".into(),
             wears: [String::new(), String::new(), String::new()],
@@ -4534,19 +4550,21 @@ pub fn pack(rate: TickRate) -> ContentPack {
             spares: 0.0,
         },
     ];
-    // The house's eight brethren (TB-291, 2027-01-01): persons as the porter is, each his own
-    // role (and so his own words), in the brethren's one look.
-    let (hammer, kick) = (id(&pack, "hammer"), id(&pack, "kick"));
-    let brother = |key: &str, name: &str| CreatureDef {
+    // The house's eight brethren (TB-291, 2027-01-01) and its guests and the host's recruits
+    // (TB-292): persons as the porter is, each his own role (and so his own words), the
+    // brethren strikers in their one look, the others in their bodies' frames.
+    let [hammer, staff, dagger, greatsword, kick] =
+        ["hammer", "staff", "dagger", "greatsword", "kick"].map(|k| id(&pack, k));
+    let person = |key: &str, name: &str, frame: ArchetypeFrame, primary| CreatureDef {
         key: key.into(),
         name: name.into(),
         build: Build {
             mode: Mode::Action,
             body: None,
-            frame: ArchetypeFrame::Striker,
+            frame,
             attributes: Attributes::flat(5),
             aspects: Aspects::NONE,
-            primary: hammer,
+            primary,
             secondary: kick,
             guard: None,
             actives: vec![],
@@ -4560,23 +4578,50 @@ pub fn pack(rate: TickRate) -> ContentPack {
         respawn_s: 0,
         loot: None,
         still: true,
+        kneels: false,
         npc: true,
         role: key.into(),
         wears: [String::new(), String::new(), String::new()],
         might: 1.0,
         spares: 0.0,
     };
-    let brethren = [
+    let brother = |key: &str, name: &str| person(key, name, ArchetypeFrame::Striker, hammer);
+    let people = [
         brother("krsevan", "Brother Krševan"),
         brother("stjepan", "Brother Stjepan"),
         brother("gardener", "Gardener"),
         brother("cook", "Cook"),
-        brother("sacristan", "Sacristan"),
+        // He prays before the altar: on his knees (TB-293).
+        CreatureDef {
+            kneels: true,
+            ..brother("sacristan", "Sacristan")
+        },
         brother("infirmarian", "Infirmarian"),
         brother("mason", "Mason"),
         brother("carpenter", "Carpenter"),
+        person("pilgrim", "Pilgrim", ArchetypeFrame::Caster, staff),
+        person("pilgrim_widow", "Pilgrim", ArchetypeFrame::Caster, staff),
+        person(
+            "pilgrim_veteran",
+            "Pilgrim",
+            ArchetypeFrame::Colossus,
+            greatsword,
+        ),
+        person(
+            "recruit_spear",
+            "Recruit",
+            ArchetypeFrame::Colossus,
+            greatsword,
+        ),
+        person(
+            "recruit_sword",
+            "Recruit",
+            ArchetypeFrame::Infiltrator,
+            dagger,
+        ),
+        person("recruit_bow", "Recruit", ArchetypeFrame::Striker, hammer),
     ];
-    pack.creatures.extend(brethren);
+    pack.creatures.extend(people);
     let trial = |key: &str, role: &str, deaths: u8, lens: Lens| TrialDef {
         key: key.into(),
         name: format!("Trial of the Warden: the {role}"),

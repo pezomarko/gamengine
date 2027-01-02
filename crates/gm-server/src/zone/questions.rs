@@ -771,6 +771,33 @@ mod tests {
         assert_eq!(answering(&run, friend), ["toma_attack"]);
     }
 
+    #[tokio::test]
+    async fn a_pupil_s_skill_answers_only_when_begun_after_the_practice() {
+        let (mut run, id) = a_yard(true, "soldier", Mode::Action, ["sword", "shield"]);
+        let master = master(&run);
+        let skill = cell(&run, id, Cell::Skill)[0];
+        assert_eq!(run.practice_ask(id, PracticeAsk::Begin), Ok(()));
+        let attack = cell(&run, id, Cell::Attack)[0];
+        run.direct(&[hit(id, master, attack, 0)]);
+        assert_eq!(run.director.master_of(id), Some(master));
+        begin(&mut run, id, skill);
+        run.skills_used();
+        assert_eq!(answering(&run, id), NONE);
+
+        run.zone.player_mut(id).unwrap().mover.mv.origin += Vec3::X * 9000.0;
+        run.practice_bounds();
+        assert!(!run.hub_slots[&id].practising());
+        run.skills_used();
+        assert_eq!(
+            answering(&run, id),
+            NONE,
+            "its skill ended with the practice"
+        );
+        begin(&mut run, id, skill);
+        run.skills_used();
+        assert_eq!(answering(&run, id), ["toma_body"]);
+    }
+
     /// The zone judges the opening: the Second move answers once the Yard has passed, and
     /// on a training dummy too (no `against`).
     #[tokio::test]

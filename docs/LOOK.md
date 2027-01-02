@@ -1032,8 +1032,9 @@ worn). The zone reads it from the reading's second template.
 jerkin and its trousers were told to nobody either): what is worn is seen in every control
 style, and only `held` is of the style's own making (6.4). The left hand is empty while what
 is in the right needs both: a long gun (a firearm that is the primary), or a weapon whose
-template says `held = "two"` (the bow, the staff); and while the pistol worn there is the
-weapon in hand (`gm_content::worn::left_beside`). On the stage before the game (CLIENT.md
+template says `held = "two"` (the bow, the staff). The pistol worn there is a weapon of its
+own and no companion of another: it is seen in the hand while it is the weapon in hand, and
+else not at all, beside the knife neither (`gm_content::worn::left_beside`). On the stage before the game (CLIENT.md
 4.2) no zone has dressed the body: the client asks the same of the bundle's manifest for the
 weapon in its right hand (`front/stage.rs` `left_beside`, held to the zone's by a test).
 
