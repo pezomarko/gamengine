@@ -717,7 +717,11 @@ fn warnings_at(s: &State, zone: &Zone, built: Option<&Built>, id: &str) -> Vec<S
                     }
                 }
             }
-            if let Some(w) = b.solid_in_rect([x0, y0, x1, y1], &name) {
+            // A field across a wall or a house is a fault he should see; a level pad stands
+            // under buildings by design (the Green's, the monastery's), so it is not told.
+            if t.kind != "level pad"
+                && let Some(w) = b.solid_in_rect([x0, y0, x1, y1], &name)
+            {
                 out.push(w);
             }
             out

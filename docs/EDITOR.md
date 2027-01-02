@@ -213,8 +213,10 @@ its numbers have, at most two): a drag's centimetres on a table of whole metres 
 and dirty no number (3340 stays 3340, never 3339.99), a shift of nothing writes nothing, and a
 value is replaced in its own place on the line, so aligning spaces (`key = "green",  box`)
 stay. A set of a pad or a plot answers with warnings too: a pad's level more than 5 m from the
-ground under its middle ("a cliff, unless that is wanted"), a plot or a pad laid across a drawn
-solid (a wall, a house), which the land's check does not see. A person moved is tested at its
+ground under its middle ("a cliff, unless that is wanted"), a plot laid across a drawn solid 5 m
+long or more (a wall, a house; a haystack's own collider in its field is not one; a pad is
+not told: it stands under buildings by design), which the land's check does not see. A person
+moved is tested at its
 foot on the new ground (its row's z may be an old ground's), and a person set down within
 three quarters of a metre of another person is told so. Every change through the API must
 carry `was` (the thing's name and place as the page had them) and is refused without it: a

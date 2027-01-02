@@ -294,6 +294,18 @@ impl Built {
                     if f.base > ground + 96.0 || f.top - f.base < 16.0 {
                         continue;
                     }
+                    // A thing's own collider (a haystack's 3 m box in its field) is not a
+                    // wall: only a solid 5 m long or more is in the way of a plot.
+                    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+                    for c in &f.corners {
+                        for a in 0..2 {
+                            lo[a] = lo[a].min(c[a]);
+                            hi[a] = hi[a].max(c[a]);
+                        }
+                    }
+                    if (hi[0] - lo[0]).max(hi[1] - lo[1]) < 160.0 {
+                        continue;
+                    }
                     let met = f
                         .corners
                         .iter()
