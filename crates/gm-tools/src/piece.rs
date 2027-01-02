@@ -1551,8 +1551,8 @@ mod tests {
             );
         }
         for want in [
-            "\"classname\" \"gm_flame\"\n\"origin\" \"292 74 30\"\n\"size\" \"0.8\"",
-            "\"classname\" \"light\"\n\"origin\" \"292 74 48\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
+            "\"classname\" \"gm_flame\"\n\"origin\" \"296 52 30\"\n\"size\" \"0.8\"",
+            "\"classname\" \"light\"\n\"origin\" \"296 52 48\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
             " thatch 0 0 0 1 1",
             " stone_rough 0 0 0 1 1",
             " wood_dark 0 0 0 1 1",
@@ -1879,12 +1879,12 @@ mod tests {
         ];
         println!("{}", walk("porter_lodge", &lodge, 2.0));
         // The masters' shelter (2027-01-02, TB-299): from the rings' side in at its door,
-        // between the weapons and the brazier to the south bench, and back out.
+        // down the door's line to the south wall between the benches and the brazier, and out.
         let shelter = [
             [266.0, 230.0],
             [266.0, 180.0],
             [266.0, 120.0],
-            [254.0, 76.0],
+            [266.0, 60.0],
             [266.0, 120.0],
             [266.0, 180.0],
             [266.0, 230.0],
