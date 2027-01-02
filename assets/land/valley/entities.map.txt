@@ -111,6 +111,17 @@
 }
 {
 "classname" "gm_area"
+"key" "infirmary"
+"origin" "91904 108480 9344"
+"size" "400 1232 1280"
+"ambience" "hall"
+"ambience_band" "96"
+"music" "holy"
+"fog_density" "0.00015"
+"fog_color" "70 66 70"
+}
+{
+"classname" "gm_area"
 "key" "cloister"
 "origin" "96000 115712 9824"
 "size" "2048 2048 1280"
@@ -433,8 +444,8 @@
 "classname" "gm_creature"
 "creature" "infirmarian"
 "encounter" "infirmarian"
-"origin" "92224 108608 9009"
-"angle" "330"
+"origin" "92024 108544 9000"
+"angle" "325.2"
 }
 {
 "classname" "gm_creature"

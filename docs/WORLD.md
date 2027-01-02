@@ -4707,6 +4707,22 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     clip-capped from the door's hood to the model's 9,550 u, the window bands too.
   - Bytes: `infirmary.bsp` 169,492 and `.lit` 105,260: more than the card's 40 to 150 KB, the
     ward being the valley's second largest room after the church.
+  - **On the land** (the same day): its name in the pieces' lists, the model's row of
+    `buildings.csv` and its three boxes (walls, roof, the roof's clip) gone; the model `infirmary`
+    is placed nowhere now and leaves the land's list (it stays in the scenery table). Its pad,
+    `[levels] monastery` `infirmary`, is its bounds' rect at the court's 280.0 m (the ground
+    there 278.7 to 280.5 m); the court's pad is 16 m east and keeps its level. The sixty nodes of
+    the bounds alone move (read from the built land's tiles); no node outside them, no tree,
+    strewn thing or solid. The infirmary's tile and three more are written again (the models
+    after `infirmary` in the land's list move down one).
+  - A named place, `infirmary` ("Infirmary"), a `gm_area` of the ward before the monastery's with
+    the cloister's rooms' air (the band 96 units).
+  - The infirmarian stands inside his ward now, 3 m in from the door and 1 m north of its lane
+    (the piece's local 376, 768; land 2875.75, 3392 m), facing the door: the first a body coming
+    in sees. He stood 3 m outside its east wall until the ward was a room; the herbs quest holds
+    his role, not a place (COORD's answer of 06:09).
+  - Counts: `pieces` +1 (first 7, lake and country 10), `areas` +1, `solids` and `unseen` -1
+    each, `infirmary` out of the instances; the level areas 16.
 - **Built 2027-01-01 (board card TB-287): the house's orchard along the church road.** The walk from
   the court to the church was 189 m of open grass; the early design gave the house an orchard of
   about a hundred trees, and one stood. `[scatter] precinct_orchard` (params.toml; `trees.rs`

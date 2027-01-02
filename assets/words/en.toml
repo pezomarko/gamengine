@@ -2208,6 +2208,11 @@ name = "Masters' Shelter"
 the = "the masters' shelter"
 line = "The sparring masters' room: benches, a brazier and the practice weapons."
 
+[place.infirmary]
+name = "Infirmary"
+the = "the infirmary"
+line = "The brothers' hall for the sick: its beds, its fires and its herbs."
+
 [place.mill]
 name = "Mill"
 the = "the mill"
