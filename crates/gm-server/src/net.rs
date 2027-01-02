@@ -223,6 +223,11 @@ pub enum ClientEvent {
         id: EntityId,
         fixture: u8,
     },
+    /// `E` at a person (START.md 5, "Any giver's quests"): whom.
+    Talk {
+        id: EntityId,
+        to: EntityId,
+    },
     /// The hub answered the report of a kill's drop, or will not (`reference`: the kill's).
     KillAnswered {
         reference: i64,
@@ -947,6 +952,7 @@ impl Client {
             | FromClient::Infuse { .. }
             | FromClient::Shrine
             | FromClient::Use { .. }
+            | FromClient::Talk { .. }
             | FromClient::Practice(_)
             | FromClient::Altar
             | FromClient::Bind { .. }
@@ -1073,6 +1079,7 @@ fn asked(id: EntityId, msg: FromClient) -> ClientEvent {
         FromClient::Infuse { fee } => ClientEvent::Infuse { id, fee },
         FromClient::Shrine => ClientEvent::Shrine { id },
         FromClient::Use { fixture } => ClientEvent::Use { id, fixture },
+        FromClient::Talk { to } => ClientEvent::Talk { id, to },
         FromClient::Practice(ask) => ClientEvent::Practice { id, ask },
         FromClient::Altar => ClientEvent::Altar { id },
         FromClient::Bind { item } => ClientEvent::Bind { id, item },

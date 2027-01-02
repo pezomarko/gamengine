@@ -846,7 +846,7 @@ impl Town {
     /// questions (START.md 5), which the character's own deeds put there.
     async fn books(&self, who: &Someone) -> (Vec<String>, Vec<String>) {
         let all = self.passed(who).await;
-        let question = |t: &String| self.content.quests.iter().any(|q| q.key == *t);
+        let question = |t: &String| self.content.is_quest_act(t);
         all.into_iter().partition(|t| !question(t))
     }
 

@@ -861,7 +861,9 @@ line beside the buttons. *(2027-01-01, TB-306, START.md 5 "Any giver's quests": 
 the table's first giver's (brother Toma's, as above) and, where the pack has quests of other
 givers, a third of theirs, `questions.more`, a row a quest with the giver's name over where it
 stands; the same button turns them in that order and names the page it turns to. With no other
-giver the button and the pages are as before.)*
+giver the button and the pages are as before. TB-307: such a row is headed by the quest's own
+name, `quest.<key>.name`, with the giver's name beside it; a quest of parts says its count, or
+the way back to its giver once all are in.)*
 
 Rejected: the mockup's words where the table has others (Toughness, Mind, "Back to her
 beginning", "melee damage": WORDS.md 2); a number on both a row and the totals (WORDS.md

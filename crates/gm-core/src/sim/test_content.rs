@@ -4771,6 +4771,27 @@ pub fn pack(rate: TickRate) -> ContentPack {
         quest("toma_weapon", Cell::Spell, "gate", "", "dungeon", 5),
         quest("toma_signature", Cell::Signature, "rite", "", "town", 6),
     ];
+    // Prior Dobrovit's count of his eight brethren (TB-307).
+    let brethren = [
+        "krsevan",
+        "stjepan",
+        "gardener",
+        "cook",
+        "sacristan",
+        "infirmarian",
+        "mason",
+        "carpenter",
+    ];
+    pack.quests.push(QuestDef {
+        key: "count_brethren".into(),
+        giver: "prior".into(),
+        deed: Deed::Speak {
+            to: brethren.map(String::from).to_vec(),
+        },
+        after: "yard".into(),
+        map: "town".into(),
+        letter: None,
+    });
     pack.carry_quests();
     // GEAR.md 7: the two-handers are heavy blows. (The bow drew on an arrow stack for a
     // day, 2026-10-16; its draw costs stamina and nothing else since GEAR.md 11,
