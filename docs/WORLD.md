@@ -5821,6 +5821,42 @@ started. Nothing the Town plays by changed (`journey.toml`, `trials.toml`, the w
   the switch-over's case 56 asked for that, and it keeps the last region outside every one.
   Rejected: the area in the arrival's banner beside the zone (two names at once for one who
   has just come).
+- **A person who stands at his post** (2027-01-01, TB-293). A still `npc` has no mind; the
+  director gives him a yaw a tick (`director/people.rs`). He turns to the nearest living
+  player within the reach `E` speaks at (160 units, `NPC_REACH`), at half a turn a second
+  (the simulation takes a body's yaw from its frame as it is, so the pace is the director's;
+  a mind turns at 720), and keeps the one he faces while that one stays within reach, so
+  that a second player as near does not turn him to and fro; with nobody near he turns back
+  to his post's way. Companions and creatures are nobody to turn to; a dummy, still and no
+  person, faces its post. The turn is the zone's: every player sees the same, no message
+  says it and the client pays nothing. Its cost: the players are collected once a tick and
+  each person looks at those alone. Measured with `land_minds_cost`'s valley (sixteen lent
+  squads, the valley's 29 posts, 93 bodies, 30 s a run, release, the build before and the
+  build after run by turns at a load of 23 to 28, Ryzen 9 9950X): the director's tick mean
+  790 and 801 us before, 761 and 852 after (medians 623, 652; 633, 675), the same within
+  the machine's noise. Rejected: a turn each client draws for itself (bytes in the browser
+  build, and two players would see a man face two ways); the mind's pace (720 a second
+  reads as a needle).
+  A person whose row says `kneels = true` (the sacristan, TB-291) turns to nobody: from the
+  first tick the director holds him in the kneel as a scene holds its cast (`Zone::stage`
+  with `anim::KNEEL`, once; the stance every client is sent), on the floor under his post
+  and facing its way. Held so, he is still solid to every body, his name and `E` are as any
+  person's (the client's), minds do not see him, and a scene takes only its own cast and
+  lets go of its own alone; where one of its marks falls on him, that mark is taken for not
+  free, as with anybody standing there. Rejected: seating him as the Sparring Master sits
+  (SKILLS.md 2), which every client draws as the rest since 2026-12-26 (LOOK.md 13.15); the
+  kneel at an altar drawn by each client, gone since that day. *(2027-01-02)* The name over a
+  seated or kneeling body, the words said over it and the numbers over its head stand 28
+  units lower than a standing man's, as a crouched one's stand 22 lower (`crouch_drop_of`):
+  the sacristan's hung a head over him. Seen so, a kneeling man's name is drawn only where
+  his head can be seen, as anybody's: from before the sacristan the pew before him hides it.
+  The sacristan kneels in the church at his post (TB-291's, 385 units from the altar's
+  point); the Rite's scene played at that altar takes its own cast and leaves him on his
+  knees, through it and after.
+  The brethren's look (`monk`) has an idle of its own: empty-handed, arms folded into the
+  sleeves (`anims.toml`, a row of the look for `hold = "empty"`); one who holds a tool
+  stands in the tool's stance as anybody does. A look's row cannot tell one brother from
+  another who holds the same: the empty-handed stand alike.
 - **A person who speaks** (2026-12-27, K12; W6 3, its E7). `E` at a creature of `npc` whose
   role has a line (`person.<role>.hello`, or a watchman's two) and keeps no shop (the smith
   stays his shop), within the smith's reach, shows its line over its head for as long as the

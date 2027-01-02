@@ -34,6 +34,7 @@ pub use land::{
 pub use order::{CALL_MS, DOWN_MS, Returning, Room};
 use order::{Call, InOrder, Lent};
 pub use worker::{Collider, TileWorker};
+mod people;
 mod teacher;
 use teacher::Teacher;
 pub use teacher::{Lesson, Missed, RoundNow, Turned, post_name};
@@ -335,6 +336,8 @@ struct CreatureSlot {
     /// and how far from its post it came.
     first: Option<EntityId>,
     farthest: f32,
+    /// A person at his post: the player he is turned to (`people::faces`).
+    faces: Option<EntityId>,
 }
 
 /// One creature's part in a fight that ended, on land (docs/WORLD.md 7, "Minds on land"):
@@ -449,6 +452,8 @@ pub struct Director {
     /// The journey's rooms on this map, and who may be in which (START.md 5).
     in_order: InOrder,
     view: ZoneView,
+    /// The players of this tick, whom a person at his post may turn to (`people::players`).
+    players: Vec<(EntityId, Vec3)>,
     kills: u64,
     seed: u64,
     /// The trials each human has passed, as far as the zone knows its journey
@@ -605,6 +610,7 @@ impl Director {
             order_budget: BTreeMap::new(),
             in_order: InOrder::default(),
             view: ZoneView::default(),
+            players: Vec::new(),
             kills: 0,
             seed,
             passed: BTreeMap::new(),
@@ -687,6 +693,7 @@ impl Director {
                 ),
                 first: None,
                 farthest: 0.0,
+                faces: None,
             });
             d.creature_ids.insert(id, slot);
             d.creatures[slot].mind.teaches = !def.boss;
@@ -1320,8 +1327,10 @@ impl Director {
             nav,
             land,
             events,
+            players,
             ..
         } = self;
+        people::players(&view.bodies, players);
         // The grid its minds walk: the map's, or on land the tiles, of which they read only
         // what is held (`LandGrid::thinking`).
         let unheld_before = land.as_ref().map(LandGrid::thinking);
@@ -1438,6 +1447,7 @@ impl Director {
         // tick, so that the same ones are not the last, held back, every tick (review RV6, 7).
         let n = creatures.len();
         let first = if on_land { now as usize % n.max(1) } else { 0 };
+        let mut kneel: Vec<EntityId> = Vec::new();
         for k in 0..n {
             let c = &mut creatures[(first + k) % n];
             let Some(at) = zone
@@ -1451,17 +1461,29 @@ impl Director {
                 c.farthest = c.farthest.max((at - c.home).truncate().length());
             }
             // One that stands still (the dummy) has no mind: an empty frame
-            // a tick, facing its post, so that it stands on the floor like everybody.
-            if zone
-                .content
-                .creatures
-                .get(c.def as usize)
-                .is_some_and(|d| d.still)
+            // a tick, facing its post, so that it stands on the floor like everybody. A
+            // person (an `npc`) turns to the player before him (`people`); one whose row
+            // kneels is held on his knees, as a scene holds its cast, and turns to nobody.
+            if let Some(d) = zone.content.creatures.get(c.def as usize)
+                && d.still
             {
+                if d.kneels {
+                    if zone.player(c.id).is_some_and(|p| p.staged.is_none()) {
+                        kneel.push(c.id);
+                    }
+                    continue;
+                }
+                let mut yaw = c.yaw;
+                if let Some(p) = zone.player(c.id).filter(|_| d.npc) {
+                    let faced = people::faces(players, at, c.faces);
+                    c.faces = faced.map(|(id, _)| id);
+                    let face = faced.map(|(_, them)| them);
+                    yaw = people::turned(at, p.mover.yaw, face, c.yaw, zone.rate.dt());
+                }
                 frames.push((
                     c.id,
                     Input {
-                        yaw: c.yaw,
+                        yaw,
                         ..Input::default()
                     },
                 ));
@@ -1524,6 +1546,11 @@ impl Director {
         }
         for (id, input) in frames {
             zone.drive(id, input);
+        }
+        // (On his knees from the first tick, on the floor under his post, turned as it is; the
+        // stance is the zone's word to every client, as a scene's is.)
+        for id in kneel {
+            zone.stage(world, id, gm_core::sim::anim::KNEEL);
         }
         let searches = tiled.as_ref().map_or((0, 0, 0), |t| t.searches());
         if let (Some(l), Some(before)) = (land.as_mut(), unheld_before) {
