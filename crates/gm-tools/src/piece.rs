@@ -1346,9 +1346,10 @@ mod tests {
             ([93184, 112640, 9162], [0, 0, -128], [384, 256, 768], 64)
         );
         // Its floors and sill, four walls in eleven rows round a door and two windows, the
-        // door's frame, four window bars, the roof, three clips; its things, two fires'
+        // door's frame, four window bars, the roof, four clips (one over the brazier and the
+        // weapons since its second tester: a jump landed on them); its things, two fires'
         // flames and lights, and the spawn.
-        assert_eq!((t.brushes.len(), t.things.len()), (26, 13));
+        assert_eq!((t.brushes.len(), t.things.len()), (27, 13));
         // The infirmary (2027-01-02, TB-301): the model's footprint on the 4 m grid round it, on
         // the court's west grass; its clip to the model's 9550 u.
         let t = table("infirmary");
