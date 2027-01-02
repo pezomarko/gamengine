@@ -1584,8 +1584,8 @@ mod tests {
             );
         }
         for want in [
-            "\"classname\" \"gm_flame\"\n\"origin\" \"104 166 30\"\n\"size\" \"1\"",
-            "\"classname\" \"light\"\n\"origin\" \"104 166 44\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
+            "\"classname\" \"gm_flame\"\n\"origin\" \"104 166 40\"\n\"size\" \"1\"",
+            "\"classname\" \"light\"\n\"origin\" \"104 166 54\"\n\"light\" \"200\"\n\"_color\" \"255 150 70\"",
             " stone_wall 0 0 0 1 1",
             " paving 0 0 0 1 1",
             " roof_slate 0 0 0 1 1",

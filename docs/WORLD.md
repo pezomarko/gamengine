@@ -4794,8 +4794,14 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     each, `infirmary` out of the instances; the level areas 16.
   - **Its hearths raised (the same day, its tester's look).** The hearth stones were 14 units,
     a step: every body walked onto one and stood in the fireplace between the cheeks, the flame
-    at its feet. They are 20 units now, a raised hearth over the 18-unit step, and the logs,
-    the flame and the light stand 6 units higher on them.
+    at its feet. They were raised to 20 units and were still a step: the ward's paving is 2
+    units thick, so a height is counted over the floor a body walks on, not over the piece's
+    z 0 (at 20 the stone stood 18 over the paving; the tester's body walked from x 124 onto it
+    at both hearths). They are 24 units now, 22 over the paving as the beds' 20 clear the step,
+    and the logs, the flame and the light stand 10 units higher than at first. The porter's
+    lodge had the same arithmetic: its hearth 14 units (12 over its paving) and the gate's
+    chest 20 (18): both are 24 now, the lodge's fire 10 units higher. The masters' brazier
+    (its collider 33 over the boards) and the barn (no hearth; its haymow's foot 70) clear it.
   - **The infirmarian on the door's axis (the same day, its tester's look).** At local 376, 768,
     1 m north of the door's lane, the wall hid him from the court and from 2 m before the door:
     not seen, not named, E did nothing. He stands on the door's axis 3 m in (local 360, 712;
