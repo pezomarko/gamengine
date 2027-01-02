@@ -2603,6 +2603,109 @@ fn the_court_s_ways_are_drawn_under_the_feet() {
     }
 }
 
+#[test]
+fn the_house_s_fields_are_worked_land() {
+    // TB-288 (docs/WORLD.md 16, the valley's `[fields]`): the precinct's north strip as the
+    // house's fields. Each plot wears its kind (the meadows their mown swathes), the cart ways
+    // are packed earth and a balk of grass parts the grain from the headland way; inside the
+    // plots stands nothing but the fields' own things (no rock, no haystack of the fields'
+    // rule), each drawn within the table's reach; the rows are there; nothing a body may stand
+    // on (a cart, a haystack) within 40 m of the wall (its caps' reach).
+    let b = first();
+    for (x, y, want, what) in [
+        (3002.0, 3730.0, "bo_field", "the grain field"),
+        (2890.0, 3762.0, "bo_soil", "the vineyard"),
+        (3150.0, 3702.0, "bo_soil", "the ploughed field"),
+        (3078.0, 3642.0, "bo_field", "the sown field"),
+        (3318.0, 3702.0, "bo_grass", "the hay meadow's unmown part"),
+        (
+            3250.0,
+            3654.0,
+            "bo_grass",
+            "the hay meadow between its swathes",
+        ),
+        (3250.0, 3650.0, "bo_rough", "a swathe of the hay meadow"),
+        (2870.0, 3702.0, "bo_rough", "a swathe of the lower meadow"),
+        (3114.0, 3702.0, "bo_yard", "the headland way"),
+        (
+            3002.0,
+            3670.0,
+            "bo_yard",
+            "the cloister's way to the fields",
+        ),
+        (3202.0, 3646.0, "bo_yard", "the church's way to the fields"),
+        (
+            3110.0,
+            3702.0,
+            "bo_grass",
+            "the balk between the grain and the headland way",
+        ),
+    ] {
+        assert_eq!(kind_at(b, x, y), want, "{what} at ({x}, {y})");
+    }
+    let v = b.valley.as_ref().unwrap();
+    let fields = super::fields::Fields::of(v).unwrap().unwrap();
+    let wall: Vec<f64> = v.f64s(&["things", "monastery", "wall", "rect_m"]).unwrap();
+    let mut by: std::collections::BTreeMap<(String, String), usize> = Default::default();
+    for (k, i) in b.source.instances.iter().enumerate() {
+        let (x, y) = (f64::from(i.at[0]) / 128.0, f64::from(i.at[1]) / 128.0);
+        let Some(plot) = fields.plot_at([x, y]) else {
+            continue;
+        };
+        let model = b.source.models[usize::from(i.model)].as_str();
+        let theirs = fields
+            .rows
+            .iter()
+            .filter(|r| r.plot == plot.key)
+            .map(|r| r.model.as_str())
+            .chain(
+                fields
+                    .things
+                    .iter()
+                    .filter(|t| t.plot == plot.key)
+                    .map(|t| t.model.as_str()),
+            )
+            .any(|m| m == model);
+        assert!(theirs, "a {model} in the {} at ({x:.1}, {y:.1})", plot.key);
+        assert_eq!(
+            b.source.within_m.get(k).copied(),
+            Some(fields.reach_m),
+            "the {model} at ({x:.1}, {y:.1}) is drawn within the fields' reach"
+        );
+        if ["cart", "haystack"].contains(&model) {
+            let off = (x - wall[0])
+                .min(wall[2] - x)
+                .min(y - wall[1])
+                .min(wall[3] - y);
+            assert!(
+                off >= 40.0,
+                "the {model} at ({x:.1}, {y:.1}) is {off:.1} m off the wall"
+            );
+        }
+        *by.entry((plot.key.clone(), model.to_string())).or_default() += 1;
+    }
+    println!("the house's fields: {by:?}");
+    for (plot, model, least) in [
+        ("vineyard", "vine_row", 100),
+        ("vineyard", "fence", 40),
+        ("grain", "grain_stand", 200),
+        ("grain", "grain_strip", 20),
+        ("grain", "sheaf", 60),
+        ("grain", "cart", 1),
+        ("meadow", "haystack", 9),
+        ("lower meadow", "haystack", 3),
+    ] {
+        let n = by
+            .get(&(plot.to_string(), model.to_string()))
+            .copied()
+            .unwrap_or(0);
+        assert!(
+            n >= least,
+            "{n} {model} in the {plot}, {least} or more wanted"
+        );
+    }
+}
+
 /// The country (the six outer zones open), with the valley's `[mountains]` or without it.
 fn country_with(mountains: bool) -> Built {
     let mut v = super::Valley::load(&valley_dir()).unwrap();

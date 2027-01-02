@@ -4590,6 +4590,51 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     the cloister (a way's formation shapes the ground it crosses, 60 m out); worn earth for the
     court's road (the precinct's ways are gravel everywhere else; the Yard's street inside the
     Yard is its worn earth, `[yard]`).
+- **Built 2027-01-02 (board card TB-288): the house's own fields in the precinct's north
+  strip.** North of the church and the cloister the precinct was bare grass to the wall (about
+  7 ha; the owner: the zone "feels empty, can we add some crops there"). A field is ground
+  first, painted by rule, with few standing things, drawn only within a reach: a hectare of the
+  real grain strips would be about 675,000 triangles. `[fields]` (params.toml; `fields.rs`,
+  `kinds.rs`, `strewn.rs`):
+  - **Plots**, rectangles of natural ground each wearing its kind: the vineyard on the
+    north-west hill, which faces south-east to the sun at 9 degrees, too steep for plough and
+    cart (`bo_soil`); the grain field north of the cloister (`bo_field`), its west part
+    standing and its east part reaped; a ploughed field east of the headland way (`bo_soil`); a
+    sown field before the track between the church and the cloister (`bo_field`, the next crop
+    in its rows, seen from the round); the hay meadow north of the church and the lower meadow
+    west of the cloister, mown in swathes 4 m wide every 12 m (`bo_rough`, the drier grass, in
+    the grass kept). A balk of grass a cell wide parts each plot from the ways.
+  - **Cart ways** of packed earth (`bo_yard`, as the court's track; no road's kind, so no
+    way's cost moves), a cell wherever its middle lies within 2.1 m of the line: the headland
+    way from the court's track north to the wall, the cloister's way along the top of its north
+    bank and up to the vineyard's gate, the church's way along the foot of its north bank and
+    down the bank to the north door. The lines lie on the cells' middles (a line on a cell edge
+    drew a way two cells wide).
+  - **Rows by rule** (the vineyards' rule of the terraces made general): lines so many metres
+    apart inside a rectangle, a thing every so many metres along them, or one line with gaps;
+    the model's Y along the line; where a row has a seed, a draw turns each thing and moves it up
+    to a metre. A spot is kept where its cell still wears the plot's kind, off every solid, piece,
+    placed thing, way and tree as the vineyards' are. The grid rules (the meadows' rocks, the
+    haystacks on `bo_field`) leave the plots alone. Single things stand where the table says.
+  - **What stands**: 120 lengths of vine in ten rows 4.5 m apart, the vineyard fenced on its
+    south and east sides with the gate's leaf standing open; the grain field's standing part as
+    234 stands of `grain_stand` (CONTENT.md 14.6s: 152 triangles for 8 by 4 m, a twentieth of the
+    strip's triangles a metre) behind one band of the real `grain_strip` along the cloister's
+    way and the way up to the vineyard (22), where a body comes near; 82 stooks in the reaped
+    part, a cart at its edge by the headland way, a scarecrow in each of the grain and the
+    vineyard (their posts capped, TB-242); twelve haystacks and a second cart in the meadows.
+  - **Drawn within 400 m** (`TileData::within_m`, a strewn rock's reach): from the track between
+    the church and the cloister the strip's far corners are 230 to 290 m off, and at 300 m the
+    fields' far corners were cut from the views 175 m over the precinct. Beyond the reach the
+    plots' ground shows the fields.
+  - **The wall**: nothing a body may stand on (the carts, the haystacks) within 40 m of it, the
+    caps' reach (`wall_caps`); the fences' tops (27 units) are under the caps' margin of 32.
+  - A test holds it (`the_house_s_fields_are_worked_land`).
+  - Rejected: the real strip over the whole standing part (about 505,000 triangles for its
+    0.75 ha); a slab of grain with a flat top (from the field's edge it read as a yellow floor:
+    the stand's top has 32 ears over it); planting the strip as dressing rows (no reach: drawn
+    to 2.4 km); a new kind for stubble or a mown meadow (every kind is a row of the client's
+    compiled wear table: a client change).
 - **Built 2026-12-30 (board card TB-195): the foothills**, `[relief] foothills` by the same rule.
   - The apron against the faces is the cone envelope at 1 in 4 of the ring of nodes just
     outside the line and of the valley's own faces steeper than 40 degrees within 350 m of it.

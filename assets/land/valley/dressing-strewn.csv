@@ -1,8 +1,19 @@
 rule,model,count
 cover_banks,reeds,534
+fields grain,cart,1
+fields grain,grain_stand,234
+fields grain,grain_strip,22
+fields grain,scarecrow,1
+fields grain,sheaf,82
+fields lower meadow,haystack,3
+fields meadow,cart,1
+fields meadow,haystack,9
+fields vineyard,fence,58
+fields vineyard,scarecrow,1
+fields vineyard,vine_row,120
 haystacks_fields,haystack,11
-rocks_meadows,rock_b,106
-rocks_meadows,rock_small,232
+rocks_meadows,rock_b,104
+rocks_meadows,rock_small,227
 rocks_slopes,boulder,50
 rocks_slopes,crag,16
 rocks_slopes,rock_b,72
