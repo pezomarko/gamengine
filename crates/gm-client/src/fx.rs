@@ -2796,11 +2796,10 @@ fn struck(mesh: &mut FxMesh, s: &Struck, eye: Vec3) {
 }
 
 /// Whose a body is, as the ring round its feet says by its shape as well as its colour
-/// (START.md 7.1: colour is never the only sign).
+/// (START.md 7.1: colour is never the only sign). The own body has none (its gold line went on
+/// 2027-01-02, the director: the view is round it, it needs no sign).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ring {
-    /// The own body: one whole line, gold.
-    Own,
     /// One of the own squad: a dashed line, blue.
     Ally,
     /// The one fought: two lines, red.
@@ -2814,10 +2813,6 @@ pub enum Ring {
 pub fn side_ring(mesh: &mut FxMesh, feet: Vec3, ring: Ring) {
     let at = feet + Vec3::Z * 0.6;
     match ring {
-        Ring::Own => {
-            let ink = [0.95, 0.78, 0.35, 0.9];
-            mesh.sector(at, (0.0, 360.0), (16.0, 17.6), ink, ink);
-        }
         Ring::Ally => {
             let ink = [0.45, 0.70, 1.0, 0.9];
             for k in 0..12 {
@@ -4586,7 +4581,6 @@ mod tests {
             }
             fx.draw(eye, &mut mesh);
             fx.end();
-            side_ring(&mut mesh, Vec3::new(0.0, -280.0, 0.0), Ring::Own);
             side_ring(&mut mesh, Vec3::new(-60.0, 80.0, 0.0), Ring::Ally);
             side_ring(&mut mesh, Vec3::new(100.0, 50.0, 0.0), Ring::Foe);
             let feet = [
@@ -4617,10 +4611,11 @@ mod tests {
     /// join of that day: nine of its trails are nearer its eye than `shot::TRAIL_NEAR` and are
     /// drawn in five pieces for one, 216 vertices more than 201,624; with every trail a streak
     /// the frame was that one to the bit. 2027-01-01, the rings of the elements gone: two of 576
-    /// vertices in each of the sixty frames, 201,840 before.)
+    /// vertices in each of the sixty frames, 201,840 before. 2027-01-02, the own body's ring
+    /// gone: 288 vertices in each of the sixty frames, 132,720 before.)
     #[test]
     fn the_online_frame_draws_what_it_drew() {
-        assert_eq!(online_fight(), (132_720, 3_416_903_016_327_620_474));
+        assert_eq!(online_fight(), (115_440, 3_063_175_308_362_710_810));
     }
 
     /// LOOK.md 13.6: a frame's effects are counted once by its number, as the mean and the
