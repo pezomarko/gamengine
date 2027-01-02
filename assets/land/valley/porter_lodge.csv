@@ -36,7 +36,7 @@ name,kind,geometry,tex,note
 "chimney","box","x 88..108 y 156..176 z 96..198","stone_wall","up through the roof to 6.2 m, where the model's stood (its west end, 0.5 m south of the ridge)"
 "the porter's bed","box","x 272..300 y 122..186 z 0..16","wood_dark","along the east gable under its window; with its mattress 22 u high, over a step (18): a body walks round it, not onto it"
 "the bed's mattress","box","x 272..300 y 122..186 z 16..22","plaster_warm (top, sides); skip (bottom)","straw in linen, as a phone sees the bed (the bedroll on it is detail)"
-"the door's leaf","box","x 284..290 y 206..242 z 2..78","wood_dark","standing open against the east jamb: boards, not the pair's `door` model (54 KB to fetch for one leaf)"
+"the door's leaf","box","x 290..296 y 206..242 z 2..78","wood_dark","standing open behind the east jamb, out of the doorway (2027-01-02: at 284..290 the way between the west jamb and its edge held no cell of the minds' grid): boards, not the pair's `door` model (54 KB to fetch for one leaf)"
 "the gate's chest","box","x 86..112 y 212..240 z 0..20","wood_dark (top, sides); skip (bottom)","the gate's keys, in the corner beyond the hearth's north cheek (TB-298's tester: at the bed's foot it was a step just inside the door)"
 "the chest's bands","box","x 85..113 y 224..228 z 19..21","roof_slate","an iron band over its lid"
 "north window's clip","box","x 140..168 y 242..262 z 30..62","clip","the window through the wall, as the church's"

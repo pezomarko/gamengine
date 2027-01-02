@@ -4642,6 +4642,14 @@ record of the day, with the evidence by file and line, is `docs/world/monastery/
     another piece wears the same tile (each piece has an array of its own), and no piece has
     fewer than six (`skip`, `clip`, `trigger`, `sky_day` and its tiles): another room the page
     builds as the lodge's would take it over the line again (measured here only for the lodge).
+  - **Its door admits the minds (the same day, the other session's finding on TB-342).** The
+    minds' grid stands its nodes on cell centres (land x and y 16 mod 32) and sweeps a 32 u
+    body from centre to centre; the doorway was clear only from the west jamb (local x 234) to
+    the open leaf's edge (284), which holds no centre's span, so no companion could walk in.
+    The leaf stands open behind the east jamb (x 290..296) and the doorway is clear from 234
+    to 290: `gm-tools land nav` finds a way from the court point (92806, 106796) to the room
+    point (92786, 106634), where it found no node inside. The rule for every room: a door's
+    clear opening holds a 32 u span centred on 16 mod 32 (64 u clear always does).
 - **Built 2027-01-02 (with board card TB-298): two guests seated**, now that a post may sit
   (`"pose" "sit"`, TB-339): each block's origin over a bench's seat, the zone sets him on it.
   - The pilgrim (the elder's man) on the bench south of the court's well (TB-290's; land 2948.5,
